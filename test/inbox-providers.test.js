@@ -1,5 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { createRunner } from '../src/server/inbox/exec.js';
 import { createGithubProvider } from '../src/server/inbox/github.js';
 import { createGitlabProvider } from '../src/server/inbox/gitlab.js';
@@ -144,4 +147,12 @@ test('gitlab answers of the wrong shape are errors, not crashes', async () => {
   assert.deepEqual(await createGitlabProvider({ run: async () => '{}' }).list(), { items: [], error: 'glab did not return a user name' });
   const run = async (_n, args) => (args.at(-1) === 'user' ? '{"username":"carol"}' : '{"message":"nope"}');
   assert.deepEqual(await createGitlabProvider({ run }).list(), { items: [], error: 'glab returned an unexpected answer' });
+});
+
+test('a batch file such as npm\'s claude.cmd can be run when the runner is told to go through the shell', { skip: process.platform !== 'win32' }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'foreman-bat-'));
+  const shim = path.join(dir, 'tool.cmd');
+  fs.writeFileSync(shim, '@echo off\r\necho got %1 %2\r\n');
+  assert.equal((await createRunner({ resolve: () => shim, batchViaShell: true })('tool', ['-p', '/usage'])).trim(), 'got -p /usage');
+  await assert.rejects(createRunner({ resolve: () => shim })('tool', []), /tool failed|EINVAL/);
 });

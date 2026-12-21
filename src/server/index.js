@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { ensureToken, foremanHome, hostPipe, serverPort } from '../paths.js';
 import { createApp } from './app.js';
+import { createAutoReview } from './auto-review.js';
 import { createConfigStore } from './config.js';
 import { createHostLink } from './host-link.js';
 import { createRunner } from './inbox/exec.js';
@@ -12,7 +13,9 @@ import { createProviderSet } from './inbox/providers.js';
 import { createRegistry } from './registry.js';
 import { createRepoIndex } from './repos.js';
 import { resolveExecutable } from './resolve.js';
+import { createScheduler } from './schedules.js';
 import { createSessionManager } from './sessions.js';
+import { createUsageReader } from './usage.js';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const nodeModules = path.join(root, 'node_modules');
@@ -31,15 +34,20 @@ let app;
 const configStore = createConfigStore(path.join(home, 'config.json'));
 const currentConfig = () => configStore.read().config;
 const repos = createRepoIndex({ getRoots: () => currentConfig().roots });
-const providers = createProviderSet({ run: createRunner() });
+const run = createRunner();
+const providers = createProviderSet({ run });
+const toast = (message) => app?.broadcastToast(message);
+const report = (what) => (err) => console.error(`foreman: ${what} failed: ${err.message}`);
 const inbox = createInbox({
   getConfig: currentConfig,
   getProviders: () => providers.forConfig(currentConfig()),
   repos,
   onChange: () => app?.broadcastInbox(),
+  onRefreshed: () => autoReview.evaluate().catch(report('auto-review')),
   now: Date.now,
 });
 configStore.subscribe(() => {
+  scheduler.rebuild();
   repos.invalidate();
   repos.list().then(() => app?.broadcastInbox());
   inbox.refresh();
@@ -55,13 +63,34 @@ const manager = createSessionManager({
   now: Date.now,
   onChange: () => app?.broadcastSessions(),
 });
+const usage = createUsageReader({ run: createRunner({ batchViaShell: true }), now: Date.now });
+const scheduler = createScheduler({
+  getConfig: currentConfig,
+  launch: (request) => manager.launchScheduled(request),
+  historyFile: path.join(home, 'schedules.json'),
+  logsDir: path.join(home, 'schedule-runs'),
+  now: Date.now,
+  toast,
+  onChange: () => app?.broadcastSchedules(),
+});
+const autoReview = createAutoReview({
+  getConfig: currentConfig,
+  getItems: () => inbox.snapshot().items,
+  getSessions: () => manager.list(),
+  launch: (request) => manager.launchAction(request),
+  usage,
+  toast,
+  ledgerFile: path.join(home, 'auto-review.json'),
+  now: Date.now,
+  onChange: (status) => app?.broadcastAutoReview(status),
+});
 const link = createHostLink({
   pipe: hostPipe(),
   token: ensureToken(home),
   onExit: (id, code) => manager.exited(id, code),
   onGone: (id) => manager.exited(id, null),
 });
-app = createApp({ manager, configStore, repos, inbox, openHost: link.open, publicDir: path.join(root, 'public'), vendor, home });
+app = createApp({ manager, configStore, repos, inbox, scheduler, autoReview, usage, openHost: link.open, publicDir: path.join(root, 'public'), vendor, home });
 
 app.server.on('error', (err) => {
   console.error(err.code === 'EADDRINUSE' ? `foreman: port ${port} is already in use (set FOREMAN_PORT)` : `foreman: ${err.message}`);
@@ -71,11 +100,13 @@ app.server.listen(port, '127.0.0.1', () => {
   fs.mkdirSync(home, { recursive: true });
   fs.writeFileSync(pidFile, JSON.stringify({ pid: process.pid, port }));
   console.log(`foreman listening on http://127.0.0.1:${port}`);
-  inbox.start().catch((err) => console.error(`foreman: inbox failed: ${err.message}`));
+  inbox.start().catch(report('inbox'));
+  scheduler.start();
   manager.reconcile().catch((err) => console.error(`foreman: could not reach the pty-host: ${err.message}`));
 });
 
 const shutdown = () => {
+  scheduler.stop();
   fs.rmSync(pidFile, { force: true });
   process.exit(0);
 };

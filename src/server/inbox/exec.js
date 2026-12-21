@@ -6,13 +6,16 @@ const MESSAGE_MAX = 300;
 
 const firstLine = (text) => String(text ?? '').split(/\r?\n/).find((l) => l.trim())?.trim().slice(0, MESSAGE_MAX);
 
-// Runs a provider CLI with no shell. Every failure comes back as an Error whose message is fit to show on the page.
-export function createRunner({ resolve = resolveExecutable, timeoutMs = 30_000 } = {}) {
+const BATCH_FILE = /\.(?:cmd|bat)$/i;
+
+// Runs a CLI with no shell. Every failure comes back as an Error whose message is fit to show on the page. Windows will
+// not start a batch file such as npm's claude.cmd without one, so batchViaShell lets those through; only for fixed arguments.
+export function createRunner({ resolve = resolveExecutable, timeoutMs = 30_000, batchViaShell = false } = {}) {
   return (name, args) => new Promise((resolvePromise, reject) => {
     const file = resolve(name);
     if (!file) return reject(new Error(`${name} was not found on PATH`));
     return execFile(file, args, {
-      timeout: timeoutMs, maxBuffer: MAX_OUTPUT, windowsHide: true, encoding: 'utf8',
+      timeout: timeoutMs, maxBuffer: MAX_OUTPUT, windowsHide: true, encoding: 'utf8', shell: batchViaShell && BATCH_FILE.test(file),
       env: { ...process.env, NO_COLOR: '1', GH_PROMPT_DISABLED: '1', GH_NO_UPDATE_NOTIFIER: '1' },
     }, (err, stdout, stderr) => {
       if (!err) return resolvePromise(stdout);

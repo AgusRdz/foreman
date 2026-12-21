@@ -1,6 +1,6 @@
 import { el } from './dom.js';
 import { ageLabel } from './keys.js';
-import { actionsFor, groupInbox } from './model.js';
+import { actionsFor, autoReviewLine, groupInbox } from './model.js';
 
 const SOURCES = { github: 'GitHub', gitlab: 'GitLab' };
 const SECTIONS = { review: 'Review requested', mine: 'Mine' };
@@ -29,14 +29,15 @@ function sourceBlock({ source, error, sections }, actions, onLaunch) {
       items.length ? items.map((i) => itemRow(i, actions, onLaunch)) : el('p', { class: 'muted' }, 'Nothing here.'))));
 }
 
-export function renderInbox(root, snapshot, { actions, onLaunch, onRefresh }) {
+export function renderInbox(root, snapshot, { actions, autoReview, onLaunch, onRefresh }) {
   const groups = groupInbox(snapshot);
   const refreshed = snapshot.refreshedAt ? `Refreshed ${new Date(snapshot.refreshedAt).toLocaleTimeString()}` : 'Not refreshed yet';
   root.replaceChildren(
     el('div', { class: 'bar' },
       el('h2', {}, 'Inbox'),
       el('span', { class: 'muted', role: 'status' }, snapshot.refreshing ? 'Refreshing\u2026' : refreshed),
-      el('button', { type: 'button', disabled: snapshot.refreshing, onclick: onRefresh }, 'Refresh')),
+      el('button', { type: 'button', disabled: snapshot.refreshing, onclick: onRefresh }, 'Refresh'),
+      el('span', { class: 'muted auto-review-line', role: 'status' }, autoReviewLine(autoReview))),
     groups.length
       ? el('div', {}, groups.map((g) => sourceBlock(g, actions, onLaunch)))
       : el('p', { class: 'muted' }, 'No source is enabled. Turn GitHub or GitLab on in Settings.'));

@@ -1,0 +1,177 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
+const TICK_MS = 60_000;
+const CI_WAIT_MS = 90 * 60_000;
+const OUTSIDE_HOURS = 'outside active hours';
+
+const minutesOf = (clock) => Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3));
+const keyOf = (item) => `${item.source}:${item.remote}#${item.key}`;
+// A session that answered and is waiting for input has done its review, even though it is still open.
+const isFinished = (session) => !session || session.state === 'ended' || (session.state === 'idle' && Boolean(session.lastAnsweredAt));
+
+// Days are Monday=1 to Sunday=7. A window that wraps midnight belongs to the day it opened on.
+export function withinActiveHours(hours, date) {
+  if (!hours) return true;
+  const minutes = date.getHours() * 60 + date.getMinutes();
+  const start = minutesOf(hours.start);
+  const end = minutesOf(hours.end);
+  const day = ((date.getDay() + 6) % 7) + 1;
+  if (start < end) return hours.days.includes(day) && minutes >= start && minutes < end;
+  if (minutes >= start) return hours.days.includes(day);
+  return minutes < end && hours.days.includes(day === 1 ? 7 : day - 1);
+}
+
+function load(file) {
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8')).prs ?? {};
+  } catch {
+    return {};
+  }
+}
+
+// Reviews the pull requests waiting on me, as far as the gates allow. The ledger is what a restart remembers: a head is
+// written down before its session starts, so it is never launched twice.
+export function createAutoReview({ getConfig, getItems, getSessions, launch, usage, toast, ledgerFile, now, onChange, setTimer = setTimeout, clearTimer = clearTimeout }) {
+  const ledger = load(ledgerFile);
+  const failed = new Set();
+  let paused = null;
+  let reason = null;
+  let timer = null;
+  let evaluating = null;
+  let again = false;
+
+  // Rename is atomic on one volume, so a crash mid-write leaves the previous ledger intact.
+  function save() {
+    fs.mkdirSync(path.dirname(ledgerFile), { recursive: true });
+    const tmp = `${ledgerFile}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify({ version: 1, prs: ledger }, null, 2));
+    fs.renameSync(tmp, ledgerFile);
+  }
+
+  function liveCount() {
+    const byId = new Map(getSessions().map((s) => [s.id, s]));
+    return Object.values(ledger).filter((e) => e.sessionId && !isFinished(byId.get(e.sessionId))).length;
+  }
+
+  function status() {
+    const { enabled, maxParallel } = getConfig().autoReview;
+    return { enabled, running: liveCount(), maxParallel, paused };
+  }
+
+  // Gates 2 to 4. Seeing a head with running CI for the first time starts its wait.
+  function isReady(item, cfg) {
+    if (item.kind !== 'review' || !item.clone || item.draft || !item.headSha) return false;
+    const entry = ledger[keyOf(item)];
+    if (entry?.reviewedShas.includes(item.headSha)) return false;
+    if (entry?.reviewedShas.length && (!cfg.rereviewOnPush || entry.rounds >= cfg.maxRoundsPerPr)) return false;
+    if (item.ci !== 'running') return true;
+    const pr = (ledger[keyOf(item)] ??= { reviewedShas: [], rounds: 0 });
+    if (pr.pending?.sha !== item.headSha) {
+      pr.pending = { sha: item.headSha, at: new Date(now()).toISOString() };
+      save();
+    }
+    return now() - Date.parse(pr.pending.at) >= CI_WAIT_MS;
+  }
+
+  // Null when the usage is below every limit that is set, else why not.
+  async function usageBlock(cfg) {
+    if (cfg.usageMax5h === null && cfg.usageMax7d === null) return null;
+    const reading = await usage.read({ fresh: true });
+    const reached = [];
+    for (const [label, value, limit] of [['5h', reading.fiveHour, cfg.usageMax5h], ['7d', reading.sevenDay, cfg.usageMax7d]]) {
+      if (limit === null) continue;
+      if (value === null || value === undefined) return { short: 'usage unreadable', detail: `usage unreadable${reading.error ? `: ${reading.error}` : ''}` };
+      if (value >= limit) reached.push({ short: `${label} usage ${value}%`, detail: `${label} usage ${value}% (limit ${limit}%)` });
+    }
+    return reached.length ? { short: reached.map((r) => r.short).join(', '), detail: reached.map((r) => r.detail).join('; ') } : null;
+  }
+
+  async function launchOne(item, cfg) {
+    const key = keyOf(item);
+    const before = ledger[key] && structuredClone(ledger[key]);
+    const entry = (ledger[key] ??= { reviewedShas: [], rounds: 0 });
+    entry.reviewedShas.push(item.headSha);
+    entry.rounds += 1;
+    delete entry.pending;
+    save();
+    try {
+      const session = await launch({ action: cfg.action, item: { key: item.key, url: item.url, repo: item.repo, title: item.title }, repo: item.clone });
+      entry.sessionId = session.id;
+      save();
+      toast({ title: `Auto review started: ${item.title}`, body: item.repo, url: item.url });
+      return true;
+    } catch (err) {
+      if (before) ledger[key] = before;
+      else delete ledger[key];
+      save();
+      // A 409 means the checkout is busy, which the next evaluation retries without bothering anyone.
+      const once = `${key}|${item.headSha}|${err.message}`;
+      if (err.status !== 409 && !failed.has(once)) {
+        failed.add(once);
+        toast({ title: `Auto review failed: ${item.title}`, body: err.message });
+      }
+      return false;
+    }
+  }
+
+  async function launchReady(cfg, inFlight) {
+    const ready = getItems().filter((i) => i.kind === 'review').sort((a, b) => a.updatedAt.localeCompare(b.updatedAt)).filter((i) => isReady(i, cfg));
+    if (!ready.length || inFlight >= cfg.maxParallel) return inFlight;
+    const block = await usageBlock(cfg);
+    if (block) {
+      paused = block.short;
+      if (reason !== block.detail) {
+        reason = block.detail;
+        toast({ title: 'Auto review paused', body: block.detail });
+      }
+      return inFlight;
+    }
+    paused = null;
+    reason = null;
+    let running = inFlight;
+    for (const item of ready) {
+      if (running >= cfg.maxParallel) break;
+      if (await launchOne(item, cfg)) running += 1;
+    }
+    return running;
+  }
+
+  async function pass() {
+    clearTimer(timer);
+    timer = null;
+    const cfg = getConfig().autoReview;
+    let inFlight = liveCount();
+    try {
+      if (!cfg.enabled || !cfg.action) paused = null;
+      else if (!withinActiveHours(cfg.activeHours, new Date(now()))) paused = OUTSIDE_HOURS;
+      else {
+        if (paused === OUTSIDE_HOURS) paused = null;
+        inFlight = await launchReady(cfg, inFlight);
+      }
+    } finally {
+      if (cfg.enabled && inFlight > 0) {
+        timer = setTimer(() => evaluate().catch((err) => console.error(`foreman: auto-review failed: ${err.message}`)), TICK_MS);
+        timer.unref?.();
+      }
+      onChange(status());
+    }
+  }
+
+  // A request that arrives mid-pass is not lost: the pass runs once more when it ends.
+  function evaluate() {
+    if (evaluating) {
+      again = true;
+      return evaluating;
+    }
+    evaluating = (async () => {
+      do {
+        again = false;
+        await pass();
+      } while (again);
+    })().finally(() => { evaluating = null; });
+    return evaluating;
+  }
+
+  return { evaluate, status };
+}

@@ -1,5 +1,5 @@
 // Polls the enabled providers and keeps the last answer, so a page opening later sees it without waiting on a CLI.
-export function createInbox({ getConfig, getProviders, repos, onChange, now, setTimer = setTimeout, clearTimer = clearTimeout }) {
+export function createInbox({ getConfig, getProviders, repos, onChange, onRefreshed = () => {}, now, setTimer = setTimeout, clearTimer = clearTimeout }) {
   let results = {};
   let refreshedAt = null;
   let refreshing = false;
@@ -44,6 +44,7 @@ export function createInbox({ getConfig, getProviders, repos, onChange, now, set
       running = null;
       schedule();
       onChange();
+      onRefreshed();
     });
     return running;
   }

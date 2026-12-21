@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { applyExit, applyHookEvent } from './state.js';
+import { stamp } from '../stamp.js';
 import { launchPlan } from './actions.js';
 import { newSessionArgs, resumeArgs, sessionEnv } from './launch.js';
 
@@ -76,22 +77,29 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
     return view(session);
   }
 
+  // One checkout holds one working session: an action without a worktree waits until the repo is free.
+  async function launchPlanned(plan, repo, size) {
+    const resolved = existingDirectory(repo);
+    const here = registry.all().filter((s) => isLive(s) && samePath(s.cwd, resolved));
+    if (!plan.worktree && here.some((s) => !s.worktree)) throw fail(409, `${resolved} already has a live session; finish it or use an isolated action`);
+    if (here.some((s) => s.worktree === plan.worktree)) throw fail(409, `worktree ${plan.worktree} is already in use by a live session`);
+    return start({
+      cwd: resolved, prompt: plan.prompt, size,
+      extra: { action: plan.action.id, key: plan.key, repo: plan.repo ?? path.basename(resolved), ...(plan.worktree && { worktree: plan.worktree }) },
+    });
+  }
+
   return {
     list: () => registry.all().map(view),
 
     create: ({ cwd, prompt, cols, rows }) => start({ cwd, prompt, size: { cols, rows } }),
 
-    // One checkout holds one working session: an action without a worktree waits until the repo is free.
     async launchAction({ action, item, key, repo, cols, rows }) {
-      const plan = launchPlan({ actions: getConfig().actions, action, item, key });
-      const resolved = existingDirectory(repo);
-      const here = registry.all().filter((s) => isLive(s) && samePath(s.cwd, resolved));
-      if (!plan.worktree && here.some((s) => !s.worktree)) throw fail(409, `${resolved} already has a live session; finish it or use an isolated action`);
-      if (here.some((s) => s.worktree === plan.worktree)) throw fail(409, `worktree ${plan.worktree} is already in use by a live session`);
-      return start({
-        cwd: resolved, prompt: plan.prompt, size: { cols, rows },
-        extra: { action: plan.action.id, key: plan.key, repo: plan.repo ?? path.basename(resolved), ...(plan.worktree && { worktree: plan.worktree }) },
-      });
+      return launchPlanned(launchPlan({ actions: getConfig().actions, action, item, key }), repo, { cols, rows });
+    },
+
+    async launchScheduled({ action, repo }) {
+      return launchPlanned(launchPlan({ actions: getConfig().actions, action, suffix: stamp(new Date(now())) }), repo);
     },
 
     async resume(id, size) {

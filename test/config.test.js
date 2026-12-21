@@ -23,6 +23,7 @@ test('a full config round trips and unknown fields are dropped from the output',
   assert.deepEqual(validateConfig(input), {
     port: 7500, roots: [abs], actions: [action()],
     inbox: { github: { enabled: true }, gitlab: { enabled: true, host: 'git.example.org' }, pollMinutes: 10 },
+    schedules: [], autoReview: defaultConfig().autoReview,
   });
 });
 
@@ -122,4 +123,82 @@ test('a write keeps the port the file had, because the config is whole and the p
   const { config, version } = store.read();
   store.write({ ...config, roots: [abs], version });
   assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).port, 7600);
+});
+
+const plain = (over = {}) => action({ id: 'nightly', prompt: 'Summarize what changed', appliesTo: [], ...over });
+const sched = (over = {}) => ({ id: 'morning', label: 'Morning', cron: '0 9 * * 1-5', enabled: true, catchUp: false, run: { type: 'action', action: 'nightly', repo: abs }, ...over });
+const withSchedule = (over, actions = [plain()]) => ({ actions, schedules: [sched(over)] });
+
+test('a schedule round trips with defaults filled in and an optional timezone kept', () => {
+  const full = sched({ cron: ' 0  9 * * 1-5 ', timezone: 'Europe/Madrid', catchUp: true });
+  assert.deepEqual(validateConfig(withSchedule(full)).schedules, [sched({ timezone: 'Europe/Madrid', catchUp: true })]);
+  const { enabled, catchUp, ...bare } = sched();
+  assert.deepEqual(validateConfig({ actions: [plain()], schedules: [bare] }).schedules, [sched({ enabled: true, catchUp: false })]);
+  const command = sched({ run: { type: 'command', command: 'npm run sync', cwd: abs, extra: 1 } });
+  assert.deepEqual(validateConfig({ schedules: [command] }).schedules[0].run, { type: 'command', command: 'npm run sync', cwd: abs });
+});
+
+test('every schedule field is checked with a message that names it', () => {
+  bad(withSchedule({ id: 'Bad Id' }), /schedules\[0\]\.id/);
+  bad({ actions: [plain()], schedules: [sched(), sched()] }, /schedules\[1\]\.id.*duplicate/);
+  bad(withSchedule({ label: ' ' }), /schedules\[0\]\.label/);
+  bad(withSchedule({ cron: 'nope' }), /schedules\[0\]\.cron/);
+  bad(withSchedule({ cron: '* * * * * *' }), /schedules\[0\]\.cron.*five/);
+  bad(withSchedule({ cron: '@daily' }), /schedules\[0\]\.cron/);
+  bad(withSchedule({ cron: '61 * * * *' }), /schedules\[0\]\.cron/);
+  bad(withSchedule({ timezone: 'Nope/Zone' }), /schedules\[0\]\.timezone/);
+  bad(withSchedule({ enabled: 'yes' }), /schedules\[0\]\.enabled/);
+  bad(withSchedule({ catchUp: 1 }), /schedules\[0\]\.catchUp/);
+  bad(withSchedule({ run: { type: 'other' } }), /schedules\[0\]\.run\.type/);
+  bad(withSchedule({ run: { type: 'action', action: 'ghost', repo: abs } }), /schedules\[0\]\.run\.action.*ghost/);
+  bad(withSchedule({ run: { type: 'action', action: 'nightly', repo: 'relative' } }), /schedules\[0\]\.run\.repo.*absolute/);
+  bad(withSchedule({ run: { type: 'command', command: ' ', cwd: abs } }), /schedules\[0\]\.run\.command/);
+  bad(withSchedule({ run: { type: 'command', command: 'x'.repeat(2001), cwd: abs } }), /schedules\[0\]\.run\.command/);
+  bad(withSchedule({ run: { type: 'command', command: 'ls', cwd: 'relative' } }), /schedules\[0\]\.run\.cwd.*absolute/);
+  bad({ schedules: 'x' }, /schedules/);
+});
+
+test('a schedule cannot run an action whose prompt needs an inbox item', () => {
+  for (const placeholder of ['{key}', '{url}', '{repo}', '{title}']) {
+    bad(withSchedule({}, [plain({ prompt: `Look at ${placeholder}` })]), /schedules\[0\]\.run\.action.*\{/);
+  }
+});
+
+const review = (over = {}) => action({ id: 'review', appliesTo: ['github-review'], ...over });
+const auto = (over = {}) => ({ actions: [review()], autoReview: { enabled: true, action: 'review', ...over } });
+
+test('auto-review defaults are off and conservative, and a full block round trips', () => {
+  assert.deepEqual(defaultConfig().autoReview, {
+    enabled: false, action: null, maxParallel: 2, maxRoundsPerPr: 3, rereviewOnPush: false, usageMax5h: null, usageMax7d: null, activeHours: null,
+  });
+  const full = { enabled: true, action: 'review', maxParallel: 4, maxRoundsPerPr: 5, rereviewOnPush: true, usageMax5h: 80, usageMax7d: 90, activeHours: { days: [5, 1, 1, 3], start: '08:30', end: '18:00' } };
+  assert.deepEqual(validateConfig({ actions: [review()], autoReview: { ...full, stray: 1 } }).autoReview, { ...full, activeHours: { days: [1, 3, 5], start: '08:30', end: '18:00' } });
+  assert.equal(validateConfig({ actions: [review()], autoReview: { action: '' } }).autoReview.action, null);
+});
+
+test('every auto-review field is checked with a message that names it', () => {
+  bad(auto({ maxParallel: 0 }), /autoReview\.maxParallel/);
+  bad(auto({ maxParallel: 11 }), /autoReview\.maxParallel/);
+  bad(auto({ maxRoundsPerPr: 21 }), /autoReview\.maxRoundsPerPr/);
+  bad(auto({ maxRoundsPerPr: 1.5 }), /autoReview\.maxRoundsPerPr/);
+  bad(auto({ usageMax5h: 0 }), /autoReview\.usageMax5h/);
+  bad(auto({ usageMax7d: 101 }), /autoReview\.usageMax7d/);
+  bad(auto({ usageMax7d: '80' }), /autoReview\.usageMax7d/);
+  bad(auto({ rereviewOnPush: 'yes' }), /autoReview\.rereviewOnPush/);
+  bad(auto({ enabled: 'yes' }), /autoReview\.enabled/);
+  bad(auto({ activeHours: { days: [], start: '08:00', end: '18:00' } }), /autoReview\.activeHours\.days/);
+  bad(auto({ activeHours: { days: [0], start: '08:00', end: '18:00' } }), /autoReview\.activeHours\.days/);
+  bad(auto({ activeHours: { days: [8], start: '08:00', end: '18:00' } }), /autoReview\.activeHours\.days/);
+  bad(auto({ activeHours: { days: [1], start: '8:00', end: '18:00' } }), /autoReview\.activeHours\.start/);
+  bad(auto({ activeHours: { days: [1], start: '08:00', end: '24:00' } }), /autoReview\.activeHours\.end/);
+  bad(auto({ activeHours: { days: [1], start: '09:00', end: '09:00' } }), /autoReview\.activeHours.*differ/);
+  bad({ autoReview: 'x' }, /autoReview/);
+});
+
+test('the auto-review action must exist and apply to a review kind, and is required once enabled', () => {
+  bad(auto({ action: 'ghost' }), /autoReview\.action.*ghost/);
+  bad({ actions: [action({ id: 'mine', appliesTo: ['github-mine'] })], autoReview: { action: 'mine' } }, /autoReview\.action.*review/);
+  bad({ actions: [review()], autoReview: { enabled: true } }, /autoReview\.action.*required/);
+  assert.equal(validateConfig({ actions: [action({ id: 'gl', appliesTo: ['gitlab-review'] })], autoReview: { action: 'gl' } }).autoReview.action, 'gl');
+  assert.doesNotThrow(() => validateConfig({ autoReview: { enabled: false } }));
 });

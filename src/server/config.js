@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { placeholdersOf } from './actions.js';
+import { isReviewAction, placeholdersOf } from './actions.js';
+import { cronProblem } from './schedules.js';
 
 export const KINDS = ['github-review', 'github-mine', 'gitlab-review', 'gitlab-mine'];
 
@@ -10,6 +11,8 @@ const HOST = /^[a-z0-9][a-z0-9.-]*(:\d{1,5})?$/i;
 const PROMPT_MAX = 2000;
 const LABEL_MAX = 60;
 const LIST_MAX = 100;
+const COMMAND_MAX = 2000;
+const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 const fail = (message) => Object.assign(new Error(message), { status: 400 });
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -18,6 +21,10 @@ export const defaultConfig = () => ({
   roots: [],
   actions: [],
   inbox: { github: { enabled: false }, gitlab: { enabled: false }, pollMinutes: 5 },
+  schedules: [],
+  autoReview: {
+    enabled: false, action: null, maxParallel: 2, maxRoundsPerPr: 3, rereviewOnPush: false, usageMax5h: null, usageMax7d: null, activeHours: null,
+  },
 });
 
 function list(value, name) {
@@ -32,6 +39,17 @@ function flag(value, name, fallback) {
   if (typeof value !== 'boolean') throw fail(`${name} must be true or false`);
   return value;
 }
+
+function whole(value, name, fallback, min, max) {
+  if (value === undefined) return fallback;
+  if (!Number.isInteger(value) || value < min || value > max) throw fail(`${name} must be a whole number from ${min} to ${max}`);
+  return value;
+}
+
+const absolute = (value, name) => {
+  if (typeof value !== 'string' || !path.isAbsolute(value.trim())) throw fail(`${name} must be an absolute path`);
+  return value.trim();
+};
 
 function validateRoots(input) {
   const roots = list(input, 'roots').map((root, i) => {
@@ -73,17 +91,90 @@ function validateInbox(raw = {}) {
   };
 }
 
+function validateRun(raw, at, actions) {
+  if (!isObject(raw)) throw fail(`${at}.run must be an object`);
+  if (raw.type === 'action') {
+    const action = actions.find((a) => a.id === raw.action);
+    if (!action) throw fail(`${at}.run.action is not an action: ${raw.action}`);
+    if (placeholdersOf(action.prompt).length) throw fail(`${at}.run.action ${action.id} uses placeholders such as {key} that only an inbox item can fill`);
+    return { type: 'action', action: action.id, repo: absolute(raw.repo, `${at}.run.repo`) };
+  }
+  if (raw.type === 'command') {
+    if (typeof raw.command !== 'string' || !raw.command.trim() || raw.command.length > COMMAND_MAX) throw fail(`${at}.run.command is required, up to ${COMMAND_MAX} characters`);
+    return { type: 'command', command: raw.command.trim(), cwd: absolute(raw.cwd, `${at}.run.cwd`) };
+  }
+  throw fail(`${at}.run.type must be "action" or "command"`);
+}
+
+function validateSchedule(raw, i, seen, actions) {
+  const at = `schedules[${i}]`;
+  if (!isObject(raw)) throw fail(`${at} must be an object`);
+  const { id, label, cron, timezone } = raw;
+  if (typeof id !== 'string' || !SLUG.test(id)) throw fail(`${at}.id must be a slug of a-z, 0-9 and "-", up to 40 characters`);
+  if (seen.has(id)) throw fail(`${at}.id is a duplicate: ${id}`);
+  seen.add(id);
+  if (typeof label !== 'string' || !label.trim() || label.trim().length > LABEL_MAX) throw fail(`${at}.label is required, up to ${LABEL_MAX} characters`);
+  const cronText = typeof cron === 'string' ? cron.trim().split(/\s+/).join(' ') : cron;
+  const cronReason = cronProblem(cronText);
+  if (cronReason) throw fail(`${at}.cron ${cronReason}`);
+  const zone = typeof timezone === 'string' ? timezone.trim() : timezone;
+  if (zone !== undefined && zone !== '' && (typeof zone !== 'string' || cronProblem(cronText, zone))) throw fail(`${at}.timezone is not a time zone this system knows: ${zone}`);
+  return {
+    id, label: label.trim(), cron: cronText, ...(zone && { timezone: zone }),
+    enabled: flag(raw.enabled, `${at}.enabled`, true), catchUp: flag(raw.catchUp, `${at}.catchUp`, false),
+    run: validateRun(raw.run, at, actions),
+  };
+}
+
+function validateActiveHours(raw) {
+  if (raw === undefined || raw === null) return null;
+  if (!isObject(raw)) throw fail('autoReview.activeHours must be an object');
+  const { days, start, end } = raw;
+  if (!Array.isArray(days) || !days.length || days.some((d) => !Number.isInteger(d) || d < 1 || d > 7)) throw fail('autoReview.activeHours.days must be a list of days from 1 (Monday) to 7 (Sunday)');
+  if (typeof start !== 'string' || !CLOCK.test(start)) throw fail('autoReview.activeHours.start must be a time such as 08:00');
+  if (typeof end !== 'string' || !CLOCK.test(end)) throw fail('autoReview.activeHours.end must be a time such as 18:00');
+  if (start === end) throw fail('autoReview.activeHours start and end must differ');
+  return { days: [...new Set(days)].sort((a, b) => a - b), start, end };
+}
+
+function validateAutoReview(raw = {}, actions) {
+  if (!isObject(raw)) throw fail('autoReview must be an object');
+  const enabled = flag(raw.enabled, 'autoReview.enabled', false);
+  const id = raw.action === undefined || raw.action === null || raw.action === '' ? null : raw.action;
+  if (id !== null) {
+    const action = actions.find((a) => a.id === id);
+    if (!action) throw fail(`autoReview.action is not an action: ${id}`);
+    if (!isReviewAction(action)) throw fail(`autoReview.action ${id} must apply to a review kind such as github-review`);
+  } else if (enabled) {
+    throw fail('autoReview.action is required to turn auto-review on');
+  }
+  const limit = (value, name) => (value === undefined || value === null ? null : whole(value, name, null, 1, 100));
+  return {
+    enabled, action: id,
+    maxParallel: whole(raw.maxParallel, 'autoReview.maxParallel', 2, 1, 10),
+    maxRoundsPerPr: whole(raw.maxRoundsPerPr, 'autoReview.maxRoundsPerPr', 3, 1, 20),
+    rereviewOnPush: flag(raw.rereviewOnPush, 'autoReview.rereviewOnPush', false),
+    usageMax5h: limit(raw.usageMax5h, 'autoReview.usageMax5h'),
+    usageMax7d: limit(raw.usageMax7d, 'autoReview.usageMax7d'),
+    activeHours: validateActiveHours(raw.activeHours),
+  };
+}
+
 // Returns the normalized config: known fields only, defaults filled in.
 export function validateConfig(input) {
   if (!isObject(input)) throw fail('config must be an object');
   const { port } = input;
   if (port !== undefined && (!Number.isInteger(port) || port < 1024 || port > 65535)) throw fail('port must be a whole number from 1024 to 65535');
   const seen = new Set();
+  const actions = list(input.actions, 'actions').map((a, i) => validateAction(a, i, seen));
+  const scheduleIds = new Set();
   return {
     ...(port !== undefined && { port }),
     roots: validateRoots(input.roots),
-    actions: list(input.actions, 'actions').map((a, i) => validateAction(a, i, seen)),
+    actions,
     inbox: validateInbox(input.inbox),
+    schedules: list(input.schedules, 'schedules').map((s, i) => validateSchedule(s, i, scheduleIds, actions)),
+    autoReview: validateAutoReview(input.autoReview, actions),
   };
 }
 

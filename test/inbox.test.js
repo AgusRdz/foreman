@@ -8,17 +8,19 @@ const item = (source, kind, key, over = {}) => ({ source, kind, key: String(key)
 function setup({ providers, config = { inbox: { pollMinutes: 5 } }, clones = { 'example.com/octo/widgets': '/code/widgets' } } = {}) {
   const timers = [];
   const changes = [];
+  const refreshed = [];
   const state = { providers, config, now: Date.parse('2026-12-21T12:00:00Z') };
   const inbox = createInbox({
     getConfig: () => state.config,
     getProviders: () => state.providers,
     repos: { list: async () => [], byRemote: (remote) => clones[remote] ?? null },
     onChange: () => changes.push(inbox.snapshot().refreshing),
+    onRefreshed: () => refreshed.push(inbox.snapshot().items.length),
     now: () => state.now,
     setTimer: (fn, ms) => { const t = { fn, ms, cleared: false }; timers.push(t); return t; },
     clearTimer: (t) => { if (t) t.cleared = true; },
   });
-  return { inbox, timers, changes, state };
+  return { inbox, timers, changes, refreshed, state };
 }
 
 test('a refresh gathers items from every provider, newest first, each mapped to its local clone or null', async () => {
@@ -114,4 +116,13 @@ test('the provider set builds only the enabled sources and reuses a gitlab provi
   const again = set.forConfig({ inbox: { github: { enabled: false }, gitlab: { enabled: true, host: 'git.example.org' } } });
   assert.equal(again[0], both[1]);
   assert.notEqual(set.forConfig({ inbox: { github: { enabled: false }, gitlab: { enabled: true, host: 'other.example.org' } } })[0], both[1]);
+});
+
+test('onRefreshed is called once per finished refresh, when the snapshot already holds the new items', async () => {
+  const gh = { source: 'github', list: async () => ({ items: [item('github', 'review', 1)] }) };
+  const { inbox, refreshed } = setup({ providers: [gh] });
+  assert.deepEqual(refreshed, []);
+  await inbox.refresh();
+  await inbox.refresh();
+  assert.deepEqual(refreshed, [1, 1]);
 });

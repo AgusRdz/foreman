@@ -2,13 +2,17 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { WebSocketServer } from 'ws';
+import { stamp } from '../stamp.js';
 import { checkRequest, readBody } from './security.js';
+import { nextRuns } from './schedules.js';
 
-const PUBLIC_FILES = new Set(['index.html', 'app.js', 'api.js', 'dom.js', 'inbox.js', 'keys.js', 'model.js', 'settings.js', 'style.css']);
+const PUBLIC_FILES = new Set(['index.html', 'app.js', 'api.js', 'dom.js', 'inbox.js', 'keys.js', 'model.js', 'settings.js', 'form.js', 'schedules-settings.js', 'auto-review-settings.js', 'toast.js', 'usage.js', 'style.css']);
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 const IMAGE_EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/bmp': 'bmp' };
 const SESSION_PATH = /^\/api\/sessions\/([\w-]+)\/(resume|kill)$/;
-const STAMP = /[-:T]|\.\d+Z$/g;
+const SCHEDULE_RUNS = /^\/api\/schedules\/([a-z0-9-]+)\/runs(?:\/([\w.-]+))?$/;
+const SCHEDULE_RUN = /^\/api\/schedules\/([a-z0-9-]+)\/run$/;
+const PREVIEW_COUNT = 5;
 const INPUT_MAX = 1024 * 1024;
 
 const fail = (status, message) => Object.assign(new Error(message), { status });
@@ -27,13 +31,7 @@ function sendFile(res, file) {
   });
 }
 
-// "20261221-125501-123": sortable, and unique enough for one person pasting by hand.
-function stamp(date) {
-  const iso = date.toISOString();
-  return `${iso.slice(0, 10).replaceAll('-', '')}-${iso.slice(11, 19).replaceAll(':', '')}-${iso.slice(20, 23)}`;
-}
-
-export function createApp({ manager, configStore, repos, inbox, openHost, publicDir, vendor, home, bodyLimit = 64 * 1024, imageLimit = 15 * 1024 * 1024 }) {
+export function createApp({ manager, configStore, repos, inbox, scheduler, autoReview, usage, openHost, publicDir, vendor, home, bodyLimit = 64 * 1024, imageLimit = 15 * 1024 * 1024 }) {
   const server = http.createServer();
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4 * INPUT_MAX });
   const portOf = () => server.address().port;
@@ -66,6 +64,13 @@ export function createApp({ manager, configStore, repos, inbox, openHost, public
     return found.map(({ path: repoPath, name, remote }) => ({ path: repoPath, name, remote }));
   }
 
+  function sendRuns(res, id, file) {
+    if (!file) return sendJson(res, 200, scheduler.logs(id));
+    const text = scheduler.readLog(id, file);
+    res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
+    return res.end(text);
+  }
+
   async function route(req, res) {
     const url = new URL(req.url, 'http://x');
     const { pathname } = url;
@@ -74,6 +79,11 @@ export function createApp({ manager, configStore, repos, inbox, openHost, public
       if (pathname === '/api/config') return sendJson(res, 200, configView(configStore.read()));
       if (pathname === '/api/repos') return sendJson(res, 200, await repoList(url.searchParams.has('refresh')));
       if (pathname === '/api/inbox') return sendJson(res, 200, inbox.snapshot());
+      if (pathname === '/api/schedules') return sendJson(res, 200, scheduler.list());
+      if (pathname === '/api/usage') return sendJson(res, 200, await usage.read());
+      if (pathname === '/api/auto-review') return sendJson(res, 200, autoReview.status());
+      const runs = SCHEDULE_RUNS.exec(pathname);
+      if (runs) return sendRuns(res, runs[1], runs[2]);
       const name = pathname === '/' ? 'index.html' : pathname.slice(1);
       if (PUBLIC_FILES.has(name)) return sendFile(res, path.join(publicDir, name));
       if (Object.hasOwn(vendor, pathname)) return sendFile(res, vendor[pathname]);
@@ -87,6 +97,16 @@ export function createApp({ manager, configStore, repos, inbox, openHost, public
     if (pathname === '/api/inbox/refresh') {
       await inbox.refresh();
       return sendJson(res, 200, inbox.snapshot());
+    }
+    if (pathname === '/api/schedules/preview') {
+      const { cron, timezone } = await jsonBody(req);
+      const zone = typeof timezone === 'string' ? timezone.trim() : '';
+      return sendJson(res, 200, { runs: nextRuns(cron, zone || undefined, PREVIEW_COUNT, new Date()) });
+    }
+    const runNow = SCHEDULE_RUN.exec(pathname);
+    if (runNow) {
+      scheduler.runNow(runNow[1]);
+      return sendJson(res, 202, { started: true });
     }
     if (pathname === '/api/hook') {
       const event = await jsonBody(req);
@@ -126,6 +146,11 @@ export function createApp({ manager, configStore, repos, inbox, openHost, public
 
   const sessionsMessage = () => JSON.stringify({ type: 'sessions', sessions: manager.list() });
   const inboxMessage = () => JSON.stringify({ type: 'inbox', ...inbox.snapshot() });
+  const autoReviewMessage = (status) => JSON.stringify({ type: 'auto-review', ...status });
+
+  function sendAll(text) {
+    for (const ws of wss.clients) if (ws.readyState === ws.OPEN) ws.send(text);
+  }
 
   // One pty-host connection per page: the host replays scrollback per attach, so a second page needs its own.
   function onSocket(ws) {
@@ -134,6 +159,7 @@ export function createApp({ manager, configStore, repos, inbox, openHost, public
     const out = (msg) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(msg));
     ws.send(sessionsMessage());
     ws.send(inboxMessage());
+    ws.send(autoReviewMessage(autoReview.status()));
 
     async function attach(id) {
       if (!manager.list().some((s) => s.id === id)) return out({ type: 'problem', id, message: 'unknown session' });
@@ -169,14 +195,11 @@ export function createApp({ manager, configStore, repos, inbox, openHost, public
 
   return {
     server,
-    broadcastSessions() {
-      const text = sessionsMessage();
-      for (const ws of wss.clients) if (ws.readyState === ws.OPEN) ws.send(text);
-    },
-    broadcastInbox() {
-      const text = inboxMessage();
-      for (const ws of wss.clients) if (ws.readyState === ws.OPEN) ws.send(text);
-    },
+    broadcastSessions: () => sendAll(sessionsMessage()),
+    broadcastInbox: () => sendAll(inboxMessage()),
+    broadcastAutoReview: (status) => sendAll(autoReviewMessage(status)),
+    broadcastSchedules: () => sendAll(JSON.stringify({ type: 'schedules' })),
+    broadcastToast: ({ title, body, url }) => sendAll(JSON.stringify({ type: 'toast', title, body, url })),
     close() {
       for (const ws of wss.clients) ws.terminate();
       server.close();

@@ -224,3 +224,31 @@ test('a launch that is refused or fails to spawn leaves no session behind', asyn
   await assert.rejects(manager.launchAction({ action: 'fix', key: '1', repo: dir }), /boom/);
   assert.deepEqual(manager.list(), []);
 });
+
+const SCHEDULED = [
+  { id: 'digest', label: 'Digest', prompt: 'Summarize the week', appliesTo: [], isolated: false },
+  { id: 'nightly', label: 'Nightly', prompt: 'Check the build', appliesTo: [], isolated: true },
+];
+
+test('a scheduled launch runs a placeholder-free action in the repo with no key, and an isolated one gets a worktree stamped with the time', async () => {
+  const { dir, calls, manager } = setup({ actions: SCHEDULED });
+  const plain = await manager.launchScheduled({ action: 'digest', repo: dir });
+  assert.deepEqual(calls[0][1].args, ['--session-id', 'id-1', 'Summarize the week']);
+  assert.deepEqual([plain.action, plain.key, plain.repo, plain.worktree], ['digest', undefined, path.basename(dir), undefined]);
+  assert.equal(plain.title, `digest: ${path.basename(dir)}`);
+  const isolated = await manager.launchScheduled({ action: 'nightly', repo: dir });
+  assert.deepEqual(calls[1][1].args, ['--session-id', 'id-2', '--worktree=nightly-20260101-000000-000', 'Check the build']);
+  assert.equal(isolated.worktree, 'nightly-20260101-000000-000');
+});
+
+test('a scheduled launch obeys the one-checkout rule and refuses an action that needs a key', async () => {
+  const { dir, manager } = setup({ actions: [...SCHEDULED, ...ACTIONS] });
+  await manager.launchScheduled({ action: 'digest', repo: dir });
+  await assert.rejects(manager.launchScheduled({ action: 'digest', repo: dir }), { status: 409 });
+  await assert.rejects(manager.launchScheduled({ action: 'fix', repo: dir }), { status: 400, message: /\{key\}/ });
+});
+
+test('the launch action path never launches without an item or a key', async () => {
+  const { dir, manager } = setup({ actions: SCHEDULED });
+  await assert.rejects(manager.launchAction({ action: 'digest', repo: dir, suffix: 'x' }), { status: 400, message: /key/ });
+});

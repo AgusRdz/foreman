@@ -3,6 +3,8 @@ import { renderInbox } from '/inbox.js';
 import { ageLabel, clipboardActionOf } from '/keys.js';
 import { keyOnlyActions, needsKey } from '/model.js';
 import { createSettings } from '/settings.js';
+import { createToaster } from '/toast.js';
+import { startUsageMeter } from '/usage.js';
 
 const $ = (id) => document.getElementById(id);
 const LIVE = new Set(['starting', 'working', 'idle', 'waiting']);
@@ -18,6 +20,8 @@ let selectedId = null;
 let socket = null;
 let config = { actions: [], roots: [] };
 let inboxSnapshot = { items: [], errors: {}, enabled: [], refreshedAt: null, refreshing: false };
+let autoReviewStatus = null;
+const toaster = createToaster($('toasts'));
 
 function showError(message) {
   $('error').hidden = !message;
@@ -179,6 +183,7 @@ async function startAction(body) {
 function drawInbox() {
   renderInbox($('inbox-view'), inboxSnapshot, {
     actions: config.actions,
+    autoReview: autoReviewStatus,
     onRefresh: guard(() => api('POST', '/api/inbox/refresh')),
     onLaunch: guard((action, { key, url, repo, title, clone }) => startAction({ action: action.id, item: { key, url, repo, title }, repo: clone })),
   });
@@ -238,6 +243,13 @@ function connect() {
     } else if (msg.type === 'inbox') {
       inboxSnapshot = msg;
       drawInbox();
+    } else if (msg.type === 'auto-review') {
+      autoReviewStatus = msg;
+      drawInbox();
+    } else if (msg.type === 'schedules') {
+      settings.refreshSchedules().catch((err) => showError(err.message));
+    } else if (msg.type === 'toast') {
+      toaster.show(msg);
     } else if (msg.id !== selectedId) {
       return;
     } else if (msg.type === 'scrollback' || msg.type === 'data') {
@@ -252,4 +264,5 @@ function connect() {
 }
 
 connect();
+startUsageMeter($('usage'));
 settings.load().then((loaded) => { config = loaded; drawInbox(); }).catch((err) => showError(err.message));

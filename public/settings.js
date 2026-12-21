@@ -1,5 +1,8 @@
 import { api } from './api.js';
+import { autoReviewSection } from './auto-review-settings.js';
 import { el } from './dom.js';
+import { check, field, text } from './form.js';
+import { createSchedulesSection } from './schedules-settings.js';
 
 const KINDS = [
   ['github-review', 'GitHub: review requested'], ['github-mine', 'GitHub: mine'],
@@ -22,6 +25,7 @@ export function createSettings(root, { onSaved }) {
     version = v;
     status = problem ? { text: problem, kind: 'error' } : null;
     render();
+    schedules.refresh().catch((err) => say(err.message, 'error'));
     return config;
   }
 
@@ -32,15 +36,14 @@ export function createSettings(root, { onSaved }) {
       version = v;
       say('Saved.');
       onSaved(saved);
+      schedules.refresh().catch((err) => say(err.message, 'error'));
     } catch (err) {
       if (err.status === 409) say('Settings changed elsewhere, reload.', 'error', true);
       else say(err.message, 'error');
     }
   }
 
-  const field = (label, control, hint) => el('label', { class: 'field' }, label, control, hint && el('small', {}, hint));
-  const text = (get, set, props = {}) => el('input', { type: 'text', value: get() ?? '', spellcheck: false, autocomplete: 'off', oninput: (ev) => set(ev.target.value), ...props });
-  const check = (label, get, set) => el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: get(), onchange: (ev) => set(ev.target.checked) }), label);
+  const schedules = createSchedulesSection({ say });
 
   const rootsSection = () => el('fieldset', {},
     el('legend', {}, 'Roots'),
@@ -89,12 +92,12 @@ export function createSettings(root, { onSaved }) {
     root.replaceChildren(
       el('div', { class: 'bar' }, el('h2', {}, 'Settings')),
       el('form', { class: 'settings', onsubmit: (ev) => { ev.preventDefault(); save(); } },
-        rootsSection(), actionsSection(), inboxSection(), portSection(),
+        rootsSection(), actionsSection(), inboxSection(), schedules.render(draft, render), autoReviewSection(draft, render), portSection(),
         el('div', { class: 'row' },
           el('button', { type: 'submit', class: 'primary' }, 'Save'),
           status && el('span', { class: status.kind === 'error' ? 'status-error' : 'muted', role: status.kind === 'error' ? 'alert' : 'status' }, status.text),
           status?.reload && el('button', { type: 'button', onclick: () => load().then(onSaved).catch((err) => say(err.message, 'error')) }, 'Reload'))));
   }
 
-  return { load };
+  return { load, refreshSchedules: schedules.refresh };
 }

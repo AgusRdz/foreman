@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { launchPlan, renderPrompt, worktreeName } from '../src/server/actions.js';
+import { isReviewAction, launchPlan, renderPrompt, worktreeName } from '../src/server/actions.js';
 import { cleanItemFields } from '../src/server/inbox/item.js';
 
 const item = { key: '42', url: 'https://example.com/octo/widgets/pull/42', repo: 'octo/widgets', title: 'Fix the thing' };
@@ -59,4 +59,22 @@ test('an unknown action, an invalid item and an invalid key are refused with 400
 test('a prompt that renders to a leading dash is refused', () => {
   const dash = [{ id: 'd', label: 'D', prompt: '{title}', appliesTo: [], isolated: false }];
   assert.throws(() => launchPlan({ actions: dash, action: 'd', item: { ...item, title: '-rf' } }), (err) => err.status === 400 && /"-"/.test(err.message));
+});
+
+test('a plan with only a suffix is a keyless launch: no placeholders to fill, and an isolated action gets a worktree from the suffix', () => {
+  const keyless = [
+    { id: 'digest', label: 'Digest', prompt: 'Summarize the week', appliesTo: [], isolated: true },
+    { id: 'needs', label: 'Needs', prompt: 'Look at {key}', appliesTo: [], isolated: false },
+  ];
+  assert.deepEqual(launchPlan({ actions: keyless, action: 'digest', suffix: '20261221-0900' }), {
+    action: keyless[0], key: undefined, repo: undefined, prompt: 'Summarize the week', worktree: 'digest-20261221-0900',
+  });
+  assert.throws(() => launchPlan({ actions: keyless, action: 'needs', suffix: 'x' }), (err) => err.status === 400 && /\{key\}/.test(err.message));
+  assert.throws(() => launchPlan({ actions: keyless, action: 'digest' }), (err) => err.status === 400 && /key/.test(err.message));
+});
+
+test('the review kinds are the ones ending in "-review"', () => {
+  assert.equal(isReviewAction({ appliesTo: ['github-mine', 'gitlab-review'] }), true);
+  assert.equal(isReviewAction({ appliesTo: ['github-mine'] }), false);
+  assert.equal(isReviewAction({ appliesTo: [] }), false);
 });

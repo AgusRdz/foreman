@@ -1,0 +1,71 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createUsageReader, parseUsage } from '../src/server/usage.js';
+
+const SAMPLE = 'Current session: 12% used\nResets 3pm\n\nCurrent week (all models): 34% used\nResets Mon\n';
+
+test('the session and the weekly percentages are read from the /usage text', () => {
+  assert.deepEqual(parseUsage(SAMPLE), { fiveHour: 12, sevenDay: 34 });
+});
+
+test('CRLF, colour codes, decimals and extra lines around the numbers do not matter', () => {
+  const text = '\u001b[1mUsage\u001b[0m\r\n\r\nCurrent session: 7.5% used\r\nCurrent week (Opus): 90% used\r\nCurrent week (all models): 41% used\r\nextra\r\n';
+  assert.deepEqual(parseUsage(text), { fiveHour: 7.5, sevenDay: 41 });
+});
+
+test('a label with its bar and percentage on the following lines is read too, up to the next label', () => {
+  const stacked = 'Settings\r\n\r\n Current session\r\n \u2588\u2588\u2588\u2591\u2591\u2591 12% used\r\n Resets 3pm\r\n\r\n Current week (all models)\r\n \u2588\u2588\u2591\u2591\u2591\u2591 34% used\r\n Resets Mon\r\n\r\n Current week (Opus)\r\n 90% used\r\n';
+  assert.deepEqual(parseUsage(stacked), { fiveHour: 12, sevenDay: 34 });
+  assert.deepEqual(parseUsage('Current session\nResets 3pm\nCurrent week (all models)\n 8% used'), { fiveHour: null, sevenDay: 8 });
+});
+
+test('a window that is missing comes back null, and unrelated text is all null', () => {
+  assert.deepEqual(parseUsage('Current session: 5% used'), { fiveHour: 5, sevenDay: null });
+  assert.deepEqual(parseUsage('Status dialog dismissed'), { fiveHour: null, sevenDay: null });
+  assert.deepEqual(parseUsage(''), { fiveHour: null, sevenDay: null });
+  assert.deepEqual(parseUsage('Current session: 400% used'), { fiveHour: null, sevenDay: null });
+});
+
+function reader(outputs) {
+  const calls = [];
+  const state = { now: 1_000_000 };
+  const usage = createUsageReader({
+    run: async (name, args) => { calls.push([name, args]); const next = outputs.shift(); if (next instanceof Error) throw next; return next; },
+    now: () => state.now,
+    ttlMs: 5 * 60_000,
+  });
+  return { usage, calls, state };
+}
+
+test('a read runs claude -p /usage and answers with the numbers and when they were read', async () => {
+  const { usage, calls } = reader([SAMPLE]);
+  assert.deepEqual(await usage.read(), { fiveHour: 12, sevenDay: 34, readAt: new Date(1_000_000).toISOString() });
+  assert.deepEqual(calls, [['claude', ['-p', '/usage']]]);
+});
+
+test('the answer is cached for the ttl, and fresh reads again', async () => {
+  const { usage, calls, state } = reader([SAMPLE, 'Current session: 50% used\nCurrent week (all models): 60% used', 'Current session: 70% used\nCurrent week (all models): 80% used']);
+  await usage.read();
+  state.now += 4 * 60_000;
+  assert.equal((await usage.read()).fiveHour, 12);
+  assert.equal(calls.length, 1);
+  assert.equal((await usage.read({ fresh: true })).fiveHour, 50);
+  state.now += 6 * 60_000;
+  assert.equal((await usage.read()).fiveHour, 70);
+  assert.equal(calls.length, 3);
+});
+
+test('a failing or unreadable run is an error answer with null numbers, and is cached like any other', async () => {
+  const { usage, calls } = reader([new Error('claude failed: not logged in'), 'something else']);
+  assert.deepEqual(await usage.read(), { fiveHour: null, sevenDay: null, error: 'claude failed: not logged in', readAt: new Date(1_000_000).toISOString() });
+  assert.equal((await usage.read()).error, 'claude failed: not logged in');
+  assert.equal(calls.length, 1);
+  assert.match((await usage.read({ fresh: true })).error, /could not read/);
+});
+
+test('reads that overlap share one run', async () => {
+  const { usage, calls } = reader([SAMPLE]);
+  const [a, b] = await Promise.all([usage.read(), usage.read({ fresh: true })]);
+  assert.equal(a, b);
+  assert.equal(calls.length, 1);
+});

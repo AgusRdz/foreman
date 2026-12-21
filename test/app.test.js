@@ -61,18 +61,33 @@ class FakeHostClient extends EventEmitter {
   close() { this.closed = true; }
 }
 
+function fakeScheduler() {
+  const calls = [];
+  return {
+    calls,
+    list: () => [{ id: 'morning', nextRun: 'n', last: null }],
+    runNow(id) { calls.push(['runNow', id]); if (id === 'ghost') throw Object.assign(new Error('unknown schedule'), { status: 404 }); return { finished: Promise.resolve() }; },
+    logs: (id) => { calls.push(['logs', id]); return [{ file: '20261221-090000-000.log', size: 4 }]; },
+    readLog(id, file) { calls.push(['readLog', id, file]); if (file === 'bad') throw Object.assign(new Error('not a log name'), { status: 400 }); return 'hello log\n'; },
+  };
+}
+
+const fakeAutoReview = () => ({ status: () => ({ enabled: true, running: 1, maxParallel: 2, paused: null }) });
+const fakeUsage = () => ({ read: async () => ({ fiveHour: 12, sevenDay: 34, readAt: 'then' }) });
+
 async function start(extra = {}) {
   const manager = fakeManager();
   const configStore = fakeConfigStore();
   const repos = fakeRepos();
   const inbox = fakeInbox();
+  const scheduler = fakeScheduler();
   const hosts = [];
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'foreman-home-'));
-  const app = createApp({ manager, openHost: async () => { const h = new FakeHostClient(); hosts.push(h); return h; }, publicDir, vendor, home, configStore, repos, inbox, bodyLimit: 1000, imageLimit: 2000, ...extra });
+  const app = createApp({ manager, openHost: async () => { const h = new FakeHostClient(); hosts.push(h); return h; }, publicDir, vendor, home, configStore, repos, inbox, scheduler, autoReview: fakeAutoReview(), usage: fakeUsage(), bodyLimit: 1000, imageLimit: 2000, ...extra });
   await new Promise((r) => app.server.listen(0, '127.0.0.1', r));
   const port = app.server.address().port;
   const call = (method, url, { headers = {}, body } = {}) => fetch(`http://127.0.0.1:${port}${url}`, { method, headers: { 'content-type': 'application/json', ...headers }, body });
-  return { app, manager, configStore, repos, inbox, hosts, home, port, call, stop: () => app.close() };
+  return { app, manager, configStore, repos, inbox, scheduler, hosts, home, port, call, stop: () => app.close() };
 }
 
 test('the index and a script are served, other files in the public folder are not', async () => {
@@ -249,7 +264,8 @@ test('a WebSocket from another origin, or with none, is refused', async () => {
 test('a WebSocket gets the session list, attaches a terminal, relays its output and forwards input and resize', async () => {
   const s = await start();
   const { ws, messages } = await openWs(s.port, `http://127.0.0.1:${s.port}`);
-  await until(() => messages.some((m) => m.type === 'sessions') && messages.some((m) => m.type === 'inbox'));
+  await until(() => ['sessions', 'inbox', 'auto-review'].every((type) => messages.some((m) => m.type === type)));
+  assert.deepEqual(messages.find((m) => m.type === 'auto-review'), { type: 'auto-review', enabled: true, running: 1, maxParallel: 2, paused: null });
   assert.deepEqual(messages.find((m) => m.type === 'inbox'), { type: 'inbox', items: [], errors: {}, enabled: [], refreshedAt: null, refreshing: false });
   assert.deepEqual(messages.find((m) => m.type === 'sessions').sessions, [{ id: 'abc', title: 't', state: 'idle', cwd: '/x' }]);
   ws.send(JSON.stringify({ type: 'attach', id: 'abc' }));
@@ -272,11 +288,11 @@ test('a WebSocket gets the session list, attaches a terminal, relays its output 
 test('broadcastSessions pushes the current list to every connected page', async () => {
   const s = await start();
   const { ws, messages } = await openWs(s.port, `http://localhost:${s.port}`);
-  await until(() => messages.length === 2);
+  await until(() => messages.length === 3);
   s.manager.list = () => [{ id: 'z' }];
   s.app.broadcastSessions();
-  await until(() => messages.length === 3);
-  assert.deepEqual(messages[2], { type: 'sessions', sessions: [{ id: 'z' }] });
+  await until(() => messages.length === 4);
+  assert.deepEqual(messages[3], { type: 'sessions', sessions: [{ id: 'z' }] });
   ws.close();
   s.stop();
 });
@@ -284,11 +300,71 @@ test('broadcastSessions pushes the current list to every connected page', async 
 test('broadcastInbox pushes the current snapshot to every connected page', async () => {
   const s = await start();
   const { ws, messages } = await openWs(s.port, `http://localhost:${s.port}`);
-  await until(() => messages.length === 2);
+  await until(() => messages.length === 3);
   s.inbox.snapshot = () => ({ items: [{ key: '1' }], errors: {}, enabled: ['github'], refreshedAt: 'now', refreshing: false });
   s.app.broadcastInbox();
-  await until(() => messages.length === 3);
-  assert.deepEqual(messages[2], { type: 'inbox', items: [{ key: '1' }], errors: {}, enabled: ['github'], refreshedAt: 'now', refreshing: false });
+  await until(() => messages.length === 4);
+  assert.deepEqual(messages[3], { type: 'inbox', items: [{ key: '1' }], errors: {}, enabled: ['github'], refreshedAt: 'now', refreshing: false });
   ws.close();
+  s.stop();
+});
+
+test('broadcastToast, broadcastAutoReview and broadcastSchedules push their message to every connected page', async () => {
+  const s = await start();
+  const { ws, messages } = await openWs(s.port, `http://localhost:${s.port}`);
+  await until(() => messages.length === 3);
+  s.app.broadcastToast({ title: 'Auto review started: t', body: 'octo/widgets', url: 'https://github.com/octo/widgets/pull/1' });
+  s.app.broadcastAutoReview({ enabled: false, running: 0, maxParallel: 2, paused: null });
+  s.app.broadcastSchedules();
+  await until(() => messages.length === 6);
+  assert.deepEqual(messages.slice(3), [
+    { type: 'toast', title: 'Auto review started: t', body: 'octo/widgets', url: 'https://github.com/octo/widgets/pull/1' },
+    { type: 'auto-review', enabled: false, running: 0, maxParallel: 2, paused: null },
+    { type: 'schedules' },
+  ]);
+  ws.close();
+  s.stop();
+});
+
+test('GET /api/schedules lists the schedules, and preview answers the next five runs or a 400 naming the problem', async () => {
+  const s = await start();
+  assert.deepEqual(await (await s.call('GET', '/api/schedules')).json(), [{ id: 'morning', nextRun: 'n', last: null }]);
+  const ok = await s.call('POST', '/api/schedules/preview', { body: JSON.stringify({ cron: '0 9 * * *', timezone: 'UTC' }) });
+  assert.equal(ok.status, 200);
+  const { runs } = await ok.json();
+  assert.equal(runs.length, 5);
+  assert.match(runs[0], /T09:00:00\.000Z$/);
+  const bad = await s.call('POST', '/api/schedules/preview', { body: JSON.stringify({ cron: 'nope' }) });
+  assert.equal(bad.status, 400);
+  assert.match((await bad.json()).error, /five/);
+  s.stop();
+});
+
+test('POST /api/schedules/:id/run starts the run and answers 202 without waiting; an unknown id is 404', async () => {
+  const s = await start();
+  const res = await s.call('POST', '/api/schedules/morning/run', { body: '{}' });
+  assert.equal(res.status, 202);
+  assert.deepEqual(await res.json(), { started: true });
+  assert.equal((await s.call('POST', '/api/schedules/ghost/run', { body: '{}' })).status, 404);
+  assert.deepEqual(s.scheduler.calls, [['runNow', 'morning'], ['runNow', 'ghost']]);
+  s.stop();
+});
+
+test('the log list and a log file come from the scheduler, the file as plain text, and its refusals keep their status', async () => {
+  const s = await start();
+  assert.deepEqual(await (await s.call('GET', '/api/schedules/morning/runs')).json(), [{ file: '20261221-090000-000.log', size: 4 }]);
+  const log = await s.call('GET', '/api/schedules/morning/runs/20261221-090000-000.log');
+  assert.equal(log.status, 200);
+  assert.match(log.headers.get('content-type'), /text\/plain/);
+  assert.equal(await log.text(), 'hello log\n');
+  assert.equal((await s.call('GET', '/api/schedules/morning/runs/bad')).status, 400);
+  assert.equal((await s.call('GET', '/api/schedules/a%2Fb/runs')).status, 404);
+  s.stop();
+});
+
+test('GET /api/usage and GET /api/auto-review answer what the reader and the runner say', async () => {
+  const s = await start();
+  assert.deepEqual(await (await s.call('GET', '/api/usage')).json(), { fiveHour: 12, sevenDay: 34, readAt: 'then' });
+  assert.deepEqual(await (await s.call('GET', '/api/auto-review')).json(), { enabled: true, running: 1, maxParallel: 2, paused: null });
   s.stop();
 });
