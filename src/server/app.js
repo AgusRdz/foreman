@@ -4,7 +4,7 @@ import path from 'node:path';
 import { WebSocketServer } from 'ws';
 import { checkRequest, readBody } from './security.js';
 
-const PUBLIC_FILES = new Set(['index.html', 'app.js', 'keys.js', 'style.css']);
+const PUBLIC_FILES = new Set(['index.html', 'app.js', 'api.js', 'dom.js', 'inbox.js', 'keys.js', 'model.js', 'settings.js', 'style.css']);
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 const IMAGE_EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/bmp': 'bmp' };
 const SESSION_PATH = /^\/api\/sessions\/([\w-]+)\/(resume|kill)$/;
@@ -33,7 +33,7 @@ function stamp(date) {
   return `${iso.slice(0, 10).replaceAll('-', '')}-${iso.slice(11, 19).replaceAll(':', '')}-${iso.slice(20, 23)}`;
 }
 
-export function createApp({ manager, openHost, publicDir, vendor, home, bodyLimit = 64 * 1024, imageLimit = 15 * 1024 * 1024 }) {
+export function createApp({ manager, configStore, repos, inbox, openHost, publicDir, vendor, home, bodyLimit = 64 * 1024, imageLimit = 15 * 1024 * 1024 }) {
   const server = http.createServer();
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4 * INPUT_MAX });
   const portOf = () => server.address().port;
@@ -59,18 +59,35 @@ export function createApp({ manager, openHost, publicDir, vendor, home, bodyLimi
     sendJson(res, 200, { path: file });
   }
 
+  const configView = ({ config, version, problem }) => ({ ...config, version, ...(problem && { problem }) });
+
+  async function repoList(refresh) {
+    const found = await (refresh ? repos.rescan() : repos.list());
+    return found.map(({ path: repoPath, name, remote }) => ({ path: repoPath, name, remote }));
+  }
+
   async function route(req, res) {
-    const { pathname } = new URL(req.url, 'http://x');
+    const url = new URL(req.url, 'http://x');
+    const { pathname } = url;
     if (req.method === 'GET') {
       if (pathname === '/api/sessions') return sendJson(res, 200, manager.list());
+      if (pathname === '/api/config') return sendJson(res, 200, configView(configStore.read()));
+      if (pathname === '/api/repos') return sendJson(res, 200, await repoList(url.searchParams.has('refresh')));
+      if (pathname === '/api/inbox') return sendJson(res, 200, inbox.snapshot());
       const name = pathname === '/' ? 'index.html' : pathname.slice(1);
       if (PUBLIC_FILES.has(name)) return sendFile(res, path.join(publicDir, name));
       if (Object.hasOwn(vendor, pathname)) return sendFile(res, vendor[pathname]);
       throw fail(404, 'not found');
     }
+    if (req.method === 'PUT' && pathname === '/api/config') return sendJson(res, 200, configView(configStore.write(await jsonBody(req))));
     if (req.method !== 'POST') throw fail(405, 'method not allowed');
     if (pathname === '/api/paste-image') return pasteImage(req, res);
     if (pathname === '/api/sessions') return sendJson(res, 201, await manager.create(await jsonBody(req)));
+    if (pathname === '/api/launch') return sendJson(res, 201, await manager.launchAction(await jsonBody(req)));
+    if (pathname === '/api/inbox/refresh') {
+      await inbox.refresh();
+      return sendJson(res, 200, inbox.snapshot());
+    }
     if (pathname === '/api/hook') {
       const event = await jsonBody(req);
       if (typeof event.session !== 'string' || typeof event.event !== 'string') throw fail(400, 'session and event are required');
@@ -108,6 +125,7 @@ export function createApp({ manager, openHost, publicDir, vendor, home, bodyLimi
   });
 
   const sessionsMessage = () => JSON.stringify({ type: 'sessions', sessions: manager.list() });
+  const inboxMessage = () => JSON.stringify({ type: 'inbox', ...inbox.snapshot() });
 
   // One pty-host connection per page: the host replays scrollback per attach, so a second page needs its own.
   function onSocket(ws) {
@@ -115,6 +133,7 @@ export function createApp({ manager, openHost, publicDir, vendor, home, bodyLimi
     let current = null;
     const out = (msg) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(msg));
     ws.send(sessionsMessage());
+    ws.send(inboxMessage());
 
     async function attach(id) {
       if (!manager.list().some((s) => s.id === id)) return out({ type: 'problem', id, message: 'unknown session' });
@@ -152,6 +171,10 @@ export function createApp({ manager, openHost, publicDir, vendor, home, bodyLimi
     server,
     broadcastSessions() {
       const text = sessionsMessage();
+      for (const ws of wss.clients) if (ws.readyState === ws.OPEN) ws.send(text);
+    },
+    broadcastInbox() {
+      const text = inboxMessage();
       for (const ws of wss.clients) if (ws.readyState === ws.OPEN) ws.send(text);
     },
     close() {

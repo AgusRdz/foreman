@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { applyExit, applyHookEvent } from './state.js';
+import { launchPlan } from './actions.js';
 import { newSessionArgs, resumeArgs, sessionEnv } from './launch.js';
 
 const PROMPT_MAX = 2000;
@@ -26,13 +27,17 @@ function existingDirectory(cwd) {
   return resolved;
 }
 
+const isLive = (s) => s.state !== 'ended';
+const samePath = (a, b) => (process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b);
+
 const withoutEnd = ({ endedAt, exitCode, waitingSince, ...rest }) => rest;
 
-export function createSessionManager({ registry, getHost, port, env, resolveClaude, newId, now, onChange }) {
-  const view = (s) => ({
-    ...s,
-    title: s.prompt ? `${path.basename(s.cwd)}: ${s.prompt.slice(0, TITLE_PROMPT_MAX)}` : path.basename(s.cwd),
-  });
+export function createSessionManager({ registry, getHost, getConfig, port, env, resolveClaude, newId, now, onChange }) {
+  function titleOf(s) {
+    if (s.action) return `${s.action}${s.key ? ` #${s.key}` : ''}: ${s.repo}`;
+    return s.prompt ? `${path.basename(s.cwd)}: ${s.prompt.slice(0, TITLE_PROMPT_MAX)}` : path.basename(s.cwd);
+  }
+  const view = (s) => ({ ...s, title: titleOf(s) });
 
   function patch(id, fields) {
     if (!fields) return false;
@@ -48,30 +53,45 @@ export function createSessionManager({ registry, getHost, port, env, resolveClau
     await host.spawn({ id: session.id, file, args, cwd: session.cwd, env: sessionEnv(env, session.id, port), ...sizeOf(size) });
   }
 
+  async function start({ cwd, prompt, size, extra }) {
+    const resolved = existingDirectory(cwd);
+    const id = newId();
+    let args;
+    try {
+      args = newSessionArgs(id, prompt, extra?.worktree);
+    } catch (err) {
+      throw fail(400, err.message);
+    }
+    const text = typeof prompt === 'string' ? prompt.trim().slice(0, PROMPT_MAX) : '';
+    const session = { id, cwd: resolved, ...(text && { prompt: text }), ...extra, state: 'starting', createdAt: new Date(now()).toISOString() };
+    // Registered before the spawn: claude's first hook can arrive before the spawn is acknowledged.
+    registry.put(session);
+    try {
+      await launch(session, args, size);
+    } catch (err) {
+      registry.remove(id);
+      throw err;
+    }
+    onChange();
+    return view(session);
+  }
+
   return {
     list: () => registry.all().map(view),
 
-    async create({ cwd, prompt, cols, rows }) {
-      const resolved = existingDirectory(cwd);
-      const id = newId();
-      let args;
-      try {
-        args = newSessionArgs(id, prompt);
-      } catch (err) {
-        throw fail(400, err.message);
-      }
-      const text = typeof prompt === 'string' ? prompt.trim().slice(0, PROMPT_MAX) : '';
-      const session = { id, cwd: resolved, ...(text && { prompt: text }), state: 'starting', createdAt: new Date(now()).toISOString() };
-      // Registered before the spawn: claude's first hook can arrive before the spawn is acknowledged.
-      registry.put(session);
-      try {
-        await launch(session, args, { cols, rows });
-      } catch (err) {
-        registry.remove(id);
-        throw err;
-      }
-      onChange();
-      return view(session);
+    create: ({ cwd, prompt, cols, rows }) => start({ cwd, prompt, size: { cols, rows } }),
+
+    // One checkout holds one working session: an action without a worktree waits until the repo is free.
+    async launchAction({ action, item, key, repo, cols, rows }) {
+      const plan = launchPlan({ actions: getConfig().actions, action, item, key });
+      const resolved = existingDirectory(repo);
+      const here = registry.all().filter((s) => isLive(s) && samePath(s.cwd, resolved));
+      if (!plan.worktree && here.some((s) => !s.worktree)) throw fail(409, `${resolved} already has a live session; finish it or use an isolated action`);
+      if (here.some((s) => s.worktree === plan.worktree)) throw fail(409, `worktree ${plan.worktree} is already in use by a live session`);
+      return start({
+        cwd: resolved, prompt: plan.prompt, size: { cols, rows },
+        extra: { action: plan.action.id, key: plan.key, repo: plan.repo ?? path.basename(resolved), ...(plan.worktree && { worktree: plan.worktree }) },
+      });
     },
 
     async resume(id, size) {

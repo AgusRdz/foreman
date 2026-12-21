@@ -27,3 +27,8 @@ test('the session env adds the id and port to the base env without touching it',
   assert.deepEqual(sessionEnv(base, id, 7430), { PATH: 'x', FOREMAN_SESSION: id, FOREMAN_PORT: '7430' });
   assert.deepEqual(base, { PATH: 'x' });
 });
+
+test('a worktree goes in as one --worktree=name argument ahead of the prompt', () => {
+  assert.deepEqual(newSessionArgs('id', 'do it', 'review-42'), ['--session-id', 'id', '--worktree=review-42', 'do it']);
+  assert.deepEqual(newSessionArgs('id', '', 'review-42'), ['--session-id', 'id', '--worktree=review-42']);
+});

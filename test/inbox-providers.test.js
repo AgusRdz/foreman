@@ -1,0 +1,147 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRunner } from '../src/server/inbox/exec.js';
+import { createGithubProvider } from '../src/server/inbox/github.js';
+import { createGitlabProvider } from '../src/server/inbox/gitlab.js';
+
+const node = process.execPath;
+
+test('the runner returns stdout from a resolved executable, without a shell', async () => {
+  const run = createRunner({ resolve: () => node, timeoutMs: 5000 });
+  assert.equal(await run('tool', ['-e', 'process.stdout.write(process.argv[1])', '$(echo shell) & more']), '$(echo shell) & more');
+});
+
+test('a missing executable, a failing one and a slow one each become a readable error', async () => {
+  await assert.rejects(createRunner({ resolve: () => null })('gh', []), { message: 'gh was not found on PATH' });
+  const failing = createRunner({ resolve: () => node, timeoutMs: 5000 });
+  await assert.rejects(failing('gh', ['-e', 'console.error("not logged in\\nsecond line"); process.exit(4)']), { message: 'gh failed: not logged in' });
+  await assert.rejects(failing('gh', ['-e', 'process.exit(4)']), { message: 'gh failed with exit code 4' });
+  const slow = createRunner({ resolve: () => node, timeoutMs: 100 });
+  await assert.rejects(slow('gh', ['-e', 'setTimeout(() => {}, 10000)']), { message: 'gh timed out after 0.1s' });
+});
+
+const pr = (n, over = {}) => ({
+  number: n, title: `Change ${n}`, url: `https://github.com/octo/widgets/pull/${n}`, isDraft: false, updatedAt: '2026-12-20T10:00:00Z',
+  headRefOid: `sha${n}`, repository: { nameWithOwner: 'Octo/Widgets' }, author: { login: 'alice' },
+  commits: { nodes: [{ commit: { statusCheckRollup: { state: 'SUCCESS' } } }] }, ...over,
+});
+const gh = (nodesByKind) => async (name, args) => {
+  assert.equal(name, 'gh');
+  assert.deepEqual(args.slice(0, 3), ['api', 'graphql', '-f']);
+  const query = args[3];
+  assert.match(query, /^query=/);
+  const kind = query.includes('review-requested:@me') ? 'review' : query.includes('author:@me') ? 'mine' : assert.fail(query);
+  const result = nodesByKind[kind];
+  if (result instanceof Error) throw result;
+  return JSON.stringify({ data: { search: { nodes: result } } });
+};
+
+test('github items map to the common shape, with the remote normalized and CI states folded', async () => {
+  const states = { SUCCESS: 'success', FAILURE: 'failed', ERROR: 'failed', PENDING: 'running', EXPECTED: 'running' };
+  const nodes = Object.keys(states).map((state, i) => pr(i + 1, { commits: { nodes: [{ commit: { statusCheckRollup: { state } } }] } }));
+  nodes.push(pr(9, { commits: { nodes: [{ commit: { statusCheckRollup: null } }] }, isDraft: true, author: null }));
+  const { items, error } = await createGithubProvider({ run: gh({ review: nodes, mine: [] }) }).list();
+  assert.equal(error, undefined);
+  assert.deepEqual(items.map((i) => i.ci), [...Object.values(states), 'none']);
+  assert.deepEqual(items[0], {
+    source: 'github', kind: 'review', key: '1', title: 'Change 1', url: 'https://github.com/octo/widgets/pull/1', repo: 'Octo/Widgets',
+    remote: 'github.com/octo/widgets', author: 'alice', draft: false, updatedAt: '2026-12-20T10:00:00Z', headSha: 'sha1', ci: 'success',
+  });
+  assert.equal(items.at(-1).draft, true);
+  assert.equal(items.at(-1).author, '');
+});
+
+test('review and mine are fetched separately and each item carries its kind', async () => {
+  const { items } = await createGithubProvider({ run: gh({ review: [pr(1)], mine: [pr(2)] }) }).list();
+  assert.deepEqual(items.map((i) => [i.kind, i.key]), [['review', '1'], ['mine', '2']]);
+});
+
+test('search results that are not pull requests, or that fail validation, are dropped', async () => {
+  const { items } = await createGithubProvider({ run: gh({ review: [{}, null, pr(1, { url: 'http://insecure.example/x' }), pr(2, { repository: { nameWithOwner: '../x' } }), pr(3)], mine: [] }) }).list();
+  assert.deepEqual(items.map((i) => i.key), ['3']);
+});
+
+test('one failing query reports an error and keeps the other kind', async () => {
+  const { items, error } = await createGithubProvider({ run: gh({ review: new Error('gh failed: not logged in'), mine: [pr(2)] }) }).list();
+  assert.deepEqual(items.map((i) => i.key), ['2']);
+  assert.equal(error, 'gh failed: not logged in');
+});
+
+test('a GraphQL error payload is reported as the error', async () => {
+  const run = async () => JSON.stringify({ errors: [{ message: 'Bad credentials' }] });
+  assert.deepEqual(await createGithubProvider({ run }).list(), { items: [], error: 'Bad credentials' });
+  assert.deepEqual(await createGithubProvider({ run: async () => 'not json' }).list(), { items: [], error: 'gh returned something that is not JSON' });
+});
+
+const mr = (iid, over = {}) => ({
+  iid, title: `Merge ${iid}`, web_url: `https://git.example.org/acme/team/api/-/merge_requests/${iid}`, draft: false, updated_at: '2026-12-20T11:00:00.000Z',
+  sha: `sha${iid}`, references: { full: `acme/team/api!${iid}` }, author: { username: 'bob' }, ...over,
+});
+function glab(byPath) {
+  const calls = [];
+  const run = async (name, args) => {
+    calls.push(args);
+    assert.equal(name, 'glab');
+    const endpoint = args.at(-1);
+    for (const [prefix, result] of Object.entries(byPath)) {
+      if (endpoint.startsWith(prefix)) {
+        if (result instanceof Error) throw result;
+        return JSON.stringify(result);
+      }
+    }
+    return assert.fail(endpoint);
+  };
+  return { run, calls };
+}
+
+test('gitlab items map to the common shape; ci is none because list results carry no pipeline', async () => {
+  const { run } = glab({ user: { username: 'carol' }, 'merge_requests?scope=all&state=opened&reviewer_username=carol': [mr(7)], 'merge_requests?scope=all&state=opened&author_username=carol': [mr(8, { draft: true })] });
+  const { items, error } = await createGitlabProvider({ run, host: 'git.example.org' }).list();
+  assert.equal(error, undefined);
+  assert.deepEqual(items[0], {
+    source: 'gitlab', kind: 'review', key: '7', title: 'Merge 7', url: 'https://git.example.org/acme/team/api/-/merge_requests/7', repo: 'acme/team/api',
+    remote: 'git.example.org/acme/team/api', author: 'bob', draft: false, updatedAt: '2026-12-20T11:00:00.000Z', headSha: 'sha7', ci: 'none',
+  });
+  assert.deepEqual(items.map((i) => [i.kind, i.key, i.draft]), [['review', '7', false], ['mine', '8', true]]);
+});
+
+test('the host goes to glab as --hostname, the user name is looked up once, and the remote comes from the host in the link', async () => {
+  const { run, calls } = glab({ user: { username: 'carol' }, merge_requests: [] });
+  const provider = createGitlabProvider({ run, host: 'git.example.org' });
+  await provider.list();
+  await provider.list();
+  assert.equal(calls.filter((a) => a.at(-1) === 'user').length, 1);
+  assert.ok(calls.every((a) => a.join(' ').startsWith('api --hostname git.example.org ')));
+  const plain = glab({ user: { username: 'carol' }, merge_requests: [mr(1, { web_url: 'https://gitlab.com/acme/team/api/-/merge_requests/1' })] });
+  const { items } = await createGitlabProvider({ run: plain.run }).list();
+  assert.equal(items[0].remote, 'gitlab.com/acme/team/api');
+  assert.ok(plain.calls.every((a) => !a.includes('--hostname')));
+});
+
+test('a failing user lookup is the error, is not cached, and a user name is URL-encoded in the query', async () => {
+  const state = { fail: true };
+  const calls = [];
+  const run = async (_name, args) => {
+    calls.push(args.at(-1));
+    if (args.at(-1) === 'user') return state.fail ? Promise.reject(new Error('glab failed: 401')) : JSON.stringify({ username: 'a&b' });
+    return '[]';
+  };
+  const provider = createGitlabProvider({ run });
+  assert.deepEqual(await provider.list(), { items: [], error: 'glab failed: 401' });
+  state.fail = false;
+  assert.equal((await provider.list()).error, undefined);
+  assert.ok(calls.some((c) => c.includes('reviewer_username=a%26b')));
+});
+
+test('one failing gitlab query reports an error and keeps the other kind', async () => {
+  const { run } = glab({ user: { username: 'carol' }, 'merge_requests?scope=all&state=opened&reviewer_username': new Error('glab failed: 500'), 'merge_requests?scope=all&state=opened&author_username': [mr(8)] });
+  const { items, error } = await createGitlabProvider({ run }).list();
+  assert.deepEqual(items.map((i) => i.key), ['8']);
+  assert.equal(error, 'glab failed: 500');
+});
+
+test('gitlab answers of the wrong shape are errors, not crashes', async () => {
+  assert.deepEqual(await createGitlabProvider({ run: async () => '{}' }).list(), { items: [], error: 'glab did not return a user name' });
+  const run = async (_n, args) => (args.at(-1) === 'user' ? '{"username":"carol"}' : '{"message":"nope"}');
+  assert.deepEqual(await createGitlabProvider({ run }).list(), { items: [], error: 'glab returned an unexpected answer' });
+});

@@ -8,7 +8,13 @@ import { createSessionManager } from '../src/server/sessions.js';
 
 const T0 = Date.parse('2026-01-01T00:00:00Z');
 
-function setup({ claude = '/bin/claude', ptys = [] } = {}) {
+const ACTIONS = [
+  { id: 'review', label: 'Review', prompt: 'Review {url}', appliesTo: ['github-review'], isolated: true },
+  { id: 'fix', label: 'Fix', prompt: 'Fix {key}', appliesTo: [], isolated: false },
+];
+const ITEM = { key: '42', url: 'https://example.com/octo/widgets/pull/42', repo: 'octo/widgets', title: 'T' };
+
+function setup({ claude = '/bin/claude', ptys = [], actions = ACTIONS } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'foreman-sess-'));
   const calls = [];
   const host = {
@@ -22,6 +28,7 @@ function setup({ claude = '/bin/claude', ptys = [] } = {}) {
   const manager = createSessionManager({
     registry: createRegistry(path.join(dir, 'sessions.json')),
     getHost: async () => host,
+    getConfig: () => ({ actions }),
     port: 7430,
     env: { PATH: 'x' },
     resolveClaude: () => claude,
@@ -105,7 +112,7 @@ test('a pty exit ends the session with its code, and state is persisted across a
   assert.equal(view.state, 'ended');
   assert.equal(view.exitCode, 9);
   const reloaded = createSessionManager({
-    registry: createRegistry(path.join(dir, 'sessions.json')), getHost: async () => ({}), port: 1, env: {}, resolveClaude: () => 'c', newId: () => 'x', now: () => T0, onChange() {},
+    registry: createRegistry(path.join(dir, 'sessions.json')), getHost: async () => ({}), getConfig: () => ({ actions: [] }), port: 1, env: {}, resolveClaude: () => 'c', newId: () => 'x', now: () => T0, onChange() {},
   });
   assert.equal(reloaded.list()[0].state, 'ended');
 });
@@ -162,4 +169,58 @@ test('reconcile ends live sessions whose pty is gone or dead and keeps the ones 
   assert.equal(byId[b.id].state, 'ended');
   assert.equal(byId[b.id].exitCode, 4);
   assert.equal(byId[c.id].state, 'ended');
+});
+
+test('an isolated action launches claude in the repo with a named worktree and the rendered prompt, and the session records where it came from', async () => {
+  const { dir, calls, manager } = setup();
+  const s = await manager.launchAction({ action: 'review', item: ITEM, repo: dir, cols: 100, rows: 40 });
+  const [, spec] = calls[0];
+  assert.deepEqual(spec.args, ['--session-id', 'id-1', '--worktree=review-42', 'Review https://example.com/octo/widgets/pull/42']);
+  assert.equal(spec.cwd, path.resolve(dir));
+  assert.deepEqual([spec.cols, spec.rows], [100, 40]);
+  assert.deepEqual([s.action, s.key, s.repo, s.worktree], ['review', '42', 'octo/widgets', 'review-42']);
+  assert.equal(s.title, 'review #42: octo/widgets');
+  assert.deepEqual(manager.list()[0], s);
+});
+
+test('a bare key launches a non-isolated action with no worktree flag and the folder name as the repo', async () => {
+  const { dir, calls, manager } = setup();
+  const s = await manager.launchAction({ action: 'fix', key: '9', repo: dir });
+  assert.deepEqual(calls[0][1].args, ['--session-id', 'id-1', 'Fix 9']);
+  assert.equal(s.worktree, undefined);
+  assert.equal(s.repo, path.basename(dir));
+});
+
+test('a repo with a live non-isolated session refuses another non-isolated launch with 409; ended or isolated sessions do not block', async () => {
+  const { dir, manager } = setup();
+  const first = await manager.launchAction({ action: 'fix', key: '1', repo: dir });
+  await assert.rejects(manager.launchAction({ action: 'fix', key: '2', repo: dir }), { status: 409, message: /already has a live session/ });
+  await manager.launchAction({ action: 'review', item: ITEM, repo: dir });
+  manager.exited(first.id, 0);
+  await manager.launchAction({ action: 'fix', key: '3', repo: dir });
+  assert.equal(manager.list().length, 3);
+});
+
+test('a plain New session in a repo counts as its live checkout', async () => {
+  const { dir, manager } = setup();
+  await manager.create({ cwd: dir });
+  await assert.rejects(manager.launchAction({ action: 'fix', key: '1', repo: dir }), { status: 409 });
+});
+
+test('the same worktree twice in one repo while live is refused with 409', async () => {
+  const { dir, manager } = setup();
+  const first = await manager.launchAction({ action: 'review', item: ITEM, repo: dir });
+  await assert.rejects(manager.launchAction({ action: 'review', item: ITEM, repo: dir }), { status: 409, message: /review-42/ });
+  manager.exited(first.id, 0);
+  await manager.launchAction({ action: 'review', item: ITEM, repo: dir });
+});
+
+test('a launch that is refused or fails to spawn leaves no session behind', async () => {
+  const { dir, manager, host } = setup();
+  await assert.rejects(manager.launchAction({ action: 'ghost', key: '1', repo: dir }), { status: 400, message: /unknown action/ });
+  await assert.rejects(manager.launchAction({ action: 'fix', key: '1', repo: path.join(dir, 'nope') }), { status: 400, message: /directory/ });
+  await assert.rejects(manager.launchAction({ action: 'review', key: '1', repo: dir }), { status: 400, message: /\{url\}/ });
+  host.failSpawn = true;
+  await assert.rejects(manager.launchAction({ action: 'fix', key: '1', repo: dir }), /boom/);
+  assert.deepEqual(manager.list(), []);
 });

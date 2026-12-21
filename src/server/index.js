@@ -4,8 +4,13 @@ import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { ensureToken, foremanHome, hostPipe, serverPort } from '../paths.js';
 import { createApp } from './app.js';
+import { createConfigStore } from './config.js';
 import { createHostLink } from './host-link.js';
+import { createRunner } from './inbox/exec.js';
+import { createInbox } from './inbox/index.js';
+import { createProviderSet } from './inbox/providers.js';
 import { createRegistry } from './registry.js';
+import { createRepoIndex } from './repos.js';
 import { resolveExecutable } from './resolve.js';
 import { createSessionManager } from './sessions.js';
 
@@ -23,9 +28,26 @@ const port = serverPort();
 const pidFile = path.join(home, 'server.pid');
 
 let app;
+const configStore = createConfigStore(path.join(home, 'config.json'));
+const currentConfig = () => configStore.read().config;
+const repos = createRepoIndex({ getRoots: () => currentConfig().roots });
+const providers = createProviderSet({ run: createRunner() });
+const inbox = createInbox({
+  getConfig: currentConfig,
+  getProviders: () => providers.forConfig(currentConfig()),
+  repos,
+  onChange: () => app?.broadcastInbox(),
+  now: Date.now,
+});
+configStore.subscribe(() => {
+  repos.invalidate();
+  repos.list().then(() => app?.broadcastInbox());
+  inbox.refresh();
+});
 const manager = createSessionManager({
   registry: createRegistry(path.join(home, 'sessions.json')),
   getHost: () => link.get(),
+  getConfig: currentConfig,
   port,
   env: process.env,
   resolveClaude: () => resolveExecutable('claude'),
@@ -39,7 +61,7 @@ const link = createHostLink({
   onExit: (id, code) => manager.exited(id, code),
   onGone: (id) => manager.exited(id, null),
 });
-app = createApp({ manager, openHost: link.open, publicDir: path.join(root, 'public'), vendor, home });
+app = createApp({ manager, configStore, repos, inbox, openHost: link.open, publicDir: path.join(root, 'public'), vendor, home });
 
 app.server.on('error', (err) => {
   console.error(err.code === 'EADDRINUSE' ? `foreman: port ${port} is already in use (set FOREMAN_PORT)` : `foreman: ${err.message}`);
@@ -49,6 +71,7 @@ app.server.listen(port, '127.0.0.1', () => {
   fs.mkdirSync(home, { recursive: true });
   fs.writeFileSync(pidFile, JSON.stringify({ pid: process.pid, port }));
   console.log(`foreman listening on http://127.0.0.1:${port}`);
+  inbox.start().catch((err) => console.error(`foreman: inbox failed: ${err.message}`));
   manager.reconcile().catch((err) => console.error(`foreman: could not reach the pty-host: ${err.message}`));
 });
 

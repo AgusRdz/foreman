@@ -1,4 +1,8 @@
+import { api } from '/api.js';
+import { renderInbox } from '/inbox.js';
 import { ageLabel, clipboardActionOf } from '/keys.js';
+import { keyOnlyActions, needsKey } from '/model.js';
+import { createSettings } from '/settings.js';
 
 const $ = (id) => document.getElementById(id);
 const LIVE = new Set(['starting', 'working', 'idle', 'waiting']);
@@ -12,13 +16,8 @@ const themeNow = () => (scheme.matches ? THEMES.dark : THEMES.light);
 let sessions = [];
 let selectedId = null;
 let socket = null;
-
-async function api(method, url, body) {
-  const res = await fetch(url, { method, headers: { 'content-type': 'application/json' }, body: method === 'POST' ? JSON.stringify(body ?? {}) : undefined });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
-  return data;
-}
+let config = { actions: [], roots: [] };
+let inboxSnapshot = { items: [], errors: {}, enabled: [], refreshedAt: null, refreshing: false };
 
 function showError(message) {
   $('error').hidden = !message;
@@ -33,6 +32,20 @@ const guard = (fn) => async (...args) => {
     showError(err.message);
   }
 };
+
+// ---- tabs --------------------------------------------------------------------------------------------------------
+
+const TABS = ['sessions', 'inbox', 'settings'];
+
+function showTab(name) {
+  for (const tab of TABS) {
+    $(`${tab}-view`).hidden = tab !== name;
+    $(`tab-${tab}`).setAttribute('aria-selected', String(tab === name));
+  }
+  if (name === 'sessions' && selectedId) fit.fit();
+}
+
+for (const tab of TABS) $(`tab-${tab}`).onclick = () => showTab(tab);
 
 // ---- terminal ----------------------------------------------------------------------------------------------------
 
@@ -51,7 +64,8 @@ const send = (msg) => socket?.readyState === WebSocket.OPEN && socket.send(JSON.
 
 term.onData((data) => selectedId && send({ type: 'input', id: selectedId, data }));
 term.onResize(({ cols, rows }) => selectedId && send({ type: 'resize', id: selectedId, cols, rows }));
-new ResizeObserver(() => { if (!$('terminal').hidden) fit.fit(); }).observe($('terminal'));
+// A hidden tab collapses the pane to nothing, and fitting then would shrink the running pty to a sliver.
+new ResizeObserver(() => { if (!$('terminal').hidden && $('terminal').offsetWidth > 0) fit.fit(); }).observe($('terminal'));
 
 // Ctrl+C copies a selection; Ctrl+V is left to the browser so the paste event can see an image.
 term.attachCustomKeyEventHandler((ev) => {
@@ -125,7 +139,15 @@ function sessionRow(s) {
 
   const meta = document.createElement('div');
   meta.className = 'meta';
-  meta.append(pill, age, spacer, button);
+  meta.append(pill, age);
+  if (s.worktree) {
+    const tag = document.createElement('span');
+    tag.className = 'tag';
+    tag.textContent = s.worktree;
+    tag.title = 'runs in its own git worktree';
+    meta.append(tag);
+  }
+  meta.append(spacer, button);
   row.append(title, meta);
   return row;
 }
@@ -146,19 +168,55 @@ function render() {
 
 setInterval(render, 30_000);
 
+// ---- inbox and settings ------------------------------------------------------------------------------------------
+
+async function startAction(body) {
+  showTab('sessions');
+  const created = await api('POST', '/api/launch', { ...body, ...terminalSize() });
+  select(created.id);
+}
+
+function drawInbox() {
+  renderInbox($('inbox-view'), inboxSnapshot, {
+    actions: config.actions,
+    onRefresh: guard(() => api('POST', '/api/inbox/refresh')),
+    onLaunch: guard((action, { key, url, repo, title, clone }) => startAction({ action: action.id, item: { key, url, repo, title }, repo: clone })),
+  });
+}
+
+const settings = createSettings($('settings-view'), { onSaved: (saved) => { config = saved; drawInbox(); } });
+
 // ---- new session -------------------------------------------------------------------------------------------------
 
-$('new-session').onclick = () => {
+const newActions = () => keyOnlyActions(config.actions).filter(needsKey);
+
+function syncNewForm() {
+  const action = $('new-action').value;
+  $('new-key-label').hidden = !action;
+  $('new-key').required = Boolean(action);
+  $('new-prompt-label').hidden = Boolean(action);
+}
+
+$('new-action').onchange = syncNewForm;
+
+$('new-session').onclick = guard(async () => {
   $('new-error').hidden = true;
+  $('new-action').replaceChildren(new Option('None: write a prompt', ''), ...newActions().map((a) => new Option(a.label, a.id)));
+  syncNewForm();
+  $('repo-list').replaceChildren(...(await api('GET', '/api/repos?refresh=1')).map((r) => new Option(r.name, r.path)));
   $('new-dialog').showModal();
   $('new-cwd').focus();
-};
+});
 $('new-cancel').onclick = () => $('new-dialog').close();
 $('new-form').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   try {
-    const created = await api('POST', '/api/sessions', { cwd: $('new-cwd').value, prompt: $('new-prompt').value, ...terminalSize() });
+    const action = $('new-action').value;
+    const created = action
+      ? await api('POST', '/api/launch', { action, key: $('new-key').value.trim(), repo: $('new-cwd').value, ...terminalSize() })
+      : await api('POST', '/api/sessions', { cwd: $('new-cwd').value, prompt: $('new-prompt').value, ...terminalSize() });
     $('new-prompt').value = '';
+    $('new-key').value = '';
     $('new-dialog').close();
     select(created.id);
   } catch (err) {
@@ -177,6 +235,9 @@ function connect() {
     if (msg.type === 'sessions') {
       sessions = msg.sessions;
       render();
+    } else if (msg.type === 'inbox') {
+      inboxSnapshot = msg;
+      drawInbox();
     } else if (msg.id !== selectedId) {
       return;
     } else if (msg.type === 'scrollback' || msg.type === 'data') {
@@ -191,3 +252,4 @@ function connect() {
 }
 
 connect();
+settings.load().then((loaded) => { config = loaded; drawInbox(); }).catch((err) => showError(err.message));

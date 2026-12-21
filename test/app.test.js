@@ -25,7 +25,31 @@ function fakeManager() {
     async resume(id) { calls.push(['resume', id]); return { id, state: 'starting' }; },
     async kill(id) { calls.push(['kill', id]); },
     hook(event) { calls.push(['hook', event]); return event.session === 'abc'; },
+    async launchAction(body) { calls.push(['launchAction', body]); return { id: 'launched', state: 'starting' }; },
   };
+}
+
+function fakeConfigStore() {
+  const writes = [];
+  return {
+    writes,
+    read: () => ({ config: { roots: [], actions: [] }, version: 'v1' }),
+    write(input) {
+      writes.push(input);
+      if (input.version === 'stale') throw Object.assign(new Error('settings changed elsewhere, reload'), { status: 409 });
+      return { config: { roots: ['/r'], actions: [] }, version: 'v2' };
+    },
+  };
+}
+
+function fakeRepos() {
+  const repos = { rescans: 0, list: async () => [{ path: '/r/a', name: 'a', remote: 'h/o/a', extra: 'dropped' }], rescan: async () => { repos.rescans += 1; return repos.list(); } };
+  return repos;
+}
+
+function fakeInbox() {
+  const inbox = { refreshes: 0, snapshot: () => ({ items: [], errors: {}, enabled: [], refreshedAt: null, refreshing: false }), refresh: async () => { inbox.refreshes += 1; } };
+  return inbox;
 }
 
 class FakeHostClient extends EventEmitter {
@@ -39,13 +63,16 @@ class FakeHostClient extends EventEmitter {
 
 async function start(extra = {}) {
   const manager = fakeManager();
+  const configStore = fakeConfigStore();
+  const repos = fakeRepos();
+  const inbox = fakeInbox();
   const hosts = [];
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'foreman-home-'));
-  const app = createApp({ manager, openHost: async () => { const h = new FakeHostClient(); hosts.push(h); return h; }, publicDir, vendor, home, bodyLimit: 1000, imageLimit: 2000, ...extra });
+  const app = createApp({ manager, openHost: async () => { const h = new FakeHostClient(); hosts.push(h); return h; }, publicDir, vendor, home, configStore, repos, inbox, bodyLimit: 1000, imageLimit: 2000, ...extra });
   await new Promise((r) => app.server.listen(0, '127.0.0.1', r));
   const port = app.server.address().port;
   const call = (method, url, { headers = {}, body } = {}) => fetch(`http://127.0.0.1:${port}${url}`, { method, headers: { 'content-type': 'application/json', ...headers }, body });
-  return { app, manager, hosts, home, port, call, stop: () => app.close() };
+  return { app, manager, configStore, repos, inbox, hosts, home, port, call, stop: () => app.close() };
 }
 
 test('the index and a script are served, other files in the public folder are not', async () => {
@@ -56,6 +83,8 @@ test('the index and a script are served, other files in the public folder are no
   assert.equal(await index.text(), '<h1>foreman</h1>');
   assert.match((await s.call('GET', '/app.js')).headers.get('content-type'), /javascript/);
   assert.equal((await s.call('GET', '/secret.txt')).status, 404);
+  for (const name of fs.readdirSync(new URL('../public', import.meta.url)).filter((f) => f.endsWith('.js'))) fs.writeFileSync(path.join(publicDir, name), 'export {};');
+  for (const name of fs.readdirSync(new URL('../public', import.meta.url)).filter((f) => f.endsWith('.js'))) assert.equal((await s.call('GET', `/${name}`)).status, 200, name);
   assert.equal((await s.call('GET', '/vendor/lib.js')).status, 200);
   assert.equal((await s.call('GET', '/vendor/other.js')).status, 404);
   s.stop();
@@ -150,6 +179,56 @@ test('paste-image refuses other types, an empty body and a body over the cap', a
   s.stop();
 });
 
+test('GET /api/config returns the config with its version, and a problem when the file was unusable', async () => {
+  const s = await start();
+  assert.deepEqual(await (await s.call('GET', '/api/config')).json(), { roots: [], actions: [], version: 'v1' });
+  s.configStore.read = () => ({ config: { roots: [] }, version: 'v1', problem: 'bad file' });
+  assert.deepEqual(await (await s.call('GET', '/api/config')).json(), { roots: [], version: 'v1', problem: 'bad file' });
+  s.stop();
+});
+
+test('PUT /api/config hands the body to the store and returns the saved config with the new version; a stale version is 409', async () => {
+  const s = await start();
+  const ok = await s.call('PUT', '/api/config', { body: JSON.stringify({ roots: ['/r'], version: 'v1' }) });
+  assert.equal(ok.status, 200);
+  assert.deepEqual(await ok.json(), { roots: ['/r'], actions: [], version: 'v2' });
+  assert.deepEqual(s.configStore.writes, [{ roots: ['/r'], version: 'v1' }]);
+  const stale = await s.call('PUT', '/api/config', { body: JSON.stringify({ version: 'stale' }) });
+  assert.equal(stale.status, 409);
+  assert.deepEqual(await stale.json(), { error: 'settings changed elsewhere, reload' });
+  assert.equal((await s.call('PUT', '/api/config', { headers: { 'content-type': 'text/plain' }, body: '{}' })).status, 415);
+  s.stop();
+});
+
+test('GET /api/repos lists path, name and remote only, and ?refresh=1 rescans first', async () => {
+  const s = await start();
+  assert.deepEqual(await (await s.call('GET', '/api/repos')).json(), [{ path: '/r/a', name: 'a', remote: 'h/o/a' }]);
+  assert.equal(s.repos.rescans, 0);
+  await s.call('GET', '/api/repos?refresh=1');
+  assert.equal(s.repos.rescans, 1);
+  s.stop();
+});
+
+test('GET /api/inbox returns the snapshot and POST /api/inbox/refresh refreshes, then returns it', async () => {
+  const s = await start();
+  assert.equal((await (await s.call('GET', '/api/inbox')).json()).refreshing, false);
+  assert.equal(s.inbox.refreshes, 0);
+  const res = await s.call('POST', '/api/inbox/refresh', { body: '{}' });
+  assert.equal(res.status, 200);
+  assert.deepEqual((await res.json()).items, []);
+  assert.equal(s.inbox.refreshes, 1);
+  s.stop();
+});
+
+test('POST /api/launch passes the body to the manager and answers 201 with the session', async () => {
+  const s = await start();
+  const res = await s.call('POST', '/api/launch', { body: JSON.stringify({ action: 'review', key: '4', repo: '/r/a' }) });
+  assert.equal(res.status, 201);
+  assert.deepEqual(await res.json(), { id: 'launched', state: 'starting' });
+  assert.deepEqual(s.manager.calls, [['launchAction', { action: 'review', key: '4', repo: '/r/a' }]]);
+  s.stop();
+});
+
 const openWs = (port, origin) => new Promise((resolve, reject) => {
   const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, { headers: origin ? { origin } : {} });
   const messages = [];
@@ -170,8 +249,9 @@ test('a WebSocket from another origin, or with none, is refused', async () => {
 test('a WebSocket gets the session list, attaches a terminal, relays its output and forwards input and resize', async () => {
   const s = await start();
   const { ws, messages } = await openWs(s.port, `http://127.0.0.1:${s.port}`);
-  await until(() => messages.some((m) => m.type === 'sessions'));
-  assert.deepEqual(messages[0].sessions, [{ id: 'abc', title: 't', state: 'idle', cwd: '/x' }]);
+  await until(() => messages.some((m) => m.type === 'sessions') && messages.some((m) => m.type === 'inbox'));
+  assert.deepEqual(messages.find((m) => m.type === 'inbox'), { type: 'inbox', items: [], errors: {}, enabled: [], refreshedAt: null, refreshing: false });
+  assert.deepEqual(messages.find((m) => m.type === 'sessions').sessions, [{ id: 'abc', title: 't', state: 'idle', cwd: '/x' }]);
   ws.send(JSON.stringify({ type: 'attach', id: 'abc' }));
   await until(() => messages.some((m) => m.type === 'scrollback'));
   assert.deepEqual(messages.find((m) => m.type === 'scrollback'), { type: 'scrollback', id: 'abc', data: 'old' });
@@ -192,11 +272,23 @@ test('a WebSocket gets the session list, attaches a terminal, relays its output 
 test('broadcastSessions pushes the current list to every connected page', async () => {
   const s = await start();
   const { ws, messages } = await openWs(s.port, `http://localhost:${s.port}`);
-  await until(() => messages.length === 1);
+  await until(() => messages.length === 2);
   s.manager.list = () => [{ id: 'z' }];
   s.app.broadcastSessions();
+  await until(() => messages.length === 3);
+  assert.deepEqual(messages[2], { type: 'sessions', sessions: [{ id: 'z' }] });
+  ws.close();
+  s.stop();
+});
+
+test('broadcastInbox pushes the current snapshot to every connected page', async () => {
+  const s = await start();
+  const { ws, messages } = await openWs(s.port, `http://localhost:${s.port}`);
   await until(() => messages.length === 2);
-  assert.deepEqual(messages[1], { type: 'sessions', sessions: [{ id: 'z' }] });
+  s.inbox.snapshot = () => ({ items: [{ key: '1' }], errors: {}, enabled: ['github'], refreshedAt: 'now', refreshing: false });
+  s.app.broadcastInbox();
+  await until(() => messages.length === 3);
+  assert.deepEqual(messages[2], { type: 'inbox', items: [{ key: '1' }], errors: {}, enabled: ['github'], refreshedAt: 'now', refreshing: false });
   ws.close();
   s.stop();
 });

@@ -8,26 +8,45 @@
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <aside id="sidebar">
-    <header>
-      <h1>foreman</h1>
-      <button id="new-session" type="button">New session</button>
-    </header>
-    <div id="error" role="alert" hidden></div>
-    <nav id="sessions" aria-label="Sessions"></nav>
-  </aside>
-  <main id="main">
-    <div id="empty">Select a session, or start a new one.</div>
-    <div id="terminal" hidden></div>
-  </main>
+  <header id="topbar">
+    <h1>foreman</h1>
+    <nav id="tabs" role="tablist" aria-label="Views">
+      <button type="button" role="tab" id="tab-sessions" data-tab="sessions" aria-controls="sessions-view" aria-selected="true">Sessions</button>
+      <button type="button" role="tab" id="tab-inbox" data-tab="inbox" aria-controls="inbox-view" aria-selected="false">Inbox</button>
+      <button type="button" role="tab" id="tab-settings" data-tab="settings" aria-controls="settings-view" aria-selected="false">Settings</button>
+    </nav>
+  </header>
+  <div id="error" role="alert" hidden></div>
+
+  <div id="sessions-view" class="view" role="tabpanel" aria-labelledby="tab-sessions">
+    <aside id="sidebar">
+      <header>
+        <button id="new-session" type="button">New session</button>
+      </header>
+      <nav id="sessions" aria-label="Sessions"></nav>
+    </aside>
+    <main id="main">
+      <div id="empty">Select a session, or start a new one.</div>
+      <div id="terminal" hidden></div>
+    </main>
+  </div>
+  <section id="inbox-view" class="view page" role="tabpanel" aria-labelledby="tab-inbox" hidden></section>
+  <section id="settings-view" class="view page" role="tabpanel" aria-labelledby="tab-settings" hidden></section>
 
   <dialog id="new-dialog">
     <form id="new-form">
       <h2>New session</h2>
       <label>Folder
-        <input id="new-cwd" name="cwd" type="text" required placeholder="C:\path\to\repo" autocomplete="off" spellcheck="false">
+        <input id="new-cwd" name="cwd" type="text" required list="repo-list" placeholder="C:\path\to\repo" autocomplete="off" spellcheck="false">
+        <datalist id="repo-list"></datalist>
       </label>
-      <label>Prompt (optional)
+      <label>Action (optional)
+        <select id="new-action" name="action"><option value="">None: write a prompt</option></select>
+      </label>
+      <label id="new-key-label" hidden>PR/MR number
+        <input id="new-key" name="key" type="text" inputmode="numeric" pattern="[0-9]{1,9}" autocomplete="off">
+      </label>
+      <label id="new-prompt-label">Prompt (optional)
         <textarea id="new-prompt" name="prompt" rows="4" spellcheck="false"></textarea>
       </label>
       <p id="new-error" role="alert" hidden></p>
