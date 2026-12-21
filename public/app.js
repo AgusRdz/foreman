@@ -71,6 +71,14 @@ $('terminal').addEventListener('paste', guard(async (ev) => {
   term.paste(data.path);
 }), true);
 
+// The pane has no size while hidden, so it is shown before measuring.
+function terminalSize() {
+  $('empty').hidden = true;
+  $('terminal').hidden = false;
+  fit.fit();
+  return { cols: term.cols, rows: term.rows };
+}
+
 function select(id) {
   selectedId = id;
   $('empty').hidden = true;
@@ -111,7 +119,7 @@ function sessionRow(s) {
   button.textContent = live ? 'Kill' : 'Resume';
   button.onclick = guard(async (ev) => {
     ev.stopPropagation();
-    await api('POST', `/api/sessions/${s.id}/${live ? 'kill' : 'resume'}`);
+    await api('POST', `/api/sessions/${s.id}/${live ? 'kill' : 'resume'}`, live ? {} : terminalSize());
     if (!live) select(s.id);
   });
 
@@ -149,7 +157,7 @@ $('new-cancel').onclick = () => $('new-dialog').close();
 $('new-form').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   try {
-    const created = await api('POST', '/api/sessions', { cwd: $('new-cwd').value, prompt: $('new-prompt').value });
+    const created = await api('POST', '/api/sessions', { cwd: $('new-cwd').value, prompt: $('new-prompt').value, ...terminalSize() });
     $('new-prompt').value = '';
     $('new-dialog').close();
     select(created.id);

@@ -8,6 +8,11 @@ const TITLE_PROMPT_MAX = 60;
 
 const fail = (status, message) => Object.assign(new Error(message), { status });
 
+const isDim = (n) => Number.isInteger(n) && n > 0 && n <= 1000;
+// The page's size travels with the request: a resize sent before the pty exists is lost, and claude draws its first
+// screen at whatever size it starts with.
+const sizeOf = ({ cols, rows } = {}) => (isDim(cols) && isDim(rows) ? { cols, rows } : { cols: 120, rows: 30 });
+
 function existingDirectory(cwd) {
   if (typeof cwd !== 'string' || !cwd.trim()) throw fail(400, 'cwd is required');
   const resolved = path.resolve(cwd.trim());
@@ -36,17 +41,17 @@ export function createSessionManager({ registry, getHost, port, env, resolveClau
     return true;
   }
 
-  async function launch(session, args) {
+  async function launch(session, args, size) {
     const file = resolveClaude();
     if (!file) throw fail(400, 'claude was not found on PATH');
     const host = await getHost();
-    await host.spawn({ id: session.id, file, args, cwd: session.cwd, env: sessionEnv(env, session.id, port), cols: 120, rows: 30 });
+    await host.spawn({ id: session.id, file, args, cwd: session.cwd, env: sessionEnv(env, session.id, port), ...sizeOf(size) });
   }
 
   return {
     list: () => registry.all().map(view),
 
-    async create({ cwd, prompt }) {
+    async create({ cwd, prompt, cols, rows }) {
       const resolved = existingDirectory(cwd);
       const id = newId();
       let args;
@@ -60,7 +65,7 @@ export function createSessionManager({ registry, getHost, port, env, resolveClau
       // Registered before the spawn: claude's first hook can arrive before the spawn is acknowledged.
       registry.put(session);
       try {
-        await launch(session, args);
+        await launch(session, args, { cols, rows });
       } catch (err) {
         registry.remove(id);
         throw err;
@@ -69,7 +74,7 @@ export function createSessionManager({ registry, getHost, port, env, resolveClau
       return view(session);
     },
 
-    async resume(id) {
+    async resume(id, size) {
       const session = registry.get(id);
       if (!session) throw fail(404, 'unknown session');
       if (session.state !== 'ended') throw fail(409, 'session is still running');
@@ -78,7 +83,7 @@ export function createSessionManager({ registry, getHost, port, env, resolveClau
       // Stored before the spawn for the same reason as in create.
       registry.put(next);
       try {
-        await launch(next, resumeArgs(id));
+        await launch(next, resumeArgs(id), size);
       } catch (err) {
         registry.put(session);
         throw err;

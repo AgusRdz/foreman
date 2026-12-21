@@ -47,6 +47,20 @@ test('create launches claude with --session-id, the prompt as one argument, and 
   assert.equal(spec.env.PATH, 'x');
 });
 
+test('a session starts at the size the page asked for, so the first screen claude draws already fits', async () => {
+  const { dir, calls, manager } = setup();
+  await manager.create({ cwd: dir, cols: 180, rows: 52 });
+  assert.deepEqual([calls[0][1].cols, calls[0][1].rows], [180, 52]);
+});
+
+test('a missing or out-of-range size falls back to 120x30', async () => {
+  const { dir, calls, manager } = setup();
+  await manager.create({ cwd: dir });
+  await manager.create({ cwd: dir, cols: 0, rows: 'tall' });
+  await manager.create({ cwd: dir, cols: 99999, rows: 2.5 });
+  assert.deepEqual(calls.map(([, spec]) => [spec.cols, spec.rows]), [[120, 30], [120, 30], [120, 30]]);
+});
+
 test('create refuses a cwd that is not an existing directory, a missing claude, and a flag-like prompt, and records nothing', async () => {
   const { dir, manager, host } = setup();
   await assert.rejects(manager.create({ cwd: path.join(dir, 'nope') }), { status: 400, message: /directory/ });
@@ -109,6 +123,14 @@ test('resume starts claude --resume in the same cwd and sets the session back to
   assert.equal(spec.cwd, path.resolve(dir));
   assert.equal(spec.env.FOREMAN_SESSION, id);
   await assert.rejects(manager.resume('ghost'), { status: 404 });
+});
+
+test('resume also starts at the size the page asked for', async () => {
+  const { dir, calls, manager } = setup();
+  const { id } = await manager.create({ cwd: dir });
+  manager.exited(id, 0);
+  await manager.resume(id, { cols: 200, rows: 60 });
+  assert.deepEqual([calls.at(-1)[1].cols, calls.at(-1)[1].rows], [200, 60]);
 });
 
 test('kill asks the host to kill a live session and refuses an unknown one', async () => {

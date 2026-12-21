@@ -79,9 +79,9 @@ export function createApp({ manager, openHost, publicDir, vendor, home, bodyLimi
     }
     const match = SESSION_PATH.exec(pathname);
     if (match) {
-      await jsonBody(req);
+      const body = await jsonBody(req);
       const [, id, action] = match;
-      return sendJson(res, 200, action === 'resume' ? await manager.resume(id) : (await manager.kill(id), { ok: true }));
+      return sendJson(res, 200, action === 'resume' ? await manager.resume(id, body) : (await manager.kill(id), { ok: true }));
     }
     throw fail(404, 'not found');
   }
