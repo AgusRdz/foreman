@@ -1,0 +1,18 @@
+// xterm sends Ctrl+C and Ctrl+V to the session as ^C and ^V. Ctrl+C copies only while text is selected, so it still
+// interrupts otherwise. 'ignore' keeps Ctrl+Shift+C from opening the browser inspector when nothing is selected.
+export function clipboardActionOf(ev, hasSelection) {
+  if (ev.type !== 'keydown' || ev.altKey || ev.metaKey) return null;
+  if (ev.ctrlKey && ev.code === 'KeyC') return hasSelection ? 'copy' : ev.shiftKey ? 'ignore' : null;
+  if ((ev.ctrlKey && ev.code === 'KeyV') || (ev.shiftKey && !ev.ctrlKey && ev.code === 'Insert')) return 'paste';
+  return null;
+}
+
+export function ageLabel(iso, now = Date.now()) {
+  const ms = now - Date.parse(iso);
+  if (!Number.isFinite(ms)) return '';
+  const s = Math.max(0, Math.floor(ms / 1000));
+  if (s < 60) return `${s}s`;
+  if (s < 3600) return `${Math.floor(s / 60)}m`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h`;
+  return `${Math.floor(s / 86400)}d`;
+}

@@ -1,0 +1,185 @@
+import { ageLabel, clipboardActionOf } from '/keys.js';
+
+const $ = (id) => document.getElementById(id);
+const LIVE = new Set(['starting', 'working', 'idle', 'waiting']);
+const THEMES = {
+  dark: { background: '#0f1216', foreground: '#e4e7eb', cursor: '#e4e7eb', selectionBackground: '#33496e' },
+  light: { background: '#ffffff', foreground: '#1c2026', cursor: '#1c2026', selectionBackground: '#cfe0ff' },
+};
+const scheme = matchMedia('(prefers-color-scheme: dark)');
+const themeNow = () => (scheme.matches ? THEMES.dark : THEMES.light);
+
+let sessions = [];
+let selectedId = null;
+let socket = null;
+
+async function api(method, url, body) {
+  const res = await fetch(url, { method, headers: { 'content-type': 'application/json' }, body: method === 'POST' ? JSON.stringify(body ?? {}) : undefined });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+  return data;
+}
+
+function showError(message) {
+  $('error').hidden = !message;
+  $('error').textContent = message ?? '';
+}
+
+const guard = (fn) => async (...args) => {
+  try {
+    showError(null);
+    await fn(...args);
+  } catch (err) {
+    showError(err.message);
+  }
+};
+
+// ---- terminal ----------------------------------------------------------------------------------------------------
+
+const term = new Terminal({
+  cursorBlink: true, fontSize: 14, scrollback: 5000, allowProposedApi: true,
+  theme: themeNow(),
+});
+scheme.addEventListener('change', () => { term.options.theme = themeNow(); });
+const fit = new FitAddon.FitAddon();
+term.loadAddon(fit);
+term.loadAddon(new Unicode11Addon.Unicode11Addon());
+term.unicode.activeVersion = '11';
+term.open($('terminal'));
+
+const send = (msg) => socket?.readyState === WebSocket.OPEN && socket.send(JSON.stringify(msg));
+
+term.onData((data) => selectedId && send({ type: 'input', id: selectedId, data }));
+term.onResize(({ cols, rows }) => selectedId && send({ type: 'resize', id: selectedId, cols, rows }));
+new ResizeObserver(() => { if (!$('terminal').hidden) fit.fit(); }).observe($('terminal'));
+
+// Ctrl+C copies a selection; Ctrl+V is left to the browser so the paste event can see an image.
+term.attachCustomKeyEventHandler((ev) => {
+  const action = clipboardActionOf(ev, term.hasSelection());
+  if (action === 'copy') navigator.clipboard.writeText(term.getSelection());
+  return action === null;
+});
+
+$('terminal').addEventListener('paste', guard(async (ev) => {
+  const image = [...(ev.clipboardData?.items ?? [])].find((item) => item.type.startsWith('image/'));
+  if (!image) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  const res = await fetch('/api/paste-image', { method: 'POST', headers: { 'content-type': image.type }, body: image.getAsFile() });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error);
+  term.paste(data.path);
+}), true);
+
+function select(id) {
+  selectedId = id;
+  $('empty').hidden = true;
+  $('terminal').hidden = false;
+  fit.fit();
+  term.reset();
+  send({ type: 'attach', id });
+  send({ type: 'resize', id, cols: term.cols, rows: term.rows });
+  term.focus();
+  render();
+}
+
+// ---- session list ------------------------------------------------------------------------------------------------
+
+function sessionRow(s) {
+  const row = document.createElement('div');
+  row.className = `session${s.id === selectedId ? ' selected' : ''}`;
+  row.tabIndex = 0;
+  row.setAttribute('role', 'button');
+  row.onclick = () => select(s.id);
+  row.onkeydown = (ev) => { if (ev.key === 'Enter' && ev.target === row) select(s.id); };
+
+  const title = document.createElement('div');
+  title.className = 'title';
+  title.textContent = s.title;
+  title.title = s.cwd;
+
+  const pill = document.createElement('span');
+  pill.className = `pill ${s.state}`;
+  pill.textContent = s.state;
+  const age = document.createElement('span');
+  age.textContent = ageLabel(s.createdAt);
+  const spacer = document.createElement('span');
+  spacer.className = 'spacer';
+  const button = document.createElement('button');
+  button.type = 'button';
+  const live = LIVE.has(s.state);
+  button.textContent = live ? 'Kill' : 'Resume';
+  button.onclick = guard(async (ev) => {
+    ev.stopPropagation();
+    await api('POST', `/api/sessions/${s.id}/${live ? 'kill' : 'resume'}`);
+    if (!live) select(s.id);
+  });
+
+  const meta = document.createElement('div');
+  meta.className = 'meta';
+  meta.append(pill, age, spacer, button);
+  row.append(title, meta);
+  return row;
+}
+
+function render() {
+  const byNewest = (a, b) => b.createdAt.localeCompare(a.createdAt);
+  const nav = $('sessions');
+  nav.replaceChildren();
+  for (const [label, filter] of [['Live', (s) => LIVE.has(s.state)], ['Ended', (s) => !LIVE.has(s.state)]]) {
+    const group = sessions.filter(filter).sort(byNewest);
+    if (!group.length) continue;
+    const heading = document.createElement('div');
+    heading.className = 'group';
+    heading.textContent = `${label} (${group.length})`;
+    nav.append(heading, ...group.map(sessionRow));
+  }
+}
+
+setInterval(render, 30_000);
+
+// ---- new session -------------------------------------------------------------------------------------------------
+
+$('new-session').onclick = () => {
+  $('new-error').hidden = true;
+  $('new-dialog').showModal();
+  $('new-cwd').focus();
+};
+$('new-cancel').onclick = () => $('new-dialog').close();
+$('new-form').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  try {
+    const created = await api('POST', '/api/sessions', { cwd: $('new-cwd').value, prompt: $('new-prompt').value });
+    $('new-prompt').value = '';
+    $('new-dialog').close();
+    select(created.id);
+  } catch (err) {
+    $('new-error').textContent = err.message;
+    $('new-error').hidden = false;
+  }
+});
+
+// ---- live updates ------------------------------------------------------------------------------------------------
+
+function connect() {
+  socket = new WebSocket(`ws://${location.host}/ws`);
+  socket.onopen = () => { if (selectedId) select(selectedId); };
+  socket.onmessage = (ev) => {
+    const msg = JSON.parse(ev.data);
+    if (msg.type === 'sessions') {
+      sessions = msg.sessions;
+      render();
+    } else if (msg.id !== selectedId) {
+      return;
+    } else if (msg.type === 'scrollback' || msg.type === 'data') {
+      term.write(msg.data);
+    } else if (msg.type === 'exit') {
+      term.write(`\r\n\x1b[2m[session ended${msg.code == null ? '' : `, exit code ${msg.code}`}]\x1b[0m\r\n`);
+    } else if (msg.type === 'problem') {
+      term.write(`\r\n\x1b[2m[${msg.message}]\x1b[0m\r\n`);
+    }
+  };
+  socket.onclose = () => setTimeout(connect, 1000);
+}
+
+connect();

@@ -8,7 +8,17 @@
     "node": ">=22"
   },
   "scripts": {
-    "test": "node --test",
+    "start": "node src/server/index.js",
+    "stop": "node scripts/stop.js",
+    "install-hooks": "node scripts/install-hooks.js",
+    "test": "node --test --test-timeout=60000",
     "check-clean": "node scripts/check-clean.js"
+  },
+  "dependencies": {
+    "@xterm/addon-fit": "^0.10.0",
+    "@xterm/addon-unicode11": "^0.8.0",
+    "@xterm/xterm": "^5.5.0",
+    "node-pty": "1.1.0",
+    "ws": "^8.18.0"
   }
 }

@@ -1,0 +1,143 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createRegistry } from '../src/server/registry.js';
+import { createSessionManager } from '../src/server/sessions.js';
+
+const T0 = Date.parse('2026-01-01T00:00:00Z');
+
+function setup({ claude = '/bin/claude', ptys = [] } = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'foreman-sess-'));
+  const calls = [];
+  const host = {
+    async spawn(spec) { calls.push(['spawn', spec]); if (host.failSpawn) throw new Error('boom'); return { pid: 1 }; },
+    kill(id) { calls.push(['kill', id]); },
+    async list() { return ptys; },
+  };
+  let n = 0;
+  let now = T0;
+  const changes = [];
+  const manager = createSessionManager({
+    registry: createRegistry(path.join(dir, 'sessions.json')),
+    getHost: async () => host,
+    port: 7430,
+    env: { PATH: 'x' },
+    resolveClaude: () => claude,
+    newId: () => `id-${++n}`,
+    now: () => now,
+    onChange: () => changes.push(manager.list().map((s) => `${s.id}:${s.state}`)),
+  });
+  return { dir, calls, host, manager, changes, tick: (ms) => { now += ms; } };
+}
+
+test('create launches claude with --session-id, the prompt as one argument, and the session env', async () => {
+  const { dir, calls, manager } = setup();
+  const s = await manager.create({ cwd: dir, prompt: 'fix the bug; echo "hi"' });
+  assert.equal(s.id, 'id-1');
+  assert.equal(s.state, 'starting');
+  const [, spec] = calls[0];
+  assert.equal(spec.id, 'id-1');
+  assert.equal(spec.file, '/bin/claude');
+  assert.deepEqual(spec.args, ['--session-id', 'id-1', 'fix the bug; echo "hi"']);
+  assert.equal(spec.cwd, path.resolve(dir));
+  assert.equal(spec.env.FOREMAN_SESSION, 'id-1');
+  assert.equal(spec.env.FOREMAN_PORT, '7430');
+  assert.equal(spec.env.PATH, 'x');
+});
+
+test('create refuses a cwd that is not an existing directory, a missing claude, and a flag-like prompt, and records nothing', async () => {
+  const { dir, manager, host } = setup();
+  await assert.rejects(manager.create({ cwd: path.join(dir, 'nope') }), { status: 400, message: /directory/ });
+  await assert.rejects(manager.create({ cwd: path.join(dir, 'sessions.json') }), { status: 400 });
+  await assert.rejects(manager.create({ cwd: dir, prompt: '--bad' }), { status: 400 });
+  await assert.rejects(setup({ claude: null }).manager.create({ cwd: dir }), { status: 400, message: /claude/ });
+  host.failSpawn = true;
+  await assert.rejects(manager.create({ cwd: dir }), /boom/);
+  assert.deepEqual(manager.list(), []);
+});
+
+test('hook events drive the state and notify listeners only when something changed', async () => {
+  const { dir, manager, changes, tick } = setup();
+  const { id } = await manager.create({ cwd: dir });
+  const before = changes.length;
+  assert.equal(manager.hook({ session: id, event: 'SessionStart' }), true);
+  assert.equal(manager.list()[0].state, 'idle');
+  manager.hook({ session: id, event: 'UserPromptSubmit' });
+  manager.hook({ session: id, event: 'PreToolUse' });
+  assert.equal(changes.length, before + 2);
+  manager.hook({ session: id, event: 'Notification', notificationType: 'permission_prompt' });
+  assert.equal(manager.list()[0].state, 'waiting');
+  tick(5000);
+  manager.hook({ session: id, event: 'PostToolUse' });
+  assert.equal(manager.list()[0].state, 'working');
+  manager.hook({ session: id, event: 'Stop' });
+  assert.equal(manager.list()[0].state, 'idle');
+  assert.equal(manager.list()[0].lastAnsweredAt, new Date(T0 + 5000).toISOString());
+  manager.hook({ session: id, event: 'SessionEnd' });
+  assert.equal(manager.list()[0].state, 'ended');
+});
+
+test('a hook for an unknown session is reported as unknown', () => {
+  assert.equal(setup().manager.hook({ session: 'ghost', event: 'Stop' }), false);
+});
+
+test('a pty exit ends the session with its code, and state is persisted across a restart', async () => {
+  const { dir, manager } = setup();
+  const { id } = await manager.create({ cwd: dir, prompt: 'p' });
+  manager.exited(id, 9);
+  const view = manager.list()[0];
+  assert.equal(view.state, 'ended');
+  assert.equal(view.exitCode, 9);
+  const reloaded = createSessionManager({
+    registry: createRegistry(path.join(dir, 'sessions.json')), getHost: async () => ({}), port: 1, env: {}, resolveClaude: () => 'c', newId: () => 'x', now: () => T0, onChange() {},
+  });
+  assert.equal(reloaded.list()[0].state, 'ended');
+});
+
+test('resume starts claude --resume in the same cwd and sets the session back to starting', async () => {
+  const { dir, calls, manager } = setup();
+  const { id } = await manager.create({ cwd: dir });
+  await assert.rejects(manager.resume(id), { status: 409 });
+  manager.exited(id, 0);
+  const s = await manager.resume(id);
+  assert.equal(s.state, 'starting');
+  assert.equal(s.endedAt, undefined);
+  const [, spec] = calls.at(-1);
+  assert.deepEqual(spec.args, ['--resume', id]);
+  assert.equal(spec.cwd, path.resolve(dir));
+  assert.equal(spec.env.FOREMAN_SESSION, id);
+  await assert.rejects(manager.resume('ghost'), { status: 404 });
+});
+
+test('kill asks the host to kill a live session and refuses an unknown one', async () => {
+  const { dir, calls, manager } = setup();
+  const { id } = await manager.create({ cwd: dir });
+  await manager.kill(id);
+  assert.deepEqual(calls.at(-1), ['kill', id]);
+  await assert.rejects(manager.kill('ghost'), { status: 404 });
+});
+
+test('list titles a session by its folder and the start of its prompt', async () => {
+  const { dir, manager } = setup();
+  await manager.create({ cwd: dir, prompt: 'x'.repeat(100) });
+  await manager.create({ cwd: dir });
+  const [a, b] = manager.list();
+  assert.equal(a.title, `${path.basename(dir)}: ${'x'.repeat(60)}`);
+  assert.equal(b.title, path.basename(dir));
+});
+
+test('reconcile ends live sessions whose pty is gone or dead and keeps the ones still running', async () => {
+  const { dir, manager, host } = setup();
+  const a = await manager.create({ cwd: dir });
+  const b = await manager.create({ cwd: dir });
+  const c = await manager.create({ cwd: dir });
+  host.list = async () => [{ id: a.id, alive: true }, { id: b.id, alive: false, exitCode: 4 }];
+  await manager.reconcile();
+  const byId = Object.fromEntries(manager.list().map((s) => [s.id, s]));
+  assert.equal(byId[a.id].state, 'starting');
+  assert.equal(byId[b.id].state, 'ended');
+  assert.equal(byId[b.id].exitCode, 4);
+  assert.equal(byId[c.id].state, 'ended');
+});

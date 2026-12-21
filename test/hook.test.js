@@ -1,0 +1,85 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { hookPayload } from '../hook/foreman-hook.js';
+
+const script = fileURLToPath(new URL('../hook/foreman-hook.js', import.meta.url));
+const SESSION = '11111111-2222-4333-8444-555555555555';
+
+function runHook(stdin, env) {
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, [script], { env: { PATH: process.env.PATH, ...env }, stdio: ['pipe', 'pipe', 'pipe'] });
+    let out = '';
+    child.stdout.on('data', (d) => { out += d; });
+    child.stderr.on('data', (d) => { out += d; });
+    child.on('close', (code) => resolve({ code, out }));
+    child.stdin.on('error', () => {});
+    child.stdin.end(stdin);
+  });
+}
+
+function receiver() {
+  const requests = [];
+  const server = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', (d) => { body += d; });
+    req.on('end', () => { requests.push({ url: req.url, method: req.method, headers: req.headers, body }); res.end('ok'); });
+  });
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ server, requests, port: server.address().port })));
+}
+
+test('without FOREMAN_SESSION there is no payload', () => {
+  assert.equal(hookPayload({ hook_event_name: 'Stop' }, {}), null);
+});
+
+test('the payload keeps the session, event and only the minimal fields', () => {
+  const raw = {
+    hook_event_name: 'Notification', session_id: 'other', notification_type: 'permission_prompt', message: 'Claude needs permission',
+    tool_name: 'Bash', tool_input: { command: 'secret' }, cwd: '/w', prompt: 'private text',
+  };
+  assert.deepEqual(hookPayload(raw, { FOREMAN_SESSION: SESSION }), {
+    session: SESSION, event: 'Notification', notificationType: 'permission_prompt', toolName: 'Bash',
+  });
+});
+
+test('a plain Stop carries only the session and event', () => {
+  assert.deepEqual(hookPayload({ hook_event_name: 'Stop' }, { FOREMAN_SESSION: SESSION }), { session: SESSION, event: 'Stop' });
+});
+
+test('with no FOREMAN_SESSION the process exits 0, silent, and sends nothing', async () => {
+  const { server, requests, port } = await receiver();
+  const r = await runHook(JSON.stringify({ hook_event_name: 'Stop' }), { FOREMAN_PORT: String(port) });
+  server.close();
+  assert.equal(r.code, 0);
+  assert.equal(r.out, '');
+  assert.equal(requests.length, 0);
+});
+
+test('with a session it posts JSON to /api/hook on the foreman port and prints nothing', async () => {
+  const { server, requests, port } = await receiver();
+  const r = await runHook(JSON.stringify({ hook_event_name: 'Stop', session_id: 'x' }), { FOREMAN_SESSION: SESSION, FOREMAN_PORT: String(port) });
+  server.close();
+  assert.equal(r.code, 0);
+  assert.equal(r.out, '');
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].method, 'POST');
+  assert.equal(requests[0].url, '/api/hook');
+  assert.equal(requests[0].headers['content-type'], 'application/json');
+  assert.deepEqual(JSON.parse(requests[0].body), { session: SESSION, event: 'Stop' });
+});
+
+test('a stopped server, bad input or a missing port still exit 0 and print nothing', async () => {
+  const { server, port } = await receiver();
+  await new Promise((r) => server.close(r));
+  for (const [stdin, env] of [
+    [JSON.stringify({ hook_event_name: 'Stop' }), { FOREMAN_SESSION: SESSION, FOREMAN_PORT: String(port) }],
+    ['not json', { FOREMAN_SESSION: SESSION, FOREMAN_PORT: String(port) }],
+    ['', { FOREMAN_SESSION: SESSION }],
+  ]) {
+    const r = await runHook(stdin, env);
+    assert.equal(r.code, 0);
+    assert.equal(r.out, '');
+  }
+});

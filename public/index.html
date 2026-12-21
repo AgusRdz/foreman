@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>foreman</title>
+  <link rel="stylesheet" href="/vendor/xterm.css">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <aside id="sidebar">
+    <header>
+      <h1>foreman</h1>
+      <button id="new-session" type="button">New session</button>
+    </header>
+    <div id="error" role="alert" hidden></div>
+    <nav id="sessions" aria-label="Sessions"></nav>
+  </aside>
+  <main id="main">
+    <div id="empty">Select a session, or start a new one.</div>
+    <div id="terminal" hidden></div>
+  </main>
+
+  <dialog id="new-dialog">
+    <form id="new-form">
+      <h2>New session</h2>
+      <label>Folder
+        <input id="new-cwd" name="cwd" type="text" required placeholder="C:\path\to\repo" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Prompt (optional)
+        <textarea id="new-prompt" name="prompt" rows="4" spellcheck="false"></textarea>
+      </label>
+      <p id="new-error" role="alert" hidden></p>
+      <menu>
+        <button type="button" id="new-cancel">Cancel</button>
+        <button type="submit" id="new-start">Start</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <script src="/vendor/xterm.js"></script>
+  <script src="/vendor/addon-fit.js"></script>
+  <script src="/vendor/addon-unicode11.js"></script>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

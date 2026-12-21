@@ -1,0 +1,163 @@
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { WebSocketServer } from 'ws';
+import { checkRequest, readBody } from './security.js';
+
+const PUBLIC_FILES = new Set(['index.html', 'app.js', 'keys.js', 'style.css']);
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
+const IMAGE_EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/bmp': 'bmp' };
+const SESSION_PATH = /^\/api\/sessions\/([\w-]+)\/(resume|kill)$/;
+const STAMP = /[-:T]|\.\d+Z$/g;
+const INPUT_MAX = 1024 * 1024;
+
+const fail = (status, message) => Object.assign(new Error(message), { status });
+const isDim = (n) => Number.isInteger(n) && n > 0 && n <= 1000;
+
+function sendJson(res, status, body) {
+  res.writeHead(status, { 'content-type': 'application/json' });
+  res.end(JSON.stringify(body));
+}
+
+function sendFile(res, file) {
+  fs.readFile(file, (err, data) => {
+    if (err) return sendJson(res, 404, { error: 'not found' });
+    res.writeHead(200, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-cache' });
+    return res.end(data);
+  });
+}
+
+// "20261221-125501-123": sortable, and unique enough for one person pasting by hand.
+function stamp(date) {
+  const iso = date.toISOString();
+  return `${iso.slice(0, 10).replaceAll('-', '')}-${iso.slice(11, 19).replaceAll(':', '')}-${iso.slice(20, 23)}`;
+}
+
+export function createApp({ manager, openHost, publicDir, vendor, home, bodyLimit = 64 * 1024, imageLimit = 15 * 1024 * 1024 }) {
+  const server = http.createServer();
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 4 * INPUT_MAX });
+  const portOf = () => server.address().port;
+
+  async function jsonBody(req) {
+    const raw = await readBody(req, bodyLimit);
+    try {
+      return raw.length ? JSON.parse(raw) : {};
+    } catch {
+      throw fail(400, 'body is not valid JSON');
+    }
+  }
+
+  async function pasteImage(req, res) {
+    const ext = IMAGE_EXT[String(req.headers['content-type']).split(';')[0].trim().toLowerCase()];
+    if (!ext) throw fail(415, 'unsupported image type');
+    const bytes = await readBody(req, imageLimit);
+    if (!bytes.length) throw fail(400, 'empty image');
+    const dir = path.join(home, 'pastes');
+    fs.mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, `${stamp(new Date())}.${ext}`);
+    fs.writeFileSync(file, bytes);
+    sendJson(res, 200, { path: file });
+  }
+
+  async function route(req, res) {
+    const { pathname } = new URL(req.url, 'http://x');
+    if (req.method === 'GET') {
+      if (pathname === '/api/sessions') return sendJson(res, 200, manager.list());
+      const name = pathname === '/' ? 'index.html' : pathname.slice(1);
+      if (PUBLIC_FILES.has(name)) return sendFile(res, path.join(publicDir, name));
+      if (Object.hasOwn(vendor, pathname)) return sendFile(res, vendor[pathname]);
+      throw fail(404, 'not found');
+    }
+    if (req.method !== 'POST') throw fail(405, 'method not allowed');
+    if (pathname === '/api/paste-image') return pasteImage(req, res);
+    if (pathname === '/api/sessions') return sendJson(res, 201, await manager.create(await jsonBody(req)));
+    if (pathname === '/api/hook') {
+      const event = await jsonBody(req);
+      if (typeof event.session !== 'string' || typeof event.event !== 'string') throw fail(400, 'session and event are required');
+      if (!manager.hook(event)) throw fail(404, 'unknown session');
+      return sendJson(res, 200, { ok: true });
+    }
+    const match = SESSION_PATH.exec(pathname);
+    if (match) {
+      await jsonBody(req);
+      const [, id, action] = match;
+      return sendJson(res, 200, action === 'resume' ? await manager.resume(id) : (await manager.kill(id), { ok: true }));
+    }
+    throw fail(404, 'not found');
+  }
+
+  server.on('request', async (req, res) => {
+    const { pathname } = new URL(req.url, 'http://x');
+    const verdict = checkRequest({ method: req.method, headers: req.headers, port: portOf(), bodyType: pathname === '/api/paste-image' ? 'image' : 'json' });
+    if (!verdict.ok) return sendJson(res, verdict.status, { error: verdict.reason });
+    try {
+      return await route(req, res);
+    } catch (err) {
+      if (!err.status) console.error(err);
+      return sendJson(res, err.status ?? 500, { error: err.status ? err.message : 'internal error' });
+    }
+  });
+
+  server.on('upgrade', (req, socket, head) => {
+    const verdict = checkRequest({ method: 'GET', headers: req.headers, port: portOf(), upgrade: true });
+    if (!verdict.ok || new URL(req.url, 'http://x').pathname !== '/ws') {
+      socket.write(`HTTP/1.1 ${verdict.ok ? 404 : verdict.status} Refused\r\nConnection: close\r\n\r\n`);
+      return socket.destroy();
+    }
+    return wss.handleUpgrade(req, socket, head, (ws) => onSocket(ws));
+  });
+
+  const sessionsMessage = () => JSON.stringify({ type: 'sessions', sessions: manager.list() });
+
+  // One pty-host connection per page: the host replays scrollback per attach, so a second page needs its own.
+  function onSocket(ws) {
+    let host;
+    let current = null;
+    const out = (msg) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(msg));
+    ws.send(sessionsMessage());
+
+    async function attach(id) {
+      if (!manager.list().some((s) => s.id === id)) return out({ type: 'problem', id, message: 'unknown session' });
+      if (!host) {
+        try {
+          host = await openHost();
+        } catch (err) {
+          return out({ type: 'problem', id, message: `pty-host unavailable: ${err.message}` });
+        }
+        for (const type of ['scrollback', 'data']) host.on(type, (m) => m.id === current && out({ type, ...m }));
+        host.on('exit', (m) => m.id === current && out({ type: 'exit', id: m.id, code: m.code }));
+        host.on('problem', (m) => m.id === current && out({ type: 'problem', ...m }));
+      }
+      if (current) host.detach(current);
+      current = id;
+      return host.attach(id);
+    }
+
+    ws.on('message', (raw) => {
+      let msg;
+      try {
+        msg = JSON.parse(raw);
+      } catch {
+        return;
+      }
+      if (msg.type === 'attach' && typeof msg.id === 'string') attach(msg.id);
+      else if (msg.id !== current || !host) return;
+      else if (msg.type === 'input' && typeof msg.data === 'string' && msg.data.length <= INPUT_MAX) host.input(msg.id, msg.data);
+      else if (msg.type === 'resize' && isDim(msg.cols) && isDim(msg.rows)) host.resize(msg.id, msg.cols, msg.rows);
+    });
+    ws.on('close', () => host?.close());
+  }
+
+  return {
+    server,
+    broadcastSessions() {
+      const text = sessionsMessage();
+      for (const ws of wss.clients) if (ws.readyState === ws.OPEN) ws.send(text);
+    },
+    close() {
+      for (const ws of wss.clients) ws.terminate();
+      server.close();
+      server.closeAllConnections();
+    },
+  };
+}
