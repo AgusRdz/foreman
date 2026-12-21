@@ -12,7 +12,10 @@
     "stop": "node scripts/stop.js",
     "install-hooks": "node scripts/install-hooks.js",
     "test": "node --test --test-timeout=60000",
-    "check-clean": "node scripts/check-clean.js"
+    "check-clean": "node scripts/check-clean.js",
+    "doctor": "node scripts/doctor.js",
+    "install-autostart": "node scripts/autostart.js install",
+    "uninstall-autostart": "node scripts/autostart.js uninstall"
   },
   "dependencies": {
     "@xterm/addon-fit": "^0.10.0",

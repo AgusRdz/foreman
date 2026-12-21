@@ -12,6 +12,19 @@ test('SessionStart takes a starting session to idle and leaves other states alon
   assert.equal(apply(s('working'), 'SessionStart'), null);
 });
 
+test('SessionStart records where the session runs and its transcript, and reports nothing when they are already known', () => {
+  const where = { cwd: '/repo/.claude/worktrees/r', transcriptPath: '/home/u/projects/r/abc.jsonl' };
+  assert.deepEqual(apply(s('starting'), 'SessionStart', where), { state: 'idle', actualCwd: where.cwd, transcript: where.transcriptPath });
+  assert.deepEqual(apply(s('working'), 'SessionStart', where), { actualCwd: where.cwd, transcript: where.transcriptPath });
+  const known = { ...s('working'), actualCwd: where.cwd, transcript: where.transcriptPath };
+  assert.equal(apply(known, 'SessionStart', where), null);
+});
+
+test('SessionStart ignores a location that is not an absolute path or a transcript that is not a .jsonl file', () => {
+  assert.deepEqual(apply(s('starting'), 'SessionStart', { cwd: 'rel', transcriptPath: '/home/u/notes.txt' }), { state: 'idle' });
+  assert.deepEqual(apply(s('starting'), 'SessionStart', { cwd: 7, transcriptPath: null }), { state: 'idle' });
+});
+
 test('UserPromptSubmit and PreToolUse mean working', () => {
   assert.equal(apply(s('idle'), 'UserPromptSubmit').state, 'working');
   assert.equal(apply(s('idle'), 'PreToolUse').state, 'working');

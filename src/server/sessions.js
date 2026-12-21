@@ -47,11 +47,11 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
     return true;
   }
 
-  async function launch(session, args, size) {
+  async function launch(session, args, size, cwd = session.cwd) {
     const file = resolveClaude();
     if (!file) throw fail(400, 'claude was not found on PATH');
     const host = await getHost();
-    await host.spawn({ id: session.id, file, args, cwd: session.cwd, env: sessionEnv(env, session.id, port), ...sizeOf(size) });
+    await host.spawn({ id: session.id, file, args, cwd, env: sessionEnv(env, session.id, port), ...sizeOf(size) });
   }
 
   async function start({ cwd, prompt, size, extra }) {
@@ -108,10 +108,19 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
       if (session.state !== 'ended') throw fail(409, 'session is still running');
       const cwd = existingDirectory(session.cwd);
       const next = { ...withoutEnd(session), cwd, state: 'starting' };
+      // claude finds a conversation by the directory it ran in, so a worktree session resumes there while it still exists.
+      let runIn = cwd;
+      if (session.actualCwd) {
+        try {
+          runIn = existingDirectory(session.actualCwd);
+        } catch {
+          // gone: the original folder is the best that is left
+        }
+      }
       // Stored before the spawn for the same reason as in create.
       registry.put(next);
       try {
-        await launch(next, resumeArgs(id), size);
+        await launch(next, resumeArgs(id), size, runIn);
       } catch (err) {
         registry.put(session);
         throw err;
@@ -139,8 +148,11 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
 
     // After a server restart the pty-host is the truth about which sessions still run.
     async reconcile() {
+      // Only sessions known before the host was asked: one created meanwhile is missing from its answer, not dead.
+      const known = new Set(registry.all().map((s) => s.id));
       const byId = new Map((await (await getHost()).list()).map((p) => [p.id, p]));
       for (const session of registry.all()) {
+        if (!known.has(session.id)) continue;
         const pty = byId.get(session.id);
         if (pty?.alive) continue;
         patch(session.id, applyExit(session, pty?.exitCode, now()));

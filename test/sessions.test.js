@@ -132,6 +132,22 @@ test('resume starts claude --resume in the same cwd and sets the session back to
   await assert.rejects(manager.resume('ghost'), { status: 404 });
 });
 
+test('resume runs in the directory the session really ran in, and falls back to the original one when it is gone', async () => {
+  const { dir, calls, manager } = setup();
+  const worktree = fs.mkdtempSync(path.join(dir, 'wt-'));
+  const { id } = await manager.create({ cwd: dir });
+  manager.hook({ session: id, event: 'SessionStart', cwd: worktree, transcriptPath: path.join(dir, 'abc.jsonl') });
+  assert.deepEqual([manager.list()[0].actualCwd, manager.list()[0].transcript], [worktree, path.join(dir, 'abc.jsonl')]);
+  manager.exited(id, 0);
+  const resumed = await manager.resume(id);
+  assert.equal(calls.at(-1)[1].cwd, worktree);
+  assert.equal(resumed.cwd, path.resolve(dir));
+  manager.exited(id, 0);
+  fs.rmSync(worktree, { recursive: true });
+  await manager.resume(id);
+  assert.equal(calls.at(-1)[1].cwd, path.resolve(dir));
+});
+
 test('resume also starts at the size the page asked for', async () => {
   const { dir, calls, manager } = setup();
   const { id } = await manager.create({ cwd: dir });
@@ -169,6 +185,17 @@ test('reconcile ends live sessions whose pty is gone or dead and keeps the ones 
   assert.equal(byId[b.id].state, 'ended');
   assert.equal(byId[b.id].exitCode, 4);
   assert.equal(byId[c.id].state, 'ended');
+});
+
+test('reconcile leaves alone a session created while it waited for the host list', async () => {
+  const { dir, manager, host } = setup();
+  let answer;
+  host.list = () => new Promise((resolve) => { answer = resolve; });
+  const pending = manager.reconcile();
+  const fresh = await manager.create({ cwd: dir });
+  answer([]);
+  await pending;
+  assert.equal(manager.list().find((s) => s.id === fresh.id).state, 'starting');
 });
 
 test('an isolated action launches claude in the repo with a named worktree and the rendered prompt, and the session records where it came from', async () => {

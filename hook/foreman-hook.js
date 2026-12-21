@@ -1,16 +1,24 @@
 // Claude Code command hook. It must stay silent and exit 0 whatever happens: its output can reach the session, and a
 // stopped server is the normal case.
 import http from 'node:http';
+import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const POST_TIMEOUT_MS = 2000;
 
-// Only these fields leave the hook: no prompt, tool input or message text.
+const isAbsolute = (value) => typeof value === 'string' && path.isAbsolute(value);
+
+// Only these fields leave the hook, all local to this machine: the event, the notification type and tool name, and on
+// SessionStart the session's working directory and transcript path. No prompt, tool input or message text.
 export function hookPayload(raw, env) {
   if (!env.FOREMAN_SESSION) return null;
   const payload = { session: env.FOREMAN_SESSION, event: raw?.hook_event_name };
   if (typeof raw?.notification_type === 'string') payload.notificationType = raw.notification_type;
   if (typeof raw?.tool_name === 'string') payload.toolName = raw.tool_name;
+  if (raw?.hook_event_name === 'SessionStart') {
+    if (isAbsolute(raw.cwd)) payload.cwd = raw.cwd;
+    if (isAbsolute(raw.transcript_path)) payload.transcriptPath = raw.transcript_path;
+  }
   return payload;
 }
 

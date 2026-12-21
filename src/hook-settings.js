@@ -50,6 +50,18 @@ export function installHooks(settings, command) {
   return { ...settings, hooks };
 }
 
+// Which events have no foreman hook in these settings, and which have one that runs a different checkout's script.
+export function hookStatus(settings, script) {
+  const status = { missing: [], elsewhere: [] };
+  for (const event of HOOK_EVENTS) {
+    const entries = Array.isArray(settings?.hooks?.[event]) ? settings.hooks[event] : [];
+    const ours = entries.flatMap((entry) => (Array.isArray(entry?.hooks) ? entry.hooks : [])).filter(isForemanHook);
+    if (!ours.length) status.missing.push(event);
+    else if (!ours.some((h) => h.command.includes(unixPath(script)))) status.elsewhere.push(event);
+  }
+  return status;
+}
+
 export function installHooksFile(file, command) {
   let text = null;
   try {

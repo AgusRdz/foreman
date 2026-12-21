@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { createConfigStore, defaultConfig, validateConfig } from '../src/server/config.js';
+import { THEMES, createConfigStore, defaultConfig, validateConfig } from '../src/server/config.js';
 
 const abs = path.resolve(os.tmpdir(), 'projects');
 const action = (over = {}) => ({ id: 'review', label: 'Review', prompt: 'Review {url}', appliesTo: ['github-review'], isolated: true, ...over });
@@ -23,8 +23,16 @@ test('a full config round trips and unknown fields are dropped from the output',
   assert.deepEqual(validateConfig(input), {
     port: 7500, roots: [abs], actions: [action()],
     inbox: { github: { enabled: true }, gitlab: { enabled: true, host: 'git.example.org' }, pollMinutes: 10 },
-    schedules: [], autoReview: defaultConfig().autoReview,
+    schedules: [], autoReview: defaultConfig().autoReview, theme: 'system',
   });
+});
+
+test('the theme is one of the known ones and defaults to following the system', () => {
+  assert.equal(defaultConfig().theme, 'system');
+  assert.equal(validateConfig({}).theme, 'system');
+  for (const theme of THEMES) assert.equal(validateConfig({ theme }).theme, theme);
+  bad({ theme: 'neon' }, /theme must be one of system, light, dark, dusk, paper/);
+  bad({ theme: 3 }, /theme/);
 });
 
 test('every field is checked with a message that names it', () => {

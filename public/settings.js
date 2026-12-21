@@ -1,8 +1,10 @@
 import { api } from './api.js';
 import { autoReviewSection } from './auto-review-settings.js';
 import { el } from './dom.js';
-import { check, field, text } from './form.js';
+import { check, field, select, text } from './form.js';
+import { createHealthSection } from './health-settings.js';
 import { createSchedulesSection } from './schedules-settings.js';
+import { THEMES } from './themes.js';
 
 const KINDS = [
   ['github-review', 'GitHub: review requested'], ['github-mine', 'GitHub: mine'],
@@ -12,7 +14,7 @@ const PLACEHOLDER_HELP = '{key} PR/MR number, {url} its link, {repo} owner/name 
 
 const newAction = () => ({ id: '', label: '', prompt: '', appliesTo: [], isolated: true });
 
-export function createSettings(root, { onSaved }) {
+export function createSettings(root, { onSaved, onTheme }) {
   let draft = null;
   let version = null;
   let status = null;
@@ -26,6 +28,7 @@ export function createSettings(root, { onSaved }) {
     status = problem ? { text: problem, kind: 'error' } : null;
     render();
     schedules.refresh().catch((err) => say(err.message, 'error'));
+    health.refresh();
     return config;
   }
 
@@ -44,6 +47,7 @@ export function createSettings(root, { onSaved }) {
   }
 
   const schedules = createSchedulesSection({ say });
+  const health = createHealthSection();
 
   const rootsSection = () => el('fieldset', {},
     el('legend', {}, 'Roots'),
@@ -81,6 +85,10 @@ export function createSettings(root, { onSaved }) {
       type: 'number', min: 1, max: 1440, value: draft.inbox.pollMinutes, oninput: (ev) => { draft.inbox.pollMinutes = Number(ev.target.value); },
     })));
 
+  const themeSection = () => el('fieldset', {},
+    el('legend', {}, 'Theme'),
+    field('Colors', select(THEMES, draft.theme, (v) => { draft.theme = v; onTheme(v); }), 'Applies at once; Save keeps it.'));
+
   const portSection = () => el('fieldset', {},
     el('legend', {}, 'Port'),
     field('Server port (empty for 7430)', el('input', {
@@ -91,8 +99,9 @@ export function createSettings(root, { onSaved }) {
     if (!draft) return;
     root.replaceChildren(
       el('div', { class: 'bar' }, el('h2', {}, 'Settings')),
+      health.node,
       el('form', { class: 'settings', onsubmit: (ev) => { ev.preventDefault(); save(); } },
-        rootsSection(), actionsSection(), inboxSection(), schedules.render(draft, render), autoReviewSection(draft, render), portSection(),
+        rootsSection(), actionsSection(), inboxSection(), schedules.render(draft, render), autoReviewSection(draft, render), themeSection(), portSection(),
         el('div', { class: 'row' },
           el('button', { type: 'submit', class: 'primary' }, 'Save'),
           status && el('span', { class: status.kind === 'error' ? 'status-error' : 'muted', role: status.kind === 'error' ? 'alert' : 'status' }, status.text),

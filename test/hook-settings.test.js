@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { HOOK_EVENTS, hookCommand, installHooks, installHooksFile } from '../src/hook-settings.js';
+import { HOOK_EVENTS, hookCommand, hookStatus, installHooks, installHooksFile } from '../src/hook-settings.js';
 
 const CMD = '"/usr/bin/node" "/opt/foreman/hook/foreman-hook.js"';
 const foreman = (settings, event) => (settings.hooks?.[event] ?? []).flatMap((e) => e.hooks).filter((h) => h.command.includes('foreman-hook.js'));
@@ -93,4 +93,16 @@ test('a missing settings file is created, and an invalid one is left untouched',
   fs.writeFileSync(bad, '{oops');
   assert.throws(() => installHooksFile(bad, CMD), /not valid JSON/);
   assert.equal(fs.readFileSync(bad, 'utf8'), '{oops');
+});
+
+test('hook status lists the events with no foreman hook and the ones whose hook runs another checkout', () => {
+  const script = '/opt/foreman/hook/foreman-hook.js';
+  const ours = installHooks({}, CMD);
+  assert.deepEqual(hookStatus(ours, script), { missing: [], elsewhere: [] });
+  assert.deepEqual(hookStatus({}, script), { missing: HOOK_EVENTS, elsewhere: [] });
+  const moved = installHooks({}, '"/usr/bin/node" "/old/place/hook/foreman-hook.js"');
+  assert.deepEqual(hookStatus(moved, script), { missing: [], elsewhere: HOOK_EVENTS });
+  const partial = { hooks: { Stop: ours.hooks.Stop, Notification: [{ hooks: [{ type: 'command', command: 'other-tool' }] }] } };
+  assert.deepEqual(hookStatus(partial, script).missing, HOOK_EVENTS.filter((e) => e !== 'Stop'));
+  assert.deepEqual(hookStatus({ hooks: 'nonsense' }, script).missing, HOOK_EVENTS);
 });

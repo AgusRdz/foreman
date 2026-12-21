@@ -1,21 +1,18 @@
 import { api } from '/api.js';
 import { renderInbox } from '/inbox.js';
 import { ageLabel, clipboardActionOf } from '/keys.js';
-import { keyOnlyActions, needsKey } from '/model.js';
+import { keyOnlyActions, needsKey, tokenDetail, tokenLabel } from '/model.js';
 import { createSettings } from '/settings.js';
+import { applyTheme, readTermTheme } from '/themes.js';
 import { createToaster } from '/toast.js';
+import { startTokenMeter } from '/tokens.js';
 import { startUsageMeter } from '/usage.js';
 
 const $ = (id) => document.getElementById(id);
 const LIVE = new Set(['starting', 'working', 'idle', 'waiting']);
-const THEMES = {
-  dark: { background: '#0f1216', foreground: '#e4e7eb', cursor: '#e4e7eb', selectionBackground: '#33496e' },
-  light: { background: '#ffffff', foreground: '#1c2026', cursor: '#1c2026', selectionBackground: '#cfe0ff' },
-};
-const scheme = matchMedia('(prefers-color-scheme: dark)');
-const themeNow = () => (scheme.matches ? THEMES.dark : THEMES.light);
 
 let sessions = [];
+let tokens = {};
 let selectedId = null;
 let socket = null;
 let config = { actions: [], roots: [] };
@@ -46,6 +43,7 @@ function showTab(name) {
     $(`${tab}-view`).hidden = tab !== name;
     $(`tab-${tab}`).setAttribute('aria-selected', String(tab === name));
   }
+  if (name === 'sessions') meter.refresh();
   if (name === 'sessions' && selectedId) fit.fit();
 }
 
@@ -55,9 +53,14 @@ for (const tab of TABS) $(`tab-${tab}`).onclick = () => showTab(tab);
 
 const term = new Terminal({
   cursorBlink: true, fontSize: 14, scrollback: 5000, allowProposedApi: true,
-  theme: themeNow(),
+  theme: readTermTheme(),
 });
-scheme.addEventListener('change', () => { term.options.theme = themeNow(); });
+const paintTerminal = () => { term.options.theme = readTermTheme(); };
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', paintTerminal);
+function setTheme(id) {
+  applyTheme(id);
+  paintTerminal();
+}
 const fit = new FitAddon.FitAddon();
 term.loadAddon(fit);
 term.loadAddon(new Unicode11Addon.Unicode11Addon());
@@ -151,9 +154,36 @@ function sessionRow(s) {
     tag.title = 'runs in its own git worktree';
     meta.append(tag);
   }
+  if (live && tokens[s.id]) {
+    const used = document.createElement('span');
+    used.className = 'tokens';
+    used.textContent = tokenLabel(tokens[s.id]);
+    used.title = tokenDetail(tokens[s.id]);
+    meta.append(used);
+  }
   meta.append(spacer, button);
   row.append(title, meta);
   return row;
+}
+
+function renderHeader() {
+  const s = sessions.find((x) => x.id === selectedId);
+  $('term-header').hidden = !s;
+  if (!s) return;
+  const title = document.createElement('span');
+  title.className = 'title';
+  title.textContent = s.title;
+  title.title = s.cwd;
+  const pill = document.createElement('span');
+  pill.className = `pill ${s.state}`;
+  pill.textContent = s.state;
+  const used = document.createElement('span');
+  used.className = 'tokens muted';
+  if (LIVE.has(s.state) && tokens[s.id]) {
+    used.textContent = tokenLabel(tokens[s.id]);
+    used.title = tokenDetail(tokens[s.id]);
+  }
+  $('term-header').replaceChildren(title, pill, used);
 }
 
 function render() {
@@ -168,6 +198,7 @@ function render() {
     heading.textContent = `${label} (${group.length})`;
     nav.append(heading, ...group.map(sessionRow));
   }
+  renderHeader();
 }
 
 setInterval(render, 30_000);
@@ -189,7 +220,10 @@ function drawInbox() {
   });
 }
 
-const settings = createSettings($('settings-view'), { onSaved: (saved) => { config = saved; drawInbox(); } });
+const settings = createSettings($('settings-view'), {
+  onSaved: (saved) => { config = saved; setTheme(saved.theme); drawInbox(); },
+  onTheme: setTheme,
+});
 
 // ---- new session -------------------------------------------------------------------------------------------------
 
@@ -265,4 +299,13 @@ function connect() {
 
 connect();
 startUsageMeter($('usage'));
-settings.load().then((loaded) => { config = loaded; drawInbox(); }).catch((err) => showError(err.message));
+const meter = startTokenMeter({
+  onTokens: (next) => {
+    if (JSON.stringify(next) === JSON.stringify(tokens)) return;
+    tokens = next;
+    render();
+  },
+  isVisible: () => document.visibilityState === 'visible' && !$('sessions-view').hidden,
+});
+meter.refresh();
+settings.load().then((loaded) => { config = loaded; setTheme(loaded.theme); drawInbox(); }).catch((err) => showError(err.message));

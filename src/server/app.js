@@ -6,7 +6,7 @@ import { stamp } from '../stamp.js';
 import { checkRequest, readBody } from './security.js';
 import { nextRuns } from './schedules.js';
 
-const PUBLIC_FILES = new Set(['index.html', 'app.js', 'api.js', 'dom.js', 'inbox.js', 'keys.js', 'model.js', 'settings.js', 'form.js', 'schedules-settings.js', 'auto-review-settings.js', 'toast.js', 'usage.js', 'style.css']);
+const PUBLIC_FILES = new Set(['index.html', 'app.js', 'api.js', 'dom.js', 'inbox.js', 'keys.js', 'model.js', 'settings.js', 'form.js', 'schedules-settings.js', 'auto-review-settings.js', 'toast.js', 'usage.js', 'tokens.js', 'health-settings.js', 'themes.js', 'style.css']);
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 const IMAGE_EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/bmp': 'bmp' };
 const SESSION_PATH = /^\/api\/sessions\/([\w-]+)\/(resume|kill)$/;
@@ -31,7 +31,7 @@ function sendFile(res, file) {
   });
 }
 
-export function createApp({ manager, configStore, repos, inbox, scheduler, autoReview, usage, openHost, publicDir, vendor, home, bodyLimit = 64 * 1024, imageLimit = 15 * 1024 * 1024 }) {
+export function createApp({ manager, configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, openHost, publicDir, vendor, home, bodyLimit = 64 * 1024, imageLimit = 15 * 1024 * 1024 }) {
   const server = http.createServer();
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4 * INPUT_MAX });
   const portOf = () => server.address().port;
@@ -81,6 +81,8 @@ export function createApp({ manager, configStore, repos, inbox, scheduler, autoR
       if (pathname === '/api/inbox') return sendJson(res, 200, inbox.snapshot());
       if (pathname === '/api/schedules') return sendJson(res, 200, scheduler.list());
       if (pathname === '/api/usage') return sendJson(res, 200, await usage.read());
+      if (pathname === '/api/tokens') return sendJson(res, 200, await tokens.read());
+      if (pathname === '/api/doctor') return sendJson(res, 200, await doctor.check());
       if (pathname === '/api/auto-review') return sendJson(res, 200, autoReview.status());
       const runs = SCHEDULE_RUNS.exec(pathname);
       if (runs) return sendRuns(res, runs[1], runs[2]);

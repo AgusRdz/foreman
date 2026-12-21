@@ -1,0 +1,35 @@
+import { api } from './api.js';
+import { el } from './dom.js';
+
+const AUTOSTART_COMMAND = { true: 'npm run uninstall-autostart', false: 'npm run install-autostart' };
+
+const mark = (c) => el('span', { class: c.ok ? 'check-ok' : c.required ? 'check-fail' : 'check-warn', 'aria-hidden': 'true' }, c.ok ? '\u2713' : '\u2717');
+
+function autostartLine({ supported, installed }) {
+  if (!supported) return el('p', { class: 'muted' }, 'Autostart at logon is only available on Windows.');
+  return el('p', { class: 'muted' },
+    `Autostart at logon: ${installed ? 'installed' : 'not installed'}. ${installed ? 'Remove' : 'Install'} it with `,
+    el('code', {}, AUTOSTART_COMMAND[installed]), ' in the foreman folder.');
+}
+
+// Drawn in place and kept across redraws of the form, so a slow check never loses the page's edits.
+export function createHealthSection() {
+  const body = el('div', {}, el('p', { class: 'muted' }, 'Checking\u2026'));
+  const node = el('fieldset', {}, el('legend', {}, 'Health'), body);
+
+  async function refresh() {
+    try {
+      const { checks, autostart } = await api('GET', '/api/doctor');
+      body.replaceChildren(
+        el('ul', { class: 'checks' }, checks.map((c) => el('li', {},
+          mark(c), ' ', c.label, c.detail && el('span', { class: 'muted' }, ` \u2013 ${c.detail}`), !c.ok && !c.required && el('span', { class: 'muted' }, ' (optional)'),
+          c.hint && el('div', { class: 'muted check-hint' }, `Fix: ${c.hint}`)))),
+        autostartLine(autostart),
+        el('button', { type: 'button', onclick: () => { body.replaceChildren(el('p', { class: 'muted' }, 'Checking\u2026')); refresh(); } }, 'Check again'));
+    } catch (err) {
+      body.replaceChildren(el('p', { class: 'status-error', role: 'alert' }, `Health check failed: ${err.message}`));
+    }
+  }
+
+  return { node, refresh };
+}

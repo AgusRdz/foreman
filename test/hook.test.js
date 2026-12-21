@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { spawn } from 'node:child_process';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hookPayload } from '../hook/foreman-hook.js';
 
@@ -46,6 +47,14 @@ test('the payload keeps the session, event and only the minimal fields', () => {
 
 test('a plain Stop carries only the session and event', () => {
   assert.deepEqual(hookPayload({ hook_event_name: 'Stop' }, { FOREMAN_SESSION: SESSION }), { session: SESSION, event: 'Stop' });
+});
+
+test('SessionStart also carries where the session really runs and its transcript, when both are absolute paths', () => {
+  const cwd = path.resolve('worktrees', 'review-1');
+  const transcriptPath = path.resolve('projects', 'abc.jsonl');
+  const raw = { hook_event_name: 'SessionStart', cwd, transcript_path: transcriptPath, source: 'startup', model: 'm' };
+  assert.deepEqual(hookPayload(raw, { FOREMAN_SESSION: SESSION }), { session: SESSION, event: 'SessionStart', cwd, transcriptPath });
+  assert.deepEqual(hookPayload({ hook_event_name: 'SessionStart', cwd: 'relative/dir', transcript_path: 42 }, { FOREMAN_SESSION: SESSION }), { session: SESSION, event: 'SessionStart' });
 });
 
 test('with no FOREMAN_SESSION the process exits 0, silent, and sends nothing', async () => {

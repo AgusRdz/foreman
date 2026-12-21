@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { actionsFor, autoReviewLine, groupInbox, keyOnlyActions, needsKey, plainActions, reviewActions, usageLabel } from '../public/model.js';
+import { actionsFor, autoReviewLine, groupInbox, keyOnlyActions, needsKey, plainActions, reviewActions, tokenDetail, tokenLabel, usageLabel } from '../public/model.js';
 
 const act = (id, prompt, appliesTo = []) => ({ id, label: id, prompt, appliesTo, isolated: false });
 
@@ -47,4 +47,15 @@ test('schedules can run prompts with no placeholders, and auto-review actions th
   const actions = [act('a', 'Summarize'), act('b', 'Review {url}', ['gitlab-review']), act('c', 'Fix {key}', ['github-mine']), act('d', 'Look', ['github-review', 'github-mine'])];
   assert.deepEqual(plainActions(actions).map((a) => a.id), ['a', 'd']);
   assert.deepEqual(reviewActions(actions).map((a) => a.id), ['b', 'd']);
+});
+
+test('a session shows its context fill and the tokens it has used, and nothing before its first answer', () => {
+  const t = { input: 200_000, output: 100_000, cacheRead: 52_000_000, cacheCreation: 900_000, context: 340_000, window: 1_000_000, percent: 34, model: 'claude-opus-5-1' };
+  assert.equal(tokenLabel(t), 'ctx 34% \u00b7 1.2M tok');
+  assert.equal(tokenLabel({ ...t, input: 300, output: 250, cacheCreation: 300, percent: 2 }), 'ctx 2% \u00b7 850 tok');
+  assert.equal(tokenLabel({ ...t, input: 4_000, output: 8_000, cacheCreation: 0 }), 'ctx 34% \u00b7 12K tok');
+  assert.equal(tokenLabel({ ...t, input: 999_600, output: 0, cacheCreation: 0 }), 'ctx 34% \u00b7 1M tok');
+  assert.equal(tokenLabel(undefined), '');
+  assert.equal(tokenDetail(t), 'context 340K of 1M \u00b7 input 200K \u00b7 output 100K \u00b7 cache write 900K \u00b7 cache read 52M \u00b7 claude-opus-5-1');
+  assert.equal(tokenDetail(undefined), '');
 });

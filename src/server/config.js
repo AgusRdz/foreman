@@ -6,6 +6,8 @@ import { cronProblem } from './schedules.js';
 
 export const KINDS = ['github-review', 'github-mine', 'gitlab-review', 'gitlab-mine'];
 
+export const THEMES = ['system', 'light', 'dark', 'dusk', 'paper'];
+
 const SLUG = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const HOST = /^[a-z0-9][a-z0-9.-]*(:\d{1,5})?$/i;
 const PROMPT_MAX = 2000;
@@ -25,6 +27,7 @@ export const defaultConfig = () => ({
   autoReview: {
     enabled: false, action: null, maxParallel: 2, maxRoundsPerPr: 3, rereviewOnPush: false, usageMax5h: null, usageMax7d: null, activeHours: null,
   },
+  theme: 'system',
 });
 
 function list(value, name) {
@@ -168,6 +171,7 @@ export function validateConfig(input) {
   const seen = new Set();
   const actions = list(input.actions, 'actions').map((a, i) => validateAction(a, i, seen));
   const scheduleIds = new Set();
+  if (input.theme !== undefined && !THEMES.includes(input.theme)) throw fail(`theme must be one of ${THEMES.join(', ')}`);
   return {
     ...(port !== undefined && { port }),
     roots: validateRoots(input.roots),
@@ -175,6 +179,7 @@ export function validateConfig(input) {
     inbox: validateInbox(input.inbox),
     schedules: list(input.schedules, 'schedules').map((s, i) => validateSchedule(s, i, scheduleIds, actions)),
     autoReview: validateAutoReview(input.autoReview, actions),
+    theme: input.theme ?? 'system',
   };
 }
 
