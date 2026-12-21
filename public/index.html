@@ -8,58 +8,36 @@
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <header id="topbar">
-    <h1>foreman</h1>
-    <nav id="tabs" role="tablist" aria-label="Views">
-      <button type="button" role="tab" id="tab-sessions" data-tab="sessions" aria-controls="sessions-view" aria-selected="true">Sessions</button>
-      <button type="button" role="tab" id="tab-inbox" data-tab="inbox" aria-controls="inbox-view" aria-selected="false">Inbox</button>
-      <button type="button" role="tab" id="tab-settings" data-tab="settings" aria-controls="settings-view" aria-selected="false">Settings</button>
-    </nav>
+  <header class="top">
+    <button type="button" id="sidebar-toggle" class="btn icon" title="Toggle sidebar (Alt+S)" aria-label="Toggle sidebar"></button>
+    <span class="brand" id="brand"><span id="brand-mark"></span>foreman</span>
+    <span class="pill warn" id="pill-waiting" hidden></span>
+    <span class="pill accent" id="pill-working" hidden></span>
+    <span class="spacer"></span>
     <span id="usage" class="muted" title="Claude usage: 5-hour session and week"></span>
+    <button type="button" id="open-inbox" class="btn icon" title="Inbox (Alt+I)" aria-label="Inbox"></button>
+    <button type="button" id="open-settings" class="btn icon" title="Settings (Alt+,)" aria-label="Settings"></button>
+    <button type="button" id="new-session" class="btn icon primary" title="New session (Alt+N)" aria-label="New session"></button>
   </header>
   <div id="error" role="alert" hidden></div>
 
-  <div id="sessions-view" class="view" role="tabpanel" aria-labelledby="tab-sessions">
-    <aside id="sidebar">
-      <header>
-        <button id="new-session" type="button">New session</button>
-      </header>
-      <nav id="sessions" aria-label="Sessions"></nav>
+  <main class="work">
+    <aside class="sessions" aria-label="Sessions">
+      <div id="kinds" class="chips"></div>
+      <nav id="cards"></nav>
     </aside>
-    <main id="main">
-      <div id="empty">Select a session, or start a new one.</div>
-      <div id="term-header" hidden></div>
-      <div id="terminal" hidden></div>
-    </main>
-  </div>
-  <section id="inbox-view" class="view page" role="tabpanel" aria-labelledby="tab-inbox" hidden></section>
-  <section id="settings-view" class="view page" role="tabpanel" aria-labelledby="tab-settings" hidden></section>
+    <section class="pane">
+      <div id="inbox-view" class="inbox"></div>
+      <div id="detail-view" class="detail" hidden>
+        <div id="detail-card" class="card"></div>
+        <div id="term-host"><div id="terminal"></div></div>
+      </div>
+      <div id="settings-view" class="settings" hidden></div>
+    </section>
+  </main>
 
   <div id="toasts" aria-live="polite"></div>
-
-  <dialog id="new-dialog">
-    <form id="new-form">
-      <h2>New session</h2>
-      <label>Folder
-        <input id="new-cwd" name="cwd" type="text" required list="repo-list" placeholder="C:\path\to\repo" autocomplete="off" spellcheck="false">
-        <datalist id="repo-list"></datalist>
-      </label>
-      <label>Action (optional)
-        <select id="new-action" name="action"><option value="">None: write a prompt</option></select>
-      </label>
-      <label id="new-key-label" hidden>PR/MR number
-        <input id="new-key" name="key" type="text" inputmode="numeric" pattern="[0-9]{1,9}" autocomplete="off">
-      </label>
-      <label id="new-prompt-label">Prompt (optional)
-        <textarea id="new-prompt" name="prompt" rows="4" spellcheck="false"></textarea>
-      </label>
-      <p id="new-error" role="alert" hidden></p>
-      <menu>
-        <button type="button" id="new-cancel">Cancel</button>
-        <button type="submit" id="new-start">Start</button>
-      </menu>
-    </form>
-  </dialog>
+  <dialog id="new-dialog" aria-labelledby="new-title"></dialog>
 
   <script src="/vendor/xterm.js"></script>
   <script src="/vendor/addon-fit.js"></script>

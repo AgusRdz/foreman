@@ -100,6 +100,46 @@ test('hook events drive the state and notify listeners only when something chang
   assert.equal(manager.list()[0].state, 'ended');
 });
 
+test('the last prompt from the hook is kept on the session', async () => {
+  const { dir, manager } = setup();
+  const { id } = await manager.create({ cwd: dir });
+  manager.hook({ session: id, event: 'UserPromptSubmit', prompt: 'fix the build' });
+  assert.equal(manager.list()[0].lastPrompt, 'fix the build');
+});
+
+test('rename stores a trimmed name that replaces the generated title, and an empty one clears it', async () => {
+  const { dir, manager, changes } = setup();
+  const { id } = await manager.create({ cwd: dir, prompt: 'hello' });
+  const before = changes.length;
+  await manager.rename(id, '  Billing fix  ');
+  assert.equal(manager.list()[0].name, 'Billing fix');
+  assert.equal(manager.list()[0].title, 'Billing fix');
+  assert.equal(changes.length, before + 1);
+  await manager.rename(id, '   ');
+  assert.equal(manager.list()[0].name, undefined);
+  assert.equal(manager.list()[0].title, `${path.basename(dir)}: hello`);
+});
+
+test('rename refuses a name over 80 characters, a non-string and an unknown session, and keeps the old name', async () => {
+  const { dir, manager } = setup();
+  const { id } = await manager.create({ cwd: dir, name: 'first' });
+  await manager.rename(id, 'x'.repeat(80));
+  await assert.rejects(manager.rename(id, 'x'.repeat(81)), { status: 400, message: /80/ });
+  await assert.rejects(manager.rename(id, 7), { status: 400 });
+  await assert.rejects(manager.rename('ghost', 'a'), { status: 404 });
+  assert.equal(manager.list()[0].name, 'x'.repeat(80));
+});
+
+test('a session can be named when it is created or launched, and an overlong name refuses the launch and leaves nothing behind', async () => {
+  const { dir, manager } = setup();
+  const plain = await manager.create({ cwd: dir, name: ' Spike ' });
+  assert.equal(plain.name, 'Spike');
+  const action = await manager.launchAction({ action: 'review', item: ITEM, repo: dir, name: 'Hotfix' });
+  assert.equal(action.name, 'Hotfix');
+  await assert.rejects(manager.create({ cwd: dir, name: 'x'.repeat(81) }), { status: 400 });
+  assert.equal(manager.list().length, 2);
+});
+
 test('a hook for an unknown session is reported as unknown', () => {
   assert.equal(setup().manager.hook({ session: 'ghost', event: 'Stop' }), false);
 });
@@ -275,7 +315,11 @@ test('a scheduled launch obeys the one-checkout rule and refuses an action that 
   await assert.rejects(manager.launchScheduled({ action: 'fix', repo: dir }), { status: 400, message: /\{key\}/ });
 });
 
-test('the launch action path never launches without an item or a key', async () => {
-  const { dir, manager } = setup({ actions: SCHEDULED });
-  await assert.rejects(manager.launchAction({ action: 'digest', repo: dir, suffix: 'x' }), { status: 400, message: /key/ });
+test('a launch with neither item nor key runs a placeholder-free action, stamped like a scheduled one, and refuses an action with placeholders', async () => {
+  const { dir, calls, manager } = setup({ actions: [...SCHEDULED, ...ACTIONS] });
+  const s = await manager.launchAction({ action: 'nightly', repo: dir });
+  assert.deepEqual(calls[0][1].args, ['--session-id', 'id-1', '--worktree=nightly-20260101-000000-000', 'Check the build']);
+  assert.equal(s.key, undefined);
+  await assert.rejects(manager.launchAction({ action: 'fix', repo: dir }), { status: 400, message: /\{key\}/ });
+  await assert.rejects(manager.launchAction({ action: 'fix', key: 'abc', repo: dir }), { status: 400, message: /key/ });
 });

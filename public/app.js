@@ -1,19 +1,26 @@
-import { api } from '/api.js';
-import { renderInbox } from '/inbox.js';
-import { ageLabel, clipboardActionOf } from '/keys.js';
-import { keyOnlyActions, needsKey, tokenDetail, tokenLabel } from '/model.js';
-import { createSettings } from '/settings.js';
-import { applyTheme, readTermTheme } from '/themes.js';
-import { createToaster } from '/toast.js';
-import { startTokenMeter } from '/tokens.js';
-import { startUsageMeter } from '/usage.js';
+import { api } from './api.js';
+import { createDetail } from './detail.js';
+import { createInbox } from './inbox.js';
+import { icon } from './icons.js';
+import { clipboardActionOf, shortcutOf } from './keys.js';
+import { kindOf, needsKey, stateCounts } from './model.js';
+import { openNewSession } from './new-session.js';
+import { listedSessions, renderSessions } from './sessions-list.js';
+import { createSettings } from './settings.js';
+import { applyTheme, readTermTheme } from './themes.js';
+import { createToaster } from './toast.js';
+import { startTokenMeter } from './tokens.js';
+import { startUsageMeter } from './usage.js';
 
 const $ = (id) => document.getElementById(id);
-const LIVE = new Set(['starting', 'working', 'idle', 'waiting']);
+const COLLAPSED_KEY = 'foreman.sidebar-collapsed';
+const STOP_WAIT_MS = 5000;
 
 let sessions = [];
 let tokens = {};
 let selectedId = null;
+let view = 'inbox';
+let kind = 'all';
 let socket = null;
 let config = { actions: [], roots: [] };
 let inboxSnapshot = { items: [], errors: {}, enabled: [], refreshedAt: null, refreshing: false };
@@ -34,20 +41,29 @@ const guard = (fn) => async (...args) => {
   }
 };
 
-// ---- tabs --------------------------------------------------------------------------------------------------------
+// ---- header ------------------------------------------------------------------------------------------------------
 
-const TABS = ['sessions', 'inbox', 'settings'];
+$('sidebar-toggle').append(icon('panel-left'));
+$('brand-mark').append(icon('brand', 20));
+$('open-inbox').append(icon('inbox'));
+$('open-settings').append(icon('settings'));
+$('new-session').append(icon('plus'));
 
-function showTab(name) {
-  for (const tab of TABS) {
-    $(`${tab}-view`).hidden = tab !== name;
-    $(`tab-${tab}`).setAttribute('aria-selected', String(tab === name));
-  }
-  if (name === 'sessions') meter.refresh();
-  if (name === 'sessions' && selectedId) fit.fit();
+function setCollapsed(collapsed) {
+  document.body.classList.toggle('sidebar-collapsed', collapsed);
+  localStorage.setItem(COLLAPSED_KEY, collapsed ? '1' : '');
+  if (view === 'session') fit.fit();
 }
+setCollapsed(Boolean(localStorage.getItem(COLLAPSED_KEY)));
+$('sidebar-toggle').onclick = () => setCollapsed(!document.body.classList.contains('sidebar-collapsed'));
 
-for (const tab of TABS) $(`tab-${tab}`).onclick = () => showTab(tab);
+function renderPills() {
+  const { waiting, working } = stateCounts(sessions);
+  for (const [id, count, label] of [['pill-waiting', waiting, 'waiting'], ['pill-working', working, 'working']]) {
+    $(id).hidden = count === 0;
+    $(id).textContent = `${count} ${label}`;
+  }
+}
 
 // ---- terminal ----------------------------------------------------------------------------------------------------
 
@@ -71,8 +87,8 @@ const send = (msg) => socket?.readyState === WebSocket.OPEN && socket.send(JSON.
 
 term.onData((data) => selectedId && send({ type: 'input', id: selectedId, data }));
 term.onResize(({ cols, rows }) => selectedId && send({ type: 'resize', id: selectedId, cols, rows }));
-// A hidden tab collapses the pane to nothing, and fitting then would shrink the running pty to a sliver.
-new ResizeObserver(() => { if (!$('terminal').hidden && $('terminal').offsetWidth > 0) fit.fit(); }).observe($('terminal'));
+// A hidden view collapses the pane to nothing, and fitting then would shrink the running pty to a sliver.
+new ResizeObserver(() => { if ($('terminal').offsetWidth > 0) fit.fit(); }).observe($('terminal'));
 
 // Ctrl+C copies a selection; Ctrl+V is left to the browser so the paste event can see an image.
 term.attachCustomKeyEventHandler((ev) => {
@@ -92,177 +108,142 @@ $('terminal').addEventListener('paste', guard(async (ev) => {
   term.paste(data.path);
 }), true);
 
-// The pane has no size while hidden, so it is shown before measuring.
+// The pane has no size while its view is hidden, so the view is laid out invisibly for the moment of measuring.
 function terminalSize() {
-  $('empty').hidden = true;
-  $('terminal').hidden = false;
+  const pane = $('detail-view');
+  const wasHidden = pane.hidden;
+  if (wasHidden) {
+    pane.style.visibility = 'hidden';
+    pane.hidden = false;
+  }
   fit.fit();
+  if (wasHidden) {
+    pane.hidden = true;
+    pane.style.visibility = '';
+  }
   return { cols: term.cols, rows: term.rows };
+}
+
+// ---- views -------------------------------------------------------------------------------------------------------
+
+const detail = createDetail($('detail-card'), {
+  onRename: guard((s, name) => api('POST', `/api/sessions/${s.id}/rename`, { name })),
+  onKill: guard((s) => api('POST', `/api/sessions/${s.id}/kill`, {})),
+  onRestart: guard(async (s) => {
+    if (sessions.find((x) => x.id === s.id)?.state !== 'ended') {
+      await api('POST', `/api/sessions/${s.id}/kill`, {});
+      await untilEnded(s.id);
+    }
+    await api('POST', `/api/sessions/${s.id}/resume`, terminalSize());
+    select(s.id);
+  }),
+});
+
+// A kill is answered before the process is gone, and a session can only be resumed once it has ended.
+async function untilEnded(id) {
+  for (let waited = 0; waited < STOP_WAIT_MS; waited += 150) {
+    if ((await api('GET', '/api/sessions')).find((x) => x.id === id)?.state === 'ended') return;
+    await new Promise((resolve) => { setTimeout(resolve, 150); });
+  }
+  throw new Error('The session did not stop in time.');
+}
+
+const inbox = createInbox($('inbox-view'), {
+  onRefresh: guard(() => api('POST', '/api/inbox/refresh')),
+  onShow: (id) => select(id),
+  onLaunch: guard((action, { key, url, repo, title, clone }) => launch({ action: action.id, item: { key, url, repo, title }, repo: clone })),
+});
+
+const settings = createSettings($('settings-view'), {
+  onSaved: (saved) => { config = saved; setTheme(saved.theme); renderAll(); },
+  onTheme: setTheme,
+});
+
+function showView(name) {
+  view = name;
+  $('inbox-view').hidden = name !== 'inbox';
+  $('detail-view').hidden = name !== 'session';
+  $('settings-view').hidden = name !== 'settings';
+  if (name === 'session') fit.fit();
+  renderAll();
 }
 
 function select(id) {
   selectedId = id;
-  $('empty').hidden = true;
-  $('terminal').hidden = false;
-  fit.fit();
+  showView('session');
   term.reset();
   send({ type: 'attach', id });
   send({ type: 'resize', id, cols: term.cols, rows: term.rows });
   term.focus();
-  render();
 }
 
-// ---- session list ------------------------------------------------------------------------------------------------
+function showInbox() {
+  selectedId = null;
+  showView('inbox');
+}
 
-function sessionRow(s) {
-  const row = document.createElement('div');
-  row.className = `session${s.id === selectedId ? ' selected' : ''}`;
-  row.tabIndex = 0;
-  row.setAttribute('role', 'button');
-  row.onclick = () => select(s.id);
-  row.onkeydown = (ev) => { if (ev.key === 'Enter' && ev.target === row) select(s.id); };
+const toggleSettings = () => showView(view === 'settings' ? (selectedId ? 'session' : 'inbox') : 'settings');
 
-  const title = document.createElement('div');
-  title.className = 'title';
-  title.textContent = s.title;
-  title.title = s.cwd;
+$('open-inbox').onclick = showInbox;
+$('open-settings').onclick = toggleSettings;
 
-  const pill = document.createElement('span');
-  pill.className = `pill ${s.state}`;
-  pill.textContent = s.state;
-  const age = document.createElement('span');
-  age.textContent = ageLabel(s.createdAt);
-  const spacer = document.createElement('span');
-  spacer.className = 'spacer';
-  const button = document.createElement('button');
-  button.type = 'button';
-  const live = LIVE.has(s.state);
-  button.textContent = live ? 'Kill' : 'Resume';
-  button.onclick = guard(async (ev) => {
-    ev.stopPropagation();
-    await api('POST', `/api/sessions/${s.id}/${live ? 'kill' : 'resume'}`, live ? {} : terminalSize());
-    if (!live) select(s.id);
+function renderAll() {
+  renderPills();
+  renderSessions({ kindsRoot: $('kinds'), cardsRoot: $('cards') }, {
+    sessions, actions: config.actions, tokens, selectedId: view === 'session' ? selectedId : null, kind, onKind: (id) => { kind = id; renderAll(); }, onSelect: select,
   });
-
-  const meta = document.createElement('div');
-  meta.className = 'meta';
-  meta.append(pill, age);
-  if (s.worktree) {
-    const tag = document.createElement('span');
-    tag.className = 'tag';
-    tag.textContent = s.worktree;
-    tag.title = 'runs in its own git worktree';
-    meta.append(tag);
-  }
-  if (live && tokens[s.id]) {
-    const used = document.createElement('span');
-    used.className = 'tokens';
-    used.textContent = tokenLabel(tokens[s.id]);
-    used.title = tokenDetail(tokens[s.id]);
-    meta.append(used);
-  }
-  meta.append(spacer, button);
-  row.append(title, meta);
-  return row;
+  const session = sessions.find((s) => s.id === selectedId);
+  if (view === 'session' && session) detail.render(session, config.actions, tokens);
+  inbox.update({ snapshot: inboxSnapshot, autoReview: autoReviewStatus, actions: config.actions, sessions });
 }
 
-function renderHeader() {
-  const s = sessions.find((x) => x.id === selectedId);
-  $('term-header').hidden = !s;
-  if (!s) return;
-  const title = document.createElement('span');
-  title.className = 'title';
-  title.textContent = s.title;
-  title.title = s.cwd;
-  const pill = document.createElement('span');
-  pill.className = `pill ${s.state}`;
-  pill.textContent = s.state;
-  const used = document.createElement('span');
-  used.className = 'tokens muted';
-  if (LIVE.has(s.state) && tokens[s.id]) {
-    used.textContent = tokenLabel(tokens[s.id]);
-    used.title = tokenDetail(tokens[s.id]);
-  }
-  $('term-header').replaceChildren(title, pill, used);
-}
+setInterval(renderAll, 30_000);
 
-function render() {
-  const byNewest = (a, b) => b.createdAt.localeCompare(a.createdAt);
-  const nav = $('sessions');
-  nav.replaceChildren();
-  for (const [label, filter] of [['Live', (s) => LIVE.has(s.state)], ['Ended', (s) => !LIVE.has(s.state)]]) {
-    const group = sessions.filter(filter).sort(byNewest);
-    if (!group.length) continue;
-    const heading = document.createElement('div');
-    heading.className = 'group';
-    heading.textContent = `${label} (${group.length})`;
-    nav.append(heading, ...group.map(sessionRow));
-  }
-  renderHeader();
-}
+// ---- launching ---------------------------------------------------------------------------------------------------
 
-setInterval(render, 30_000);
-
-// ---- inbox and settings ------------------------------------------------------------------------------------------
-
-async function startAction(body) {
-  showTab('sessions');
+async function launch(body) {
   const created = await api('POST', '/api/launch', { ...body, ...terminalSize() });
   select(created.id);
 }
 
-function drawInbox() {
-  renderInbox($('inbox-view'), inboxSnapshot, {
-    actions: config.actions,
-    autoReview: autoReviewStatus,
-    onRefresh: guard(() => api('POST', '/api/inbox/refresh')),
-    onLaunch: guard((action, { key, url, repo, title, clone }) => startAction({ action: action.id, item: { key, url, repo, title }, repo: clone })),
+const openNew = guard(async () => {
+  const repos = await api('GET', '/api/repos?refresh=1');
+  openNewSession($('new-dialog'), {
+    repos, roots: config.roots, actions: config.actions,
+    async onLaunch({ path, action, key, name, folder }) {
+      const created = action && !folder
+        ? await api('POST', '/api/launch', { action: action.id, repo: path, ...(needsKey(action) && { key }), ...(name && { name }), ...terminalSize() })
+        : await api('POST', '/api/sessions', { cwd: path, ...(name && { name }), ...terminalSize() });
+      select(created.id);
+    },
   });
-}
-
-const settings = createSettings($('settings-view'), {
-  onSaved: (saved) => { config = saved; setTheme(saved.theme); drawInbox(); },
-  onTheme: setTheme,
 });
+$('new-session').onclick = openNew;
 
-// ---- new session -------------------------------------------------------------------------------------------------
+// ---- keyboard ----------------------------------------------------------------------------------------------------
 
-const newActions = () => keyOnlyActions(config.actions).filter(needsKey);
+const typing = (node) => ['INPUT', 'TEXTAREA', 'SELECT'].includes(node.tagName);
 
-function syncNewForm() {
-  const action = $('new-action').value;
-  $('new-key-label').hidden = !action;
-  $('new-key').required = Boolean(action);
-  $('new-prompt-label').hidden = Boolean(action);
-}
-
-$('new-action').onchange = syncNewForm;
-
-$('new-session').onclick = guard(async () => {
-  $('new-error').hidden = true;
-  $('new-action').replaceChildren(new Option('None: write a prompt', ''), ...newActions().map((a) => new Option(a.label, a.id)));
-  syncNewForm();
-  $('repo-list').replaceChildren(...(await api('GET', '/api/repos?refresh=1')).map((r) => new Option(r.name, r.path)));
-  $('new-dialog').showModal();
-  $('new-cwd').focus();
-});
-$('new-cancel').onclick = () => $('new-dialog').close();
-$('new-form').addEventListener('submit', async (ev) => {
-  ev.preventDefault();
-  try {
-    const action = $('new-action').value;
-    const created = action
-      ? await api('POST', '/api/launch', { action, key: $('new-key').value.trim(), repo: $('new-cwd').value, ...terminalSize() })
-      : await api('POST', '/api/sessions', { cwd: $('new-cwd').value, prompt: $('new-prompt').value, ...terminalSize() });
-    $('new-prompt').value = '';
-    $('new-key').value = '';
-    $('new-dialog').close();
-    select(created.id);
-  } catch (err) {
-    $('new-error').textContent = err.message;
-    $('new-error').hidden = false;
+// Captured before the terminal sees the key, so Alt+digit never reaches claude as an escape sequence.
+document.addEventListener('keydown', (ev) => {
+  if ($('new-dialog').open) return;
+  const shortcut = shortcutOf(ev);
+  if (shortcut) {
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (shortcut.action === 'sidebar') $('sidebar-toggle').click();
+    else if (shortcut.action === 'inbox') showInbox();
+    else if (shortcut.action === 'settings') toggleSettings();
+    else if (shortcut.action === 'new') openNew();
+    else {
+      const target = listedSessions(sessions, kind).all[shortcut.index];
+      if (target) select(target.id);
+    }
+  } else if (ev.key === '/' && view === 'inbox' && !typing(ev.target)) {
+    ev.preventDefault();
+    inbox.focusFilter();
   }
-});
+}, true);
 
 // ---- live updates ------------------------------------------------------------------------------------------------
 
@@ -273,13 +254,14 @@ function connect() {
     const msg = JSON.parse(ev.data);
     if (msg.type === 'sessions') {
       sessions = msg.sessions;
-      render();
+      if (kind !== 'all' && !sessions.some((s) => kindOf(s) === kind)) kind = 'all';
+      renderAll();
     } else if (msg.type === 'inbox') {
       inboxSnapshot = msg;
-      drawInbox();
+      renderAll();
     } else if (msg.type === 'auto-review') {
       autoReviewStatus = msg;
-      drawInbox();
+      renderAll();
     } else if (msg.type === 'schedules') {
       settings.refreshSchedules().catch((err) => showError(err.message));
     } else if (msg.type === 'toast') {
@@ -299,13 +281,13 @@ function connect() {
 
 connect();
 startUsageMeter($('usage'));
-const meter = startTokenMeter({
+startTokenMeter({
   onTokens: (next) => {
     if (JSON.stringify(next) === JSON.stringify(tokens)) return;
     tokens = next;
-    render();
+    renderAll();
   },
-  isVisible: () => document.visibilityState === 'visible' && !$('sessions-view').hidden,
-});
-meter.refresh();
-settings.load().then((loaded) => { config = loaded; setTheme(loaded.theme); drawInbox(); }).catch((err) => showError(err.message));
+  isVisible: () => document.visibilityState === 'visible',
+}).refresh();
+settings.load().then((loaded) => { config = loaded; setTheme(loaded.theme); renderAll(); }).catch((err) => showError(err.message));
+renderAll();

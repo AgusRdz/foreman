@@ -31,6 +31,13 @@ test('UserPromptSubmit and PreToolUse mean working', () => {
   assert.equal(apply(s('starting'), 'UserPromptSubmit').state, 'working');
 });
 
+test('UserPromptSubmit records the prompt as the last one, also while already working, and not when it is unchanged or not text', () => {
+  assert.deepEqual(apply(s('idle'), 'UserPromptSubmit', { prompt: 'fix it' }), { state: 'working', waitingSince: null, lastPrompt: 'fix it' });
+  assert.deepEqual(apply(s('working', { lastPrompt: 'old' }), 'UserPromptSubmit', { prompt: 'new' }), { lastPrompt: 'new' });
+  assert.equal(apply(s('working', { lastPrompt: 'same' }), 'UserPromptSubmit', { prompt: 'same' }), null);
+  assert.deepEqual(apply(s('idle'), 'UserPromptSubmit', { prompt: 42 }), { state: 'working', waitingSince: null });
+});
+
 test('an event that does not change the state produces no patch', () => {
   assert.equal(apply(s('working'), 'PreToolUse'), null);
   assert.equal(apply(s('idle'), 'Stop', {}, T0).state, 'idle');

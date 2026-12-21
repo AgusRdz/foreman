@@ -1,5 +1,5 @@
 import { el } from './dom.js';
-import { check, field, number, select, text } from './form.js';
+import { check, field, number, panel, select, text } from './form.js';
 import { reviewActions } from './model.js';
 
 const DAYS = [[1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu'], [5, 'Fri'], [6, 'Sat'], [7, 'Sun']];
@@ -9,9 +9,7 @@ export function autoReviewSection(draft, render) {
   const a = draft.autoReview;
   const hours = a.activeHours;
   const time = (get, set) => text(get, set, { type: 'time' });
-  return el('fieldset', {},
-    el('legend', {}, 'Auto-review'),
-    el('p', { class: 'muted' }, 'Starts the action below on each pull request waiting for your review that has a local clone, when it is not a draft and its CI has finished.'),
+  return panel('Auto-review', 'Starts the action below on each pull request waiting for your review that has a local clone, when it is not a draft and its CI has finished.',
     check('Review automatically', () => a.enabled, (on) => { a.enabled = on; }),
     field('Action', select([['', 'Choose an action'], ...reviewActions(draft.actions).map((x) => [x.id, x.label || x.id])], a.action ?? '', (v) => { a.action = v || null; }),
       'Only actions that apply to a review kind are listed.'),

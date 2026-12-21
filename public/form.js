@@ -1,5 +1,8 @@
 import { el } from './dom.js';
 
+// A titled block of a settings page.
+export const panel = (title, hint, ...children) => el('section', { class: 'panel' }, el('h3', {}, title), hint && el('p', { class: 'muted' }, hint), children);
+
 export const field = (label, control, hint) => el('label', { class: 'field' }, label, control, hint && el('small', {}, hint));
 
 export const text = (get, set, props = {}) => el('input', { type: 'text', value: get() ?? '', spellcheck: false, autocomplete: 'off', oninput: (ev) => set(ev.target.value), ...props });

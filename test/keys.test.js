@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clipboardActionOf } from '../public/keys.js';
+import { clipboardActionOf, shortcutOf } from '../public/keys.js';
 
 const key = (code, mods = {}) => ({ type: 'keydown', code, ctrlKey: false, shiftKey: false, altKey: false, metaKey: false, ...mods });
 
@@ -34,4 +34,24 @@ test('the age of a session reads as seconds, minutes, hours or days', async () =
   assert.equal(ageLabel(ago(3 * 3_600_000), now), '3h');
   assert.equal(ageLabel(ago(2 * 86_400_000), now), '2d');
   assert.equal(ageLabel(undefined, now), '');
+});
+
+test('Alt plus S, I, comma and N are the sidebar, inbox, settings and new-session shortcuts, and Alt+1 to 9 pick a session', () => {
+  const alt = (code) => shortcutOf(key(code, { altKey: true }));
+  assert.deepEqual(alt('KeyS'), { action: 'sidebar' });
+  assert.deepEqual(alt('KeyI'), { action: 'inbox' });
+  assert.deepEqual(alt('Comma'), { action: 'settings' });
+  assert.deepEqual(alt('KeyN'), { action: 'new' });
+  assert.deepEqual(alt('Digit1'), { action: 'session', index: 0 });
+  assert.deepEqual(alt('Digit9'), { action: 'session', index: 8 });
+  assert.equal(alt('Digit0'), null);
+  assert.equal(alt('KeyX'), null);
+});
+
+test('a shortcut needs Alt alone: without it, or with Ctrl, Shift or Meta, the key belongs to the page or the session', () => {
+  assert.equal(shortcutOf(key('KeyS')), null);
+  assert.equal(shortcutOf(key('KeyS', { altKey: true, ctrlKey: true })), null);
+  assert.equal(shortcutOf(key('KeyS', { altKey: true, shiftKey: true })), null);
+  assert.equal(shortcutOf(key('KeyS', { altKey: true, metaKey: true })), null);
+  assert.equal(shortcutOf({ ...key('KeyS', { altKey: true }), type: 'keyup' }), null);
 });

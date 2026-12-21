@@ -49,7 +49,7 @@ test('a theme with its own palette defines every color of the base one', () => {
   }
 });
 
-test('body text, muted text, links, buttons, pills and the terminal meet WCAG AA (4.5:1) in every theme', () => {
+test('body text, muted text, links, buttons, pills, warnings, CI tags and the terminal meet WCAG AA (4.5:1) in every theme', () => {
   for (const [id, scheme] of VARIANTS) {
     const c = colorsOf(id, scheme);
     const pairs = [
@@ -57,12 +57,17 @@ test('body text, muted text, links, buttons, pills and the terminal meet WCAG AA
       ['--muted', '--bg'], ['--muted', '--panel'], ['--muted', '--selected'],
       ['--accent', '--bg'], ['--accent', '--panel'], ['--on-accent', '--accent'],
       ['--ok', '--bg'], ['--bad', '--bg'], ['--ok', '--panel'], ['--bad', '--panel'],
+      ['--waiting', '--bg'], ['--waiting', '--panel'], ['--accent', '--selected'],
       ['--term-fg', '--term-bg'], ['--term-fg', '--term-selection'],
       ...['--idle', '--working', '--waiting', '--starting', '--ended', '--ok', '--bad'].map((state) => ['--on-pill', state]),
     ];
     for (const [fg, bg] of pairs) assert.ok(contrast(c[fg], c[bg]) >= 4.5, `${id}/${scheme} ${fg} on ${bg}: ${contrast(c[fg], c[bg]).toFixed(2)}`);
-    const tinted = mix(c['--waiting'], c['--bg'], 0.18);
-    assert.ok(contrast(c['--waiting'], tinted) >= 4.5, `${id}/${scheme} warning text on its tint: ${contrast(c['--waiting'], tinted).toFixed(2)}`);
+    for (const ground of ['--bg', '--panel']) {
+      const tinted = mix(c['--waiting'], c[ground], 0.18);
+      assert.ok(contrast(c['--waiting'], tinted) >= 4.5, `${id}/${scheme} warning text on its tint over ${ground}: ${contrast(c['--waiting'], tinted).toFixed(2)}`);
+    }
+    const hovered = mix(c['--text'], c['--accent'], 0.15);
+    assert.ok(contrast(c['--on-accent'], hovered) >= 4.5, `${id}/${scheme} primary button text on hover: ${contrast(c['--on-accent'], hovered).toFixed(2)}`);
   }
 });
 

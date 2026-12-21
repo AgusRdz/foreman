@@ -7,6 +7,7 @@ import { newSessionArgs, resumeArgs, sessionEnv } from './launch.js';
 
 const PROMPT_MAX = 2000;
 const TITLE_PROMPT_MAX = 60;
+const NAME_MAX = 80;
 
 const fail = (status, message) => Object.assign(new Error(message), { status });
 
@@ -28,6 +29,15 @@ function existingDirectory(cwd) {
   return resolved;
 }
 
+// undefined means no name; an empty string clears one.
+function cleanName(name) {
+  if (name === undefined) return undefined;
+  if (typeof name !== 'string') throw fail(400, 'name must be text');
+  const trimmed = name.trim();
+  if (trimmed.length > NAME_MAX) throw fail(400, `name must be at most ${NAME_MAX} characters`);
+  return trimmed;
+}
+
 const isLive = (s) => s.state !== 'ended';
 const samePath = (a, b) => (process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b);
 
@@ -35,6 +45,7 @@ const withoutEnd = ({ endedAt, exitCode, waitingSince, ...rest }) => rest;
 
 export function createSessionManager({ registry, getHost, getConfig, port, env, resolveClaude, newId, now, onChange }) {
   function titleOf(s) {
+    if (s.name) return s.name;
     if (s.action) return `${s.action}${s.key ? ` #${s.key}` : ''}: ${s.repo}`;
     return s.prompt ? `${path.basename(s.cwd)}: ${s.prompt.slice(0, TITLE_PROMPT_MAX)}` : path.basename(s.cwd);
   }
@@ -78,24 +89,30 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
   }
 
   // One checkout holds one working session: an action without a worktree waits until the repo is free.
-  async function launchPlanned(plan, repo, size) {
+  async function launchPlanned(plan, repo, size, name) {
     const resolved = existingDirectory(repo);
     const here = registry.all().filter((s) => isLive(s) && samePath(s.cwd, resolved));
     if (!plan.worktree && here.some((s) => !s.worktree)) throw fail(409, `${resolved} already has a live session; finish it or use an isolated action`);
     if (here.some((s) => s.worktree === plan.worktree)) throw fail(409, `worktree ${plan.worktree} is already in use by a live session`);
     return start({
       cwd: resolved, prompt: plan.prompt, size,
-      extra: { action: plan.action.id, key: plan.key, repo: plan.repo ?? path.basename(resolved), ...(plan.worktree && { worktree: plan.worktree }) },
+      extra: { ...(name && { name }), action: plan.action.id, key: plan.key, repo: plan.repo ?? path.basename(resolved), ...(plan.worktree && { worktree: plan.worktree }) },
     });
   }
 
   return {
     list: () => registry.all().map(view),
 
-    create: ({ cwd, prompt, cols, rows }) => start({ cwd, prompt, size: { cols, rows } }),
+    async create({ cwd, prompt, name, cols, rows }) {
+      const clean = cleanName(name);
+      return start({ cwd, prompt, size: { cols, rows }, extra: clean ? { name: clean } : undefined });
+    },
 
-    async launchAction({ action, item, key, repo, cols, rows }) {
-      return launchPlanned(launchPlan({ actions: getConfig().actions, action, item, key }), repo, { cols, rows });
+    // With neither an item nor a key only a prompt without placeholders can run; it is stamped like a scheduled launch.
+    async launchAction({ action, item, key, repo, name, cols, rows }) {
+      const clean = cleanName(name);
+      const suffix = item === undefined && key === undefined ? stamp(new Date(now())) : undefined;
+      return launchPlanned(launchPlan({ actions: getConfig().actions, action, item, key, suffix }), repo, { cols, rows }, clean);
     },
 
     async launchScheduled({ action, repo }) {
@@ -127,6 +144,13 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
       }
       onChange();
       return view(next);
+    },
+
+    async rename(id, name) {
+      if (!registry.get(id)) throw fail(404, 'unknown session');
+      const clean = cleanName(name);
+      if (clean === undefined) throw fail(400, 'name must be text');
+      patch(id, { name: clean || undefined });
     },
 
     async kill(id) {

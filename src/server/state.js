@@ -17,7 +17,7 @@ function locationOf(session, { cwd, transcriptPath }) {
 
 // Returns the fields to change, or null when the event changes nothing. idle_prompt is a reminder that a finished turn
 // is still unanswered, and Stop already made it idle.
-export function applyHookEvent(session, { event, notificationType, cwd, transcriptPath }, now) {
+export function applyHookEvent(session, { event, notificationType, cwd, transcriptPath, prompt }, now) {
   const { state } = session;
   if (state === 'ended') return null;
   switch (event) {
@@ -25,8 +25,11 @@ export function applyHookEvent(session, { event, notificationType, cwd, transcri
       const fields = { ...(state === 'starting' && { state: 'idle' }), ...locationOf(session, { cwd, transcriptPath }) };
       return Object.keys(fields).length ? fields : null;
     }
-    case 'UserPromptSubmit':
-      return state === 'working' ? null : toWorking;
+    case 'UserPromptSubmit': {
+      const last = typeof prompt === 'string' && prompt !== session.lastPrompt ? { lastPrompt: prompt } : {};
+      const fields = { ...(state !== 'working' && toWorking), ...last };
+      return Object.keys(fields).length ? fields : null;
+    }
     case 'PreToolUse':
       return state === 'idle' || state === 'starting' ? toWorking : null;
     case 'Notification':

@@ -24,8 +24,18 @@ npm run doctor          # checks that everything above is in place
 npm run stop            # stops the server; add -- --all to stop the pty-host and end its sessions too
 ```
 
-Open the address in a browser. **Sessions** lists your terminals, **Inbox** your pull and merge requests, **Settings**
-everything below.
+Open the address in a browser. The session list is always on the left; the area beside it shows the **Inbox** (your pull
+and merge requests, and what is shown when no session is selected), the selected **session**, or **Settings**. The header
+holds the sidebar toggle, how many sessions are waiting or working, the usage meter, and the Inbox, Settings and New session
+buttons.
+
+| Shortcut | Does |
+| - | - |
+| `Alt+1` to `Alt+9` | select the session listed in that position |
+| `Alt+I` / `Alt+,` | Inbox / Settings |
+| `Alt+N` | New session |
+| `Alt+S` | collapse or expand the sidebar |
+| `/` | in the Inbox, focus the filter box |
 
 The port is `FOREMAN_PORT` if set, else `port` (1024-65535) in `~/.foreman/config.json`, else 7430.
 
@@ -33,14 +43,24 @@ Sessions run in a separate pty-host process, so they survive a server restart an
 
 ## Sessions
 
-Each session is a real `claude` process in its own terminal. The row shows its state (starting, working, waiting for you,
-idle, ended), its age, and a compact meter such as `ctx 34% · 1.2M tok`: how full the context window of the latest answer
-is, and the tokens read or written fresh so far (what came from the prompt cache is left out; hover for the full breakdown).
-The same line sits above the terminal. The window is 1M tokens for current models and 200K for Haiku and the generations
-before 4.6, or when the model id ends in `[1m]`.
+Each session is a real `claude` process in its own terminal. Its card in the sidebar shows a dot for its state (starting,
+working, waiting for you, idle, ended), a title, the repository folder, how long since its last activity, and how full its
+context window is; hover the percentage for the tokens read or written fresh, written to and read from the cache. The chips
+above the list filter by how the session was started (plain, or by an action). Live sessions come first, ended ones under
+"Ended".
 
-The meter reads the session's transcript file in `~/.claude/projects`, only the bytes added since the last look, every ten
-seconds while the Sessions tab is visible. A transcript that is missing or unreadable shows nothing.
+Selecting a card shows its name with **Rename** (saved as the session's name, up to 80 characters), **Restart** (stops and
+resumes it; **Resume** for an ended one) and **Kill**, then the folder it runs in, the context line (`Context 131.8k of 1M
+(13%) · 2.5k out · model`) and your last prompt, over the terminal. The window is 1M tokens for current models and 200K for
+Haiku and the generations before 4.6, or when the model id ends in `[1m]`.
+
+The context numbers read the session's transcript file in `~/.claude/projects`, only the bytes added since the last look,
+every ten seconds while the page is visible. A transcript that is missing or unreadable shows nothing. The last prompt is
+the first 300 characters of what you last submitted, taken from the prompt-submit hook.
+
+**New session** opens a dialog: pick a repository (or a folder from Settings, Repositories, to start a plain session where
+several repositories live), then Plain session or an action that needs no inbox item (an action whose prompt uses only
+`{key}` asks for the number), and optionally a name. The box under it shows the command that will start.
 
 Resuming an ended session starts `claude --resume` in the directory the session really ran in, which for an isolated
 action is a worktree under the repository, and falls back to the folder it was started from if that is gone.
@@ -50,16 +70,13 @@ action is a worktree under the repository, and falls back to the folder it was s
 Every section saves with the one Save button. Settings are stored in `~/.foreman/config.json`; a save that meets a file
 changed elsewhere asks you to reload first.
 
-- **Health**: the same checklist as `npm run doctor`, plus whether autostart is installed and the command to change it.
-- **Roots**: folders searched, three levels deep, for git repositories. Foreman uses them to find the local clone of an
-  inbox item and to offer folders in New session.
+- **Repositories**: folders searched, three levels deep, for git repositories, with how many clones each holds. Foreman uses
+  them to find the local clone of an inbox item and to offer folders in New session.
 - **Actions**: named prompts that start a session. A prompt may use `{key}` (the pull request or merge request number),
   `{url}` (its link), `{repo}` (`owner/name` or `group/project`) and `{title}`. **Applies to** picks the inbox lists the
   action appears on (GitHub or GitLab, review requested or mine). **Isolated** runs the session in its own git worktree
   named after the action and the number, so several reviews of one repository can run at once; a non-isolated action waits
   until the repository has no other live session.
-- **Inbox**: turns GitHub (`gh`) and GitLab (`glab`, with an optional self-hosted host name) on, and sets how often to poll.
-  Items with a local clone get the action buttons.
 - **Schedules**: start an action, or run a shell command, on a five-field cron schedule while foreman runs, with an
   optional time zone. The form previews the next runs. A schedule can catch up one run missed in the last 12 hours when
   foreman starts. Each run keeps a log; the last 20 are kept.
@@ -68,8 +85,10 @@ changed elsewhere asks you to reload first.
   how many rounds per pull request, whether to review again when the author pushes after your review, pause above a 5-hour or
   7-day usage percentage, and optional active hours by weekday. A head already reviewed is written to
   `~/.foreman/auto-review.json` and never launched twice.
-- **Theme**: System (follows the OS), Light, Dark, Dusk or Paper. It applies at once, terminal included; Save keeps it.
-- **Port**: the server port; takes effect after a restart.
+- **Appearance**: System (follows the OS), Light, Dark, Dusk or Paper. It applies at once, terminal included; Save keeps it.
+- **Integrations**: turns GitHub (`gh`) and GitLab (`glab`, with an optional self-hosted host name) on and sets how often to
+  poll (items with a local clone get the action buttons); the Health checklist, the same as `npm run doctor`, plus whether
+  autostart is installed and the command to change it; and the server port, which takes effect after a restart.
 
 ## Autostart on Windows
 
@@ -101,8 +120,8 @@ never slow a tool call.
 
 The hook does nothing unless `claude` was started by foreman (it looks for the `FOREMAN_SESSION` variable), exits 0 and prints
 nothing whatever happens, and a stopped server is the normal case. What it sends to `127.0.0.1` is only the event name, the
-notification type, the tool name and, at session start, the working directory and transcript path: never a prompt, a tool
-input or any message text.
+notification type, the tool name, at session start the working directory and transcript path, and on prompt submit the first
+300 characters of the prompt (shown as the session's last prompt): never a tool input or any other message text.
 
 ## Where state lives
 

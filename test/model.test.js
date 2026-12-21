@@ -1,6 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { actionsFor, autoReviewLine, groupInbox, keyOnlyActions, needsKey, plainActions, reviewActions, tokenDetail, tokenLabel, usageLabel } from '../public/model.js';
+import { launchPlan } from '../src/server/actions.js';
+import {
+  actionsFor, autoReviewLine, cardTitle, clonesUnder, commandPreview, contextLine, contextPercent, filterRepos, filterSessions, inboxView, itemKey,
+  keyOnlyActions, kindOf, lastActivityAt, launchBlocker, launchKinds, needsKey, plainActions, repoName, reviewActions, sessionFor, splitSessions,
+  stateCounts, syncLabel, tokenDetail, usageLabel,
+} from '../public/model.js';
 
 const act = (id, prompt, appliesTo = []) => ({ id, label: id, prompt, appliesTo, isolated: false });
 
@@ -14,19 +19,6 @@ test('only prompts that use nothing but {key} can start from a bare key, and tho
   const actions = [act('a', 'Fix {key}'), act('b', 'Review {url}'), act('c', 'Plain'), act('d', '{key} in {repo}')];
   assert.deepEqual(keyOnlyActions(actions).map((a) => a.id), ['a', 'c']);
   assert.deepEqual(actions.map(needsKey), [true, false, false, true]);
-});
-
-test('the inbox groups enabled sources into review and mine sections and keeps a source that only has an error', () => {
-  const item = (source, kind, key) => ({ source, kind, key });
-  const snapshot = {
-    enabled: ['github', 'gitlab'], errors: { gitlab: 'glab failed' },
-    items: [item('github', 'mine', '1'), item('github', 'review', '2'), item('github', 'review', '3')],
-  };
-  assert.deepEqual(groupInbox(snapshot), [
-    { source: 'github', error: undefined, sections: [{ kind: 'review', items: [item('github', 'review', '2'), item('github', 'review', '3')] }, { kind: 'mine', items: [item('github', 'mine', '1')] }] },
-    { source: 'gitlab', error: 'glab failed', sections: [{ kind: 'review', items: [] }, { kind: 'mine', items: [] }] },
-  ]);
-  assert.deepEqual(groupInbox({ enabled: [], errors: {}, items: [] }), []);
 });
 
 test('the inbox status line says whether auto-review is on, how many reviews run, and why it is paused', () => {
@@ -49,13 +41,152 @@ test('schedules can run prompts with no placeholders, and auto-review actions th
   assert.deepEqual(reviewActions(actions).map((a) => a.id), ['b', 'd']);
 });
 
-test('a session shows its context fill and the tokens it has used, and nothing before its first answer', () => {
-  const t = { input: 200_000, output: 100_000, cacheRead: 52_000_000, cacheCreation: 900_000, context: 340_000, window: 1_000_000, percent: 34, model: 'claude-opus-5-1' };
-  assert.equal(tokenLabel(t), 'ctx 34% \u00b7 1.2M tok');
-  assert.equal(tokenLabel({ ...t, input: 300, output: 250, cacheCreation: 300, percent: 2 }), 'ctx 2% \u00b7 850 tok');
-  assert.equal(tokenLabel({ ...t, input: 4_000, output: 8_000, cacheCreation: 0 }), 'ctx 34% \u00b7 12K tok');
-  assert.equal(tokenLabel({ ...t, input: 999_600, output: 0, cacheCreation: 0 }), 'ctx 34% \u00b7 1M tok');
-  assert.equal(tokenLabel(undefined), '');
-  assert.equal(tokenDetail(t), 'context 340K of 1M \u00b7 input 200K \u00b7 output 100K \u00b7 cache write 900K \u00b7 cache read 52M \u00b7 claude-opus-5-1');
+const T = { input: 200_000, output: 2_500, cacheRead: 52_000_000, cacheCreation: 900_000, context: 131_800, window: 1_000_000, percent: 13, model: 'claude-opus-5-1' };
+
+test('the card shows the context percent, and the detail line spells out the context, the output and the model', () => {
+  assert.equal(contextPercent(T), '13%');
+  assert.equal(contextPercent(undefined), '');
+  assert.equal(contextLine(T), 'Context 131.8k of 1M (13%) \u00b7 2.5k out \u00b7 claude-opus-5-1');
+  assert.equal(contextLine({ ...T, context: 950, window: 200_000, percent: 0, output: 40, model: null }), 'Context 950 of 200k (0%) \u00b7 40 out');
+  assert.equal(contextLine({ ...T, context: 999_960 }), 'Context 1M of 1M (13%) \u00b7 2.5k out \u00b7 claude-opus-5-1');
+  assert.equal(contextLine(undefined), '');
+  assert.equal(tokenDetail(T), 'context 131.8k of 1M \u00b7 input 200k \u00b7 output 2.5k \u00b7 cache write 900k \u00b7 cache read 52M \u00b7 claude-opus-5-1');
   assert.equal(tokenDetail(undefined), '');
+});
+
+const ACTION_LABELS = [act('review', 'Review {url}', ['github-review']), act('fix', 'Fix {key}')].map((a) => ({ ...a, label: a.id === 'review' ? 'Review' : 'Fix' }));
+const sess = (id, extra) => ({ id, state: 'idle', cwd: 'C:\\work\\widgets', createdAt: '2026-01-01T00:00:00Z', ...extra });
+
+test('a card is titled by the name the user gave, else the number and action label, else the action, else as a plain session', () => {
+  assert.equal(cardTitle(sess('a', { name: 'Billing', action: 'review', key: '42' }), ACTION_LABELS), 'Billing');
+  assert.equal(cardTitle(sess('a', { action: 'review', key: '42' }), ACTION_LABELS), '#42 \u00b7 Review');
+  assert.equal(cardTitle(sess('a', { action: 'fix' }), ACTION_LABELS), 'Fix');
+  assert.equal(cardTitle(sess('a', { action: 'gone', key: '7' }), ACTION_LABELS), '#7 \u00b7 gone');
+  assert.equal(cardTitle(sess('a', { prompt: 'hello' }), ACTION_LABELS), 'plain session');
+});
+
+test('the repo folder name comes from either kind of separator', () => {
+  assert.equal(repoName(sess('a')), 'widgets');
+  assert.equal(repoName(sess('a', { cwd: '/home/u/widgets/' })), 'widgets');
+});
+
+test('launch kinds count every session by its action, list only the kinds present, and filter by one', () => {
+  const list = [sess('a', { action: 'review' }), sess('b', { action: 'review' }), sess('c'), sess('d', { action: 'fix', state: 'ended' })];
+  assert.deepEqual(launchKinds(list, ACTION_LABELS), [
+    { id: 'all', label: 'All', count: 4 }, { id: 'plain', label: 'Plain session', count: 1 }, { id: 'review', label: 'Review', count: 2 }, { id: 'fix', label: 'Fix', count: 1 },
+  ]);
+  assert.deepEqual(launchKinds([sess('a', { action: 'review' })], ACTION_LABELS).map((k) => k.id), ['all', 'review']);
+  assert.deepEqual(launchKinds([], ACTION_LABELS), [{ id: 'all', label: 'All', count: 0 }]);
+  assert.equal(kindOf(sess('c')), 'plain');
+  assert.deepEqual(filterSessions(list, 'review').map((s) => s.id), ['a', 'b']);
+  assert.deepEqual(filterSessions(list, 'plain').map((s) => s.id), ['c']);
+  assert.equal(filterSessions(list, 'all').length, 4);
+});
+
+test('live sessions come first, newest first, and ended ones follow in the same order', () => {
+  const list = [
+    sess('old-live', { createdAt: '2026-01-01T00:00:00Z' }), sess('ended', { state: 'ended', createdAt: '2026-01-05T00:00:00Z' }),
+    sess('new-live', { state: 'working', createdAt: '2026-01-03T00:00:00Z' }), sess('ended-old', { state: 'ended', createdAt: '2026-01-02T00:00:00Z' }),
+  ];
+  const { live, ended } = splitSessions(list);
+  assert.deepEqual(live.map((s) => s.id), ['new-live', 'old-live']);
+  assert.deepEqual(ended.map((s) => s.id), ['ended', 'ended-old']);
+});
+
+test('the last activity is the latest of the times the session recorded, and the header counts waiting and working sessions', () => {
+  assert.equal(lastActivityAt(sess('a')), '2026-01-01T00:00:00Z');
+  assert.equal(lastActivityAt(sess('a', { lastAnsweredAt: '2026-01-02T00:00:00Z', waitingSince: '2026-01-01T12:00:00Z' })), '2026-01-02T00:00:00Z');
+  assert.equal(lastActivityAt(sess('a', { state: 'ended', lastAnsweredAt: '2026-01-02T00:00:00Z', endedAt: '2026-01-03T00:00:00Z' })), '2026-01-03T00:00:00Z');
+  assert.deepEqual(stateCounts([sess('a', { state: 'waiting' }), sess('b', { state: 'working' }), sess('c', { state: 'working' }), sess('d'), sess('e', { state: 'ended' })]), { waiting: 1, working: 2 });
+});
+
+const item = (source, kind, key, extra) => ({ source, kind, key, title: `Title ${key}`, repo: 'octo/widgets', author: 'ana', url: 'https://example.com/x', ...extra });
+const SNAP = {
+  enabled: ['github', 'gitlab'], errors: { gitlab: 'glab failed' },
+  items: [item('github', 'mine', '1'), item('github', 'review', '2'), item('github', 'review', '3', { author: 'bo', title: 'Fix login' })],
+};
+
+test('the inbox view has a chip per enabled source with its count and sections headed with the source when there are two', () => {
+  const view = inboxView(SNAP, {});
+  assert.deepEqual(view.chips, [{ source: 'github', label: 'GitHub', count: 3 }, { source: 'gitlab', label: 'GitLab', count: 0 }]);
+  assert.deepEqual(view.blocks.map((b) => [b.source, b.error, b.sections.map((x) => [x.heading, x.items.map((i) => i.key)])]), [
+    ['github', undefined, [['GitHub \u00b7 Review requested \u00b7 2', ['2', '3']], ['GitHub \u00b7 Mine \u00b7 1', ['1']]]],
+    ['gitlab', 'glab failed', []],
+  ]);
+});
+
+test('with one source enabled the section headings carry no source name, and an empty section is left out', () => {
+  const one = { enabled: ['github'], errors: {}, items: [item('github', 'mine', '1')] };
+  assert.deepEqual(inboxView(one, {}).blocks[0].sections.map((x) => x.heading), ['Mine \u00b7 1']);
+  assert.deepEqual(inboxView({ enabled: [], errors: {}, items: [] }, {}), { chips: [], blocks: [] });
+});
+
+test('a source chip narrows the inbox to that source, and the filter text matches number, title, repo and author', () => {
+  assert.deepEqual(inboxView(SNAP, { source: 'gitlab' }).blocks.map((b) => b.source), ['gitlab']);
+  const keys = (query) => inboxView(SNAP, { query }).blocks[0].sections.flatMap((x) => x.items.map((i) => i.key));
+  assert.deepEqual(keys('LOGIN'), ['3']);
+  assert.deepEqual(keys('bo'), ['3']);
+  assert.deepEqual(keys('#2'), ['2']);
+  assert.deepEqual(keys('octo/wid'), ['2', '3', '1']);
+  assert.deepEqual(keys('nothing'), []);
+  assert.deepEqual(inboxView(SNAP, { query: '  ' }).blocks[0].sections.length, 2);
+  assert.equal(inboxView(SNAP, { query: 'login' }).chips[0].count, 3);
+});
+
+test('a number shows as # on GitHub and ! on GitLab, and the sync line says how long ago, or that it is running or has not run', () => {
+  assert.equal(itemKey({ source: 'github', key: '42' }), '#42');
+  assert.equal(itemKey({ source: 'gitlab', key: '42' }), '!42');
+  const now = Date.parse('2026-01-01T00:10:00Z');
+  assert.equal(syncLabel({ refreshedAt: '2026-01-01T00:07:00Z', refreshing: false }, now), 'synced 3m ago');
+  assert.equal(syncLabel({ refreshedAt: '2026-01-01T00:07:00Z', refreshing: true }, now), 'syncing\u2026');
+  assert.equal(syncLabel({ refreshedAt: null, refreshing: false }, now), 'not synced yet');
+});
+
+test('an item shows an existing session only for a live one that the same action started on the same number and repo', () => {
+  const review = ACTION_LABELS[0];
+  const mine = sess('a', { action: 'review', key: '2', repo: 'octo/widgets' });
+  const target = item('github', 'review', '2');
+  assert.equal(sessionFor([mine], target, review), mine);
+  assert.equal(sessionFor([{ ...mine, state: 'ended' }], target, review), undefined);
+  assert.equal(sessionFor([{ ...mine, key: '3' }], target, review), undefined);
+  assert.equal(sessionFor([{ ...mine, repo: 'octo/other' }], target, review), undefined);
+  assert.equal(sessionFor([{ ...mine, action: 'fix' }], target, review), undefined);
+});
+
+test('the command preview shows the session id slot, the worktree of an isolated action and the rendered prompt', () => {
+  const review = { ...ACTION_LABELS[0], prompt: 'Review {key} please', isolated: true };
+  assert.equal(commandPreview(null, ''), 'claude --session-id <id>');
+  assert.equal(commandPreview(review, '42'), 'claude --session-id <id> --worktree=review-42 "Review 42 please"');
+  assert.equal(commandPreview(review, ''), 'claude --session-id <id> --worktree=review-<key> "Review <key> please"');
+  assert.equal(commandPreview({ ...review, isolated: false }, '42'), 'claude --session-id <id> "Review 42 please"');
+  const nightly = { id: 'nightly', label: 'Nightly', prompt: 'Say "hi"', appliesTo: [], isolated: true };
+  assert.equal(commandPreview(nightly, ''), 'claude --session-id <id> --worktree=nightly-<time> "Say \\"hi\\""');
+});
+
+test('the preview names the same worktree and prompt the server will launch with', () => {
+  const action = { id: 'review', label: 'Review', prompt: 'Review {key}', appliesTo: [], isolated: true };
+  const plan = launchPlan({ actions: [action], action: 'review', key: '42' });
+  assert.equal(commandPreview(action, '42'), `claude --session-id <id> --worktree=${plan.worktree} "${plan.prompt}"`);
+});
+
+test('launch needs a chosen place, a number when the action asks for one, and a plain session in a folder', () => {
+  const review = { ...ACTION_LABELS[0], prompt: 'Review {key}' };
+  const plain = { id: 'digest', label: 'Digest', prompt: 'Summarize', appliesTo: [], isolated: false };
+  assert.equal(launchBlocker({ path: '', action: null, key: '', folder: false }), 'Choose a repository');
+  assert.equal(launchBlocker({ path: '/r', action: null, key: '', folder: false }), null);
+  assert.equal(launchBlocker({ path: '/r', action: review, key: '', folder: false }), 'Enter the PR/MR number');
+  assert.equal(launchBlocker({ path: '/r', action: review, key: '4x', folder: false }), 'Enter the PR/MR number');
+  assert.equal(launchBlocker({ path: '/r', action: review, key: '42', folder: false }), null);
+  assert.equal(launchBlocker({ path: '/r', action: plain, key: '', folder: false }), null);
+  assert.equal(launchBlocker({ path: '/r', action: plain, key: '', folder: true }), 'A folder starts a plain session');
+});
+
+test('the repository list filters by name or path, and a root counts the clones found under it', () => {
+  const repos = [{ name: 'widgets', path: 'C:\\Work\\widgets' }, { name: 'api', path: 'C:\\Work\\team\\api' }, { name: 'other', path: 'D:\\code\\other' }];
+  assert.deepEqual(filterRepos(repos, 'WID').map((r) => r.name), ['widgets']);
+  assert.deepEqual(filterRepos(repos, 'team').map((r) => r.name), ['api']);
+  assert.equal(filterRepos(repos, '').length, 3);
+  assert.equal(clonesUnder('c:/work/', repos), 2);
+  assert.equal(clonesUnder('C:\\Work\\widgets', repos), 1);
+  assert.equal(clonesUnder('C:\\Wor', repos), 0);
 });

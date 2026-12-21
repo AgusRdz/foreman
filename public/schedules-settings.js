@@ -1,6 +1,6 @@
 import { api } from './api.js';
 import { el } from './dom.js';
-import { check, field, select, text } from './form.js';
+import { check, field, panel, select, text } from './form.js';
 import { plainActions } from './model.js';
 
 const PREVIEW_DELAY_MS = 300;
@@ -94,9 +94,7 @@ export function createSchedulesSection({ say }) {
     refresh,
     render(draft, render) {
       footers = [];
-      return el('fieldset', {},
-        el('legend', {}, 'Schedules'),
-        el('p', { class: 'muted' }, 'Start an action, or run a command, on a cron schedule while foreman is running.'),
+      return panel('Schedules', 'Start an action, or run a command, on a cron schedule while foreman is running.',
         draft.schedules.map((s, i) => card(s, i, draft, render)),
         el('button', { type: 'button', onclick: () => { draft.schedules.push(newSchedule()); render(); } }, 'Add schedule'));
     },

@@ -16,3 +16,14 @@ export function ageLabel(iso, now = Date.now()) {
   if (s < 86400) return `${Math.floor(s / 3600)}h`;
   return `${Math.floor(s / 86400)}d`;
 }
+
+const ALT_ACTIONS = { KeyS: 'sidebar', KeyI: 'inbox', Comma: 'settings', KeyN: 'new' };
+const DIGIT = /^Digit([1-9])$/;
+
+// Alt alone: every other modifier mix is left to the page or the terminal.
+export function shortcutOf(ev) {
+  if (ev.type !== 'keydown' || !ev.altKey || ev.ctrlKey || ev.shiftKey || ev.metaKey) return null;
+  if (ALT_ACTIONS[ev.code]) return { action: ALT_ACTIONS[ev.code] };
+  const digit = DIGIT.exec(ev.code);
+  return digit ? { action: 'session', index: Number(digit[1]) - 1 } : null;
+}

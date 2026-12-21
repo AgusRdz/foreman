@@ -1,5 +1,6 @@
 import { api } from './api.js';
 import { el } from './dom.js';
+import { panel } from './form.js';
 
 const AUTOSTART_COMMAND = { true: 'npm run uninstall-autostart', false: 'npm run install-autostart' };
 
@@ -15,7 +16,7 @@ function autostartLine({ supported, installed }) {
 // Drawn in place and kept across redraws of the form, so a slow check never loses the page's edits.
 export function createHealthSection() {
   const body = el('div', {}, el('p', { class: 'muted' }, 'Checking\u2026'));
-  const node = el('fieldset', {}, el('legend', {}, 'Health'), body);
+  const node = panel('Health', null, body);
 
   async function refresh() {
     try {

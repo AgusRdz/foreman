@@ -24,6 +24,7 @@ function fakeManager() {
     async create(body) { calls.push(['create', body]); return { id: 'new', state: 'starting' }; },
     async resume(id) { calls.push(['resume', id]); return { id, state: 'starting' }; },
     async kill(id) { calls.push(['kill', id]); },
+    async rename(id, name) { calls.push(['rename', id, name]); if (id === 'ghost') throw Object.assign(new Error('unknown session'), { status: 404 }); },
     hook(event) { calls.push(['hook', event]); return event.session === 'abc'; },
     async launchAction(body) { calls.push(['launchAction', body]); return { id: 'launched', state: 'starting' }; },
   };
@@ -146,6 +147,14 @@ test('create, resume and kill pass their input to the manager', async () => {
   assert.equal((await s.call('POST', '/api/sessions/abc/resume', { body: '{}' })).status, 200);
   assert.equal((await s.call('POST', '/api/sessions/abc/kill', { body: '{}' })).status, 200);
   assert.deepEqual(s.manager.calls, [['create', { cwd: '/x', prompt: 'p' }], ['resume', 'abc'], ['kill', 'abc']]);
+  s.stop();
+});
+
+test('rename passes the name to the manager, and its refusals keep their status', async () => {
+  const s = await start();
+  assert.equal((await s.call('POST', '/api/sessions/abc/rename', { body: JSON.stringify({ name: 'Billing' }) })).status, 200);
+  assert.deepEqual(s.manager.calls, [['rename', 'abc', 'Billing']]);
+  assert.equal((await s.call('POST', '/api/sessions/ghost/rename', { body: JSON.stringify({ name: 'x' }) })).status, 404);
   s.stop();
 });
 
@@ -380,9 +389,9 @@ test('GET /api/tokens answers the per-session counts and GET /api/doctor answers
   s.stop();
 });
 
-test('the scripts the page loads for the token meter, the health block and the themes are served', async () => {
+test('the scripts the page loads for the token meter, the health block, the themes and the views are served', async () => {
   const s = await start();
-  for (const name of ['tokens.js', 'health-settings.js', 'themes.js']) {
+  for (const name of ['tokens.js', 'health-settings.js', 'themes.js', 'icons.js', 'sessions-list.js', 'detail.js', 'new-session.js', 'style.css']) {
     fs.writeFileSync(path.join(publicDir, name), 'export {};');
     assert.equal((await s.call('GET', `/${name}`)).status, 200, name);
   }

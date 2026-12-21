@@ -45,6 +45,14 @@ test('the payload keeps the session, event and only the minimal fields', () => {
   });
 });
 
+test('UserPromptSubmit carries the prompt cut to 300 characters, and nothing when it is not text', () => {
+  const env = { FOREMAN_SESSION: SESSION };
+  assert.deepEqual(hookPayload({ hook_event_name: 'UserPromptSubmit', prompt: 'fix the build' }, env), { session: SESSION, event: 'UserPromptSubmit', prompt: 'fix the build' });
+  assert.equal(hookPayload({ hook_event_name: 'UserPromptSubmit', prompt: 'x'.repeat(500) }, env).prompt, 'x'.repeat(300));
+  assert.deepEqual(hookPayload({ hook_event_name: 'UserPromptSubmit', prompt: { text: 'no' } }, env), { session: SESSION, event: 'UserPromptSubmit' });
+  assert.deepEqual(hookPayload({ hook_event_name: 'Stop', prompt: 'ignored on other events' }, env), { session: SESSION, event: 'Stop' });
+});
+
 test('a plain Stop carries only the session and event', () => {
   assert.deepEqual(hookPayload({ hook_event_name: 'Stop' }, { FOREMAN_SESSION: SESSION }), { session: SESSION, event: 'Stop' });
 });

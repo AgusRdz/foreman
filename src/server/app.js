@@ -6,10 +6,13 @@ import { stamp } from '../stamp.js';
 import { checkRequest, readBody } from './security.js';
 import { nextRuns } from './schedules.js';
 
-const PUBLIC_FILES = new Set(['index.html', 'app.js', 'api.js', 'dom.js', 'inbox.js', 'keys.js', 'model.js', 'settings.js', 'form.js', 'schedules-settings.js', 'auto-review-settings.js', 'toast.js', 'usage.js', 'tokens.js', 'health-settings.js', 'themes.js', 'style.css']);
+const PUBLIC_FILES = new Set([
+  'index.html', 'style.css', 'app.js', 'api.js', 'dom.js', 'form.js', 'icons.js', 'keys.js', 'model.js', 'themes.js', 'toast.js', 'tokens.js', 'usage.js',
+  'sessions-list.js', 'detail.js', 'inbox.js', 'new-session.js', 'settings.js', 'schedules-settings.js', 'auto-review-settings.js', 'health-settings.js',
+]);
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 const IMAGE_EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/bmp': 'bmp' };
-const SESSION_PATH = /^\/api\/sessions\/([\w-]+)\/(resume|kill)$/;
+const SESSION_PATH = /^\/api\/sessions\/([\w-]+)\/(resume|kill|rename)$/;
 const SCHEDULE_RUNS = /^\/api\/schedules\/([a-z0-9-]+)\/runs(?:\/([\w.-]+))?$/;
 const SCHEDULE_RUN = /^\/api\/schedules\/([a-z0-9-]+)\/run$/;
 const PREVIEW_COUNT = 5;
@@ -120,7 +123,9 @@ export function createApp({ manager, configStore, repos, inbox, scheduler, autoR
     if (match) {
       const body = await jsonBody(req);
       const [, id, action] = match;
-      return sendJson(res, 200, action === 'resume' ? await manager.resume(id, body) : (await manager.kill(id), { ok: true }));
+      if (action === 'resume') return sendJson(res, 200, await manager.resume(id, body));
+      await (action === 'kill' ? manager.kill(id) : manager.rename(id, body.name));
+      return sendJson(res, 200, { ok: true });
     }
     throw fail(404, 'not found');
   }

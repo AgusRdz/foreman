@@ -1,3 +1,5 @@
+import { ageLabel } from './keys.js';
+
 const KEY_ONLY = new Set(['key']);
 
 const placeholders = (prompt) => [...prompt.matchAll(/\{(\w+)\}/g)].map((m) => m[1]);
@@ -8,12 +10,6 @@ export const actionsFor = (actions, item) => actions.filter((a) => a.appliesTo.i
 export const keyOnlyActions = (actions) => actions.filter((a) => placeholders(a.prompt).every((p) => KEY_ONLY.has(p)));
 
 export const needsKey = (action) => placeholders(action.prompt).includes('key');
-
-export const groupInbox = ({ enabled, errors, items }) => enabled.map((source) => ({
-  source,
-  error: errors[source],
-  sections: ['review', 'mine'].map((kind) => ({ kind, items: items.filter((i) => i.source === source && i.kind === kind) })),
-}));
 
 // A schedule has no inbox item, so only prompts without placeholders can run from one.
 export const plainActions = (actions) => actions.filter((a) => placeholders(a.prompt).length === 0);
@@ -33,16 +29,132 @@ export function usageLabel(usage) {
   return `5h ${percent(usage.fiveHour)} \u00b7 7d ${percent(usage.sevenDay)}`;
 }
 
+// 131800 reads "131.8k" and a million "1M"; a figure that rounds up to the next unit moves to it.
 function compactCount(n) {
+  const trimmed = (value) => String(Number(value.toFixed(1)));
   if (n < 1000) return String(n);
-  const [value, unit] = n < 999_500 ? [n / 1000, 'K'] : [n / 1_000_000, 'M'];
-  return `${Number(value.toFixed(value < 10 ? 1 : 0))}${unit}`;
+  if (n < 999_950) return `${trimmed(n / 1000)}k`;
+  return `${trimmed(n / 1_000_000)}M`;
 }
 
-// Tokens the model had to read or write fresh; what was served from the prompt cache is left out of the total.
-export const tokenLabel = (t) => (t ? `ctx ${t.percent}% \u00b7 ${compactCount(t.input + t.output + t.cacheCreation)} tok` : '');
+export const contextPercent = (t) => (t ? `${t.percent}%` : '');
 
+export const contextLine = (t) => (t
+  ? `Context ${compactCount(t.context)} of ${compactCount(t.window)} (${t.percent}%) \u00b7 ${compactCount(t.output)} out${t.model ? ` \u00b7 ${t.model}` : ''}`
+  : '');
+
+// What was served from the prompt cache is told apart from the tokens the model had to read or write fresh.
 export const tokenDetail = (t) => (t
   ? [`context ${compactCount(t.context)} of ${compactCount(t.window)}`, `input ${compactCount(t.input)}`, `output ${compactCount(t.output)}`,
     `cache write ${compactCount(t.cacheCreation)}`, `cache read ${compactCount(t.cacheRead)}`, ...(t.model ? [t.model] : [])].join(' \u00b7 ')
   : '');
+
+// ---- sessions ----------------------------------------------------------------------------------------------------
+
+const LIVE = new Set(['starting', 'working', 'idle', 'waiting']);
+export const isLive = (s) => LIVE.has(s.state);
+
+const labelOf = (actions, id) => actions.find((a) => a.id === id)?.label || id;
+
+export function cardTitle(s, actions) {
+  if (s.name) return s.name;
+  if (!s.action) return 'plain session';
+  return `${s.key ? `#${s.key} \u00b7 ` : ''}${labelOf(actions, s.action)}`;
+}
+
+export const repoName = (s) => s.cwd.replace(/[\\/]+$/, '').split(/[\\/]/).pop();
+
+export const kindOf = (s) => s.action ?? 'plain';
+
+export function launchKinds(sessions, actions) {
+  const counts = new Map();
+  for (const s of sessions) counts.set(kindOf(s), (counts.get(kindOf(s)) ?? 0) + 1);
+  const known = actions.map((a) => a.id).filter((id) => counts.has(id));
+  const unknown = [...counts.keys()].filter((id) => id !== 'plain' && !known.includes(id));
+  return [
+    { id: 'all', label: 'All', count: sessions.length },
+    ...(counts.has('plain') ? [{ id: 'plain', label: 'Plain session', count: counts.get('plain') }] : []),
+    ...[...known, ...unknown].map((id) => ({ id, label: labelOf(actions, id), count: counts.get(id) })),
+  ];
+}
+
+export const filterSessions = (sessions, kind) => (kind === 'all' ? sessions : sessions.filter((s) => kindOf(s) === kind));
+
+export function splitSessions(sessions) {
+  const newest = (a, b) => b.createdAt.localeCompare(a.createdAt);
+  return { live: sessions.filter(isLive).sort(newest), ended: sessions.filter((s) => !isLive(s)).sort(newest) };
+}
+
+// The server stamps a time only on some transitions, so the latest of those stands in for "last activity".
+export const lastActivityAt = (s) => [s.createdAt, s.lastAnsweredAt, s.waitingSince, s.endedAt].filter(Boolean).sort().at(-1);
+
+export const stateCounts = (sessions) => ({
+  waiting: sessions.filter((s) => s.state === 'waiting').length,
+  working: sessions.filter((s) => s.state === 'working').length,
+});
+
+// ---- inbox -------------------------------------------------------------------------------------------------------
+
+const SOURCE_LABELS = { github: 'GitHub', gitlab: 'GitLab' };
+const SECTION_LABELS = [['review', 'Review requested'], ['mine', 'Mine']];
+
+export const itemKey = (item) => `${item.source === 'gitlab' ? '!' : '#'}${item.key}`;
+
+const matches = (item, query) => [item.key, item.title, item.repo, item.author].some((field) => String(field ?? '').toLowerCase().includes(query));
+
+export function inboxView({ enabled, errors, items }, { source = null, query = '' }) {
+  const needle = query.trim().toLowerCase().replace(/^[#!]/, '');
+  const multi = enabled.length > 1;
+  return {
+    chips: enabled.map((id) => ({ source: id, label: SOURCE_LABELS[id], count: items.filter((i) => i.source === id).length })),
+    blocks: enabled.filter((id) => !source || id === source).map((id) => ({
+      source: id,
+      error: errors[id],
+      sections: SECTION_LABELS.map(([kind, label]) => {
+        const found = items.filter((i) => i.source === id && i.kind === kind && (!needle || matches(i, needle)));
+        return { kind, heading: `${multi ? `${SOURCE_LABELS[id]} \u00b7 ` : ''}${label} \u00b7 ${found.length}`, items: found };
+      }).filter((section) => section.items.length),
+    })),
+  };
+}
+
+export function syncLabel({ refreshedAt, refreshing }, now) {
+  if (refreshing) return 'syncing\u2026';
+  return refreshedAt ? `synced ${ageLabel(refreshedAt, now)} ago` : 'not synced yet';
+}
+
+export const sessionFor = (sessions, item, action) => sessions.find((s) => isLive(s) && s.action === action.id && s.key === item.key && s.repo === item.repo);
+
+// ---- new session -------------------------------------------------------------------------------------------------
+
+const KEY = /^\d{1,9}$/;
+
+// An action that needs no number takes the time of the launch where a number would have named its worktree.
+export function commandPreview(action, key) {
+  const parts = ['claude', '--session-id', '<id>'];
+  if (action) {
+    const slot = needsKey(action) ? (KEY.test(key) ? key : '<key>') : '<time>';
+    if (action.isolated) parts.push(`--worktree=${action.id}-${slot}`);
+    parts.push(JSON.stringify(action.prompt.replaceAll('{key}', slot)));
+  }
+  return parts.join(' ');
+}
+
+export function launchBlocker({ path, action, key, folder }) {
+  if (!path) return 'Choose a repository';
+  if (action && folder) return 'A folder starts a plain session';
+  if (action && needsKey(action) && !KEY.test(key)) return 'Enter the PR/MR number';
+  return null;
+}
+
+const slashed = (p) => p.replaceAll('\\', '/').replace(/\/+$/, '').toLowerCase();
+
+export const filterRepos = (repos, query) => {
+  const needle = query.trim().toLowerCase();
+  return needle ? repos.filter((r) => `${r.name} ${r.path}`.toLowerCase().includes(needle)) : repos;
+};
+
+export function clonesUnder(root, repos) {
+  const base = slashed(root);
+  return repos.filter((r) => slashed(r.path) === base || slashed(r.path).startsWith(`${base}/`)).length;
+}
