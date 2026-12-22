@@ -18,7 +18,7 @@ export function ageLabel(iso, now = Date.now()) {
   return `${Math.floor(s / 86400)}d`;
 }
 
-const ALT_ACTIONS = { KeyS: 'sidebar', KeyI: 'inbox', Comma: 'settings', KeyN: 'new', KeyJ: 'next-waiting' };
+const ALT_ACTIONS = { KeyS: 'sidebar', KeyI: 'inbox', Comma: 'settings', KeyN: 'new', KeyJ: 'next-waiting', KeyK: 'palette' };
 const DIGIT = /^Digit([1-9])$/;
 
 // Alt alone: every other modifier mix is left to the page or the terminal.

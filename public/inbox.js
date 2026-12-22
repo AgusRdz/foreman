@@ -7,7 +7,7 @@ const SOURCE_ICONS = { github: 'pull-request', gitlab: 'merge' };
 
 // The filter box lives across redraws so a snapshot arriving while you type never takes the focus or the text away.
 export function createInbox(root, { onRefresh, onLaunch, onShow }) {
-  const ui = { source: null, query: '' };
+  const ui = { source: null, query: '', shown: null };
   let state = null;
 
   const input = el('input', {
@@ -29,7 +29,7 @@ export function createInbox(root, { onRefresh, onLaunch, onShow }) {
       if (running) return el('button', { type: 'button', class: 'btn sm', onclick: () => onShow(running.id) }, 'Show session');
       return el('button', { type: 'button', class: `btn sm${i === 0 ? ' primary' : ' ghost'}`, title: action.prompt, onclick: () => onLaunch(action, item) }, action.label || action.id);
     });
-    return el('div', { class: 'item' },
+    return el('div', { class: `item${item.url === ui.shown ? ' shown' : ''}` },
       el('span', { class: 'key' }, itemKey(item)),
       el('div', { class: 'main' },
         el('a', { href: item.url, target: '_blank', rel: 'noopener noreferrer', class: 'title', title: item.title }, item.title),
@@ -68,6 +68,13 @@ export function createInbox(root, { onRefresh, onLaunch, onShow }) {
 
   return {
     update(next) { state = next; draw(); },
+    // Clears the filters that could hide the item, then marks and scrolls to it.
+    reveal(item) {
+      Object.assign(ui, { source: null, query: '', shown: item.url });
+      input.value = '';
+      draw();
+      list.querySelector('.shown')?.scrollIntoView({ block: 'center' });
+    },
     focusFilter() { input.focus(); input.select(); },
   };
 }

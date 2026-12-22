@@ -43,7 +43,7 @@ const samePath = (a, b) => (process.platform === 'win32' ? a.toLowerCase() === b
 
 const withoutEnd = ({ endedAt, exitCode, waitingSince, ...rest }) => rest;
 
-export function createSessionManager({ registry, getHost, getConfig, port, env, resolveClaude, newId, now, onChange }) {
+export function createSessionManager({ registry, getHost, getConfig, port, env, resolveClaude, newId, now, onChange, onWaiting = () => {} }) {
   function titleOf(s) {
     if (s.name) return s.name;
     if (s.action) return `${s.action}${s.key ? ` #${s.key}` : ''}: ${s.repo}`;
@@ -172,7 +172,9 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
     hook(event) {
       const session = registry.get(event.session);
       if (!session) return false;
-      patch(session.id, applyHookEvent(session, event, now()));
+      const fields = applyHookEvent(session, event, now());
+      patch(session.id, fields);
+      if (fields?.state === 'waiting') onWaiting(view(registry.get(session.id)));
       return true;
     },
 

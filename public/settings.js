@@ -6,9 +6,10 @@ import { check, field, panel, select, text } from './form.js';
 import { createHealthSection } from './health-settings.js';
 import { clonesUnder } from './model.js';
 import { createSchedulesSection } from './schedules-settings.js';
+import { SOUND_OPTIONS, playSound } from './sounds.js';
 import { THEMES } from './themes.js';
 
-const TABS = [['repositories', 'Repositories'], ['actions', 'Actions'], ['schedules', 'Schedules'], ['auto-review', 'Auto-review'], ['appearance', 'Appearance'], ['integrations', 'Integrations']];
+const TABS = [['repositories', 'Repositories'], ['actions', 'Actions'], ['schedules', 'Schedules'], ['auto-review', 'Auto-review'], ['appearance', 'Appearance'], ['notifications', 'Notifications'], ['integrations', 'Integrations']];
 const KINDS = [
   ['github-review', 'GitHub: review requested'], ['github-mine', 'GitHub: mine'],
   ['gitlab-review', 'GitLab: review requested'], ['gitlab-mine', 'GitLab: mine'],
@@ -118,6 +119,16 @@ export function createSettings(root, { folderDialog, onSaved, onTheme }) {
   const appearanceTab = () => panel('Appearance', null,
     field('Colors', select(THEMES, draft.theme, (v) => { draft.theme = v; onTheme(v); }), 'Applies at once; Save keeps it.'));
 
+  const soundField = (label, name) => el('div', { class: 'row add' },
+    field(label, select(SOUND_OPTIONS, draft.notifications[name], (v) => { draft.notifications[name] = v; playSound(v); })),
+    el('button', { type: 'button', class: 'btn', 'aria-label': `Play: ${label}`, onclick: () => playSound(draft.notifications[name]) }, 'Play'));
+
+  const notificationsTab = () => panel('Notifications', null,
+    check('System notification when a session waits for you, even with no page open', () => draft.notifications.system, (on) => { draft.notifications.system = on; }),
+    check('Sound in this page when a session waits for you or finishes a turn', () => draft.notifications.sound, (on) => { draft.notifications.sound = on; }),
+    soundField('When a session waits for you', 'waitingSound'),
+    soundField('When a session finishes a turn', 'doneSound'));
+
   const integrationsTab = () => el('div', {},
     panel('Inbox sources', 'Items with a local clone get the action buttons.',
       check('GitHub (needs gh, signed in)', () => draft.inbox.github.enabled, (on) => { draft.inbox.github.enabled = on; }),
@@ -134,7 +145,7 @@ export function createSettings(root, { folderDialog, onSaved, onTheme }) {
 
   const body = {
     repositories: repositoriesTab, actions: actionsTab, schedules: () => schedules.render(draft, render),
-    'auto-review': () => autoReviewSection(draft, render), appearance: appearanceTab, integrations: integrationsTab,
+    'auto-review': () => autoReviewSection(draft, render), appearance: appearanceTab, notifications: notificationsTab, integrations: integrationsTab,
   };
 
   function render() {

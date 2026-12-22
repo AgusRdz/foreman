@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { launchPlan } from '../src/server/actions.js';
 import {
   actionsFor, autoReviewLine, cardTitle, clonesUnder, commandPreview, contextLine, contextPercent, filterRepos, filterSessions, inboxView, itemKey,
-  keyOnlyActions, kindOf, lastActivityAt, launchBlocker, launchKinds, needsKey, nextWaiting, plainActions, repoName, reviewActions, sessionFor, splitSessions,
+  keyOnlyActions, kindOf, lastActivityAt, launchBlocker, launchKinds, needsKey, nextWaiting, plainActions, branchLine, diffLineKind, rankItems, soundEvent, repoName, reviewActions, sessionFor, splitSessions,
   stateCounts, syncLabel, tokenDetail, usageLabel,
 } from '../public/model.js';
 
@@ -198,4 +198,35 @@ test('the repository list filters by name or path, and a root counts the clones 
   assert.equal(clonesUnder('c:/work/', repos), 2);
   assert.equal(clonesUnder('C:\\Work\\widgets', repos), 1);
   assert.equal(clonesUnder('C:\\Wor', repos), 0);
+});
+
+test('the branch line compares with the default branch, or says there is none', () => {
+  assert.equal(branchLine({ branch: 'feat', base: 'origin/main', ahead: 3, behind: 0 }), 'feat \u00b7 3 ahead, 0 behind origin/main');
+  assert.match(branchLine({ branch: null, base: null }), /^detached HEAD .* against HEAD$/);
+});
+
+test('diff lines are told apart, and every line of an untracked file is an added one', () => {
+  const kinds = ['@@ -1 +1 @@', '--- a/x', '+++ /dev/null', '--- a comment', '+new', '-old', ' same'].map((line) => diffLineKind(line, 'committed'));
+  assert.deepEqual(kinds, ['hunk', 'meta', 'meta', 'removed', 'added', 'removed', '']);
+  assert.equal(diffLineKind('+++ b/x', 'untracked'), 'added');
+});
+
+test('the palette ranks a start over a word, a word over the inside, initials, letters in order, then the detail', () => {
+  const items = ['xnwx', 'snow', 'ninety w', 'go to next waiting', 'a nwb', 'nwa'].map((label) => ({ label }));
+  items.push({ label: 'other', detail: 'nw' }, { label: 'none' });
+  assert.deepEqual(rankItems(items, ' NW ').map((i) => i.label), ['nwa', 'a nwb', 'xnwx', 'ninety w', 'go to next waiting', 'snow', 'other']);
+});
+
+test('an empty palette leaves out the items that need typing, and at most 50 rows show', () => {
+  assert.deepEqual(rankItems([{ label: 'a', typedOnly: true }, { label: 'b' }], '').map((i) => i.label), ['b']);
+  assert.equal(rankItems(Array.from({ length: 80 }, () => ({ label: 'a' })), 'a').length, 50);
+});
+
+test('a new wait sounds over a finished turn, and a new session, an old wait or a first list are silent', () => {
+  const s = (id, state, waitingSince) => ({ id, state, waitingSince });
+  assert.equal(soundEvent([s(1, 'working'), s(2, 'working')], [s(1, 'idle'), s(2, 'waiting', 't1')]), 'waiting');
+  assert.equal(soundEvent([s(1, 'working')], [s(1, 'idle')]), 'done');
+  assert.equal(soundEvent([s(1, 'waiting', 't1')], [s(1, 'waiting', 't1')]), null);
+  assert.equal(soundEvent([s(1, 'waiting', 't1')], [s(1, 'waiting', 't2')]), 'waiting');
+  assert.equal(soundEvent([], [s(1, 'waiting', 't1')]), null);
 });

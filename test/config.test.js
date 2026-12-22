@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { THEMES, createConfigStore, defaultConfig, validateConfig } from '../src/server/config.js';
+import { SOUND_OPTIONS } from '../public/sounds.js';
+import { SOUNDS, THEMES, createConfigStore, defaultConfig, validateConfig } from '../src/server/config.js';
 
 const abs = path.resolve(os.tmpdir(), 'projects');
 const action = (over = {}) => ({ id: 'review', label: 'Review', prompt: 'Review {url}', appliesTo: ['github-review'], isolated: true, ...over });
@@ -23,7 +24,7 @@ test('a full config round trips and unknown fields are dropped from the output',
   assert.deepEqual(validateConfig(input), {
     port: 7500, roots: [abs], actions: [action()],
     inbox: { github: { enabled: true }, gitlab: { enabled: true, host: 'git.example.org' }, pollMinutes: 10 },
-    schedules: [], autoReview: defaultConfig().autoReview, theme: 'system',
+    schedules: [], autoReview: defaultConfig().autoReview, notifications: defaultConfig().notifications, theme: 'system',
   });
 });
 
@@ -31,6 +32,13 @@ test('a root that starts with ~ is stored as the full path under the home folder
   const dev = path.join(os.homedir(), 'dev');
   assert.deepEqual(validateConfig({ roots: ['~/dev/', ' ~/dev ', '~'] }).roots, [dev, os.homedir()]);
   bad({ roots: ['~other/dev'] }, /roots\[0\].*absolute/);
+});
+
+test('notifications are on by default, and a sound must be one the page offers', () => {
+  assert.deepEqual(validateConfig({ notifications: { sound: false } }).notifications, { system: true, sound: false, waitingSound: 'nudge', doneSound: 'settle' });
+  assert.deepEqual(SOUND_OPTIONS.map(([sound]) => sound), SOUNDS);
+  bad({ notifications: { doneSound: 'gong' } }, /notifications\.doneSound/);
+  bad({ notifications: { system: 'yes' } }, /notifications\.system/);
 });
 
 test('the theme is one of the known ones and defaults to following the system', () => {

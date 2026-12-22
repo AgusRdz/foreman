@@ -205,6 +205,13 @@ test('paste-image refuses other types, an empty body and a body over the cap', a
   s.stop();
 });
 
+test('GET changes and diff ask for the session and the named file', async () => {
+  const s = await start({ changes: { list: async (id) => ({ list: id }), diff: async (id, file) => ({ id, file }) } });
+  assert.deepEqual(await (await s.call('GET', '/api/sessions/abc/changes')).json(), { list: 'abc' });
+  assert.deepEqual(await (await s.call('GET', '/api/sessions/abc/diff?file=a%20b%2Fc')).json(), { id: 'abc', file: 'a b/c' });
+  s.stop();
+});
+
 test('GET /api/folders lists the visible subfolders of a folder with its parent, and 400s on one it cannot open', async () => {
   const s = await start();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'foreman-folders-'));

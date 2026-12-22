@@ -2,9 +2,9 @@ import { el } from './dom.js';
 import { commandPreview, filterRepos, keyOnlyActions, launchBlocker, needsKey } from './model.js';
 
 // The dialog is built fresh on each open: its state is one choice of place, action, number and name.
-export function openNewSession(dialog, { repos, roots, actions, onLaunch }) {
+export function openNewSession(dialog, { repos, roots, actions, action = null, onLaunch }) {
   const usable = keyOnlyActions(actions);
-  const choice = { tab: 'all', query: '', path: '', action: null, key: '', name: '', error: '' };
+  const choice = { tab: 'all', query: '', path: '', action, key: '', name: '', error: '' };
   const places = () => (choice.tab === 'all' ? repos : roots.map((path) => ({ path, name: path.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || path })));
 
   const filter = el('input', {

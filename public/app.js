@@ -1,12 +1,16 @@
 import { api } from './api.js';
+import { createChanges } from './changes.js';
 import { createDetail } from './detail.js';
+import { el } from './dom.js';
 import { createInbox } from './inbox.js';
 import { icon } from './icons.js';
 import { clipboardActionOf, shortcutOf } from './keys.js';
-import { kindOf, needsKey, nextWaiting, stateCounts } from './model.js';
+import { cardTitle, itemKey, keyOnlyActions, kindOf, needsKey, nextWaiting, soundEvent, stateCounts } from './model.js';
 import { openNewSession } from './new-session.js';
+import { openPalette } from './palette.js';
 import { listedSessions, renderSessions } from './sessions-list.js';
 import { createSettings } from './settings.js';
+import { playSound } from './sounds.js';
 import { applyTheme, readTermTheme } from './themes.js';
 import { createToaster } from './toast.js';
 import { startTokenMeter } from './tokens.js';
@@ -21,8 +25,10 @@ let tokens = {};
 let selectedId = null;
 let view = 'inbox';
 let kind = 'all';
+// The sessions whose Changes tab was left open.
+const onChanges = new Set();
 let socket = null;
-let config = { actions: [], roots: [] };
+let config = { actions: [], roots: [], schedules: [] };
 let inboxSnapshot = { items: [], errors: {}, enabled: [], refreshedAt: null, refreshing: false };
 let autoReviewStatus = null;
 const toaster = createToaster($('toasts'));
@@ -52,7 +58,7 @@ $('new-session').append(icon('plus'));
 function setCollapsed(collapsed) {
   document.body.classList.toggle('sidebar-collapsed', collapsed);
   localStorage.setItem(COLLAPSED_KEY, collapsed ? '1' : '');
-  if (view === 'session') fit.fit();
+  if (view === 'session') refit();
 }
 setCollapsed(Boolean(localStorage.getItem(COLLAPSED_KEY)));
 $('sidebar-toggle').onclick = () => setCollapsed(!document.body.classList.contains('sidebar-collapsed'));
@@ -88,7 +94,10 @@ const send = (msg) => socket?.readyState === WebSocket.OPEN && socket.send(JSON.
 term.onData((data) => selectedId && send({ type: 'input', id: selectedId, data }));
 term.onResize(({ cols, rows }) => selectedId && send({ type: 'resize', id: selectedId, cols, rows }));
 // A hidden view collapses the pane to nothing, and fitting then would shrink the running pty to a sliver.
-new ResizeObserver(() => { if ($('terminal').offsetWidth > 0) fit.fit(); }).observe($('terminal'));
+function refit() {
+  if ($('terminal').offsetWidth > 0) fit.fit();
+}
+new ResizeObserver(refit).observe($('terminal'));
 
 // Ctrl+C copies a selection; Ctrl+V is left to the browser so the paste event can see an image.
 term.attachCustomKeyEventHandler((ev) => {
@@ -116,16 +125,14 @@ $('terminal').addEventListener('paste', guard(async (ev) => {
 // The pane has no size while its view is hidden, so the view is laid out invisibly for the moment of measuring.
 function terminalSize() {
   const pane = $('detail-view');
-  const wasHidden = pane.hidden;
-  if (wasHidden) {
-    pane.style.visibility = 'hidden';
-    pane.hidden = false;
-  }
+  const was = [pane, $('term-host'), $('changes-view')].map((node) => [node, node.hidden]);
+  pane.style.visibility = 'hidden';
+  pane.hidden = false;
+  $('term-host').hidden = false;
+  $('changes-view').hidden = true;
   fit.fit();
-  if (wasHidden) {
-    pane.hidden = true;
-    pane.style.visibility = '';
-  }
+  for (const [node, hidden] of was) node.hidden = hidden;
+  pane.style.visibility = '';
   return { cols: term.cols, rows: term.rows };
 }
 
@@ -174,18 +181,45 @@ function showView(name) {
   $('inbox-view').hidden = name !== 'inbox';
   $('detail-view').hidden = name !== 'session';
   $('settings-view').hidden = name !== 'settings';
-  if (name === 'session') fit.fit();
+  if (name === 'session') refit();
   renderAll();
 }
 
 function select(id) {
   selectedId = id;
+  layTabs();
   showView('session');
   term.reset();
   send({ type: 'attach', id });
   send({ type: 'resize', id, cols: term.cols, rows: term.rows });
-  term.focus();
+  focusTab();
 }
+
+const TABS = [['terminal', 'Terminal'], ['changes', 'Changes']];
+const tabOf = (id) => (onChanges.has(id) ? 'changes' : 'terminal');
+
+function layTabs() {
+  const tab = tabOf(selectedId);
+  $('term-host').hidden = tab !== 'terminal';
+  $('changes-view').hidden = tab !== 'changes';
+  $('detail-tabs').replaceChildren(...TABS.map(([id, label]) => el('button', {
+    type: 'button', role: 'tab', class: `pill${id === tab ? ' on' : ''}`, 'aria-selected': String(id === tab), onclick: () => showTab(id),
+  }, label)));
+}
+
+function focusTab() {
+  if (tabOf(selectedId) === 'changes') changes.show({ id: selectedId });
+  else term.focus();
+}
+
+function showTab(tab) {
+  if (tab === 'changes') onChanges.add(selectedId);
+  else onChanges.delete(selectedId);
+  layTabs();
+  focusTab();
+}
+
+const changes = createChanges($('changes-view'), { onClose: () => showTab('terminal') });
 
 function showInbox() {
   selectedId = null;
@@ -216,10 +250,10 @@ async function launch(body) {
   select(created.id);
 }
 
-const openNew = guard(async () => {
+const openNew = guard(async (action) => {
   const repos = await api('GET', '/api/repos?refresh=1');
   openNewSession($('new-dialog'), {
-    repos, roots: config.roots, actions: config.actions,
+    repos, roots: config.roots, actions: config.actions, action,
     async onLaunch({ path, action, key, name, folder }) {
       const created = action && !folder
         ? await api('POST', '/api/launch', { action: action.id, repo: path, ...(needsKey(action) && { key }), ...(name && { name }), ...terminalSize() })
@@ -228,7 +262,41 @@ const openNew = guard(async () => {
     },
   });
 });
-$('new-session').onclick = openNew;
+$('new-session').onclick = () => openNew();
+
+// ---- palette -----------------------------------------------------------------------------------------------------
+
+function goToWaiting() {
+  const target = nextWaiting(sessions, selectedId);
+  if (!target) return;
+  if (kind !== 'all' && kindOf(target) !== kind) kind = 'all';
+  select(target.id);
+}
+
+function paletteItems() {
+  const here = view === 'session' && sessions.some((s) => s.id === selectedId);
+  const other = tabOf(selectedId) === 'changes' ? TABS[0] : TABS[1];
+  const listed = listedSessions(sessions, kind).all;
+  return [
+    ...(here ? [{ label: `Show ${other[0]}`, run: () => showTab(other[0]) }, ...detail.commands()].map((c) => ({ group: 'This session', ...c })) : []),
+    ...[...listed, ...sessions.filter((s) => !listed.includes(s))].filter((s) => !here || s.id !== selectedId).map((s) => {
+      const at = listed.indexOf(s);
+      return { group: 'Session', label: cardTitle(s, config.actions), detail: `${s.state} \u00b7 ${s.actualCwd ?? s.cwd}`, hint: at >= 0 && at < 9 && `Alt+${at + 1}`, run: () => select(s.id) };
+    }),
+    ...inboxSnapshot.items.map((item) => ({
+      group: 'Inbox', typedOnly: true, label: `${itemKey(item)} ${item.title}`, detail: `${item.repo} \u00b7 ${item.kind === 'mine' ? 'mine' : 'review requested'}`,
+      run: () => { showInbox(); inbox.reveal(item); },
+    })),
+    ...keyOnlyActions(config.actions).map((a) => ({ group: 'Launch', label: a.label || a.id, run: () => openNew(a) })),
+    ...[
+      ['New session', 'Alt+N', () => openNew()], ['Open the inbox', 'Alt+I', showInbox], ['Go to the next waiting session', 'Alt+J', goToWaiting],
+      ['Open settings', 'Alt+,', () => showView('settings')], ['Collapse or expand the sidebar', 'Alt+S', () => $('sidebar-toggle').click()],
+    ].map(([label, hint, run]) => ({ group: 'Command', label, hint, run })),
+    ...config.schedules.map((s) => ({
+      group: 'Command', label: `Run schedule: ${s.label}`, detail: s.enabled ? '' : 'disabled', run: guard(() => api('POST', `/api/schedules/${s.id}/run`, {})),
+    })),
+  ];
+}
 
 // ---- keyboard ----------------------------------------------------------------------------------------------------
 
@@ -236,7 +304,7 @@ const typing = (node) => ['INPUT', 'TEXTAREA', 'SELECT'].includes(node.tagName);
 
 // Captured before the terminal sees the key, so Alt+digit never reaches claude as an escape sequence.
 document.addEventListener('keydown', (ev) => {
-  if ($('new-dialog').open || $('folder-dialog').open) return;
+  if (document.querySelector('dialog[open]')) return;
   const shortcut = shortcutOf(ev);
   if (shortcut) {
     ev.preventDefault();
@@ -245,12 +313,8 @@ document.addEventListener('keydown', (ev) => {
     else if (shortcut.action === 'inbox') showInbox();
     else if (shortcut.action === 'settings') toggleSettings();
     else if (shortcut.action === 'new') openNew();
-    else if (shortcut.action === 'next-waiting') {
-      const target = nextWaiting(sessions, selectedId);
-      if (!target) return;
-      if (kind !== 'all' && kindOf(target) !== kind) kind = 'all';
-      select(target.id);
-    }
+    else if (shortcut.action === 'next-waiting') goToWaiting();
+    else if (shortcut.action === 'palette') openPalette($('palette-dialog'), paletteItems());
     else {
       const target = listedSessions(sessions, kind).all[shortcut.index];
       if (target) select(target.id);
@@ -258,10 +322,21 @@ document.addEventListener('keydown', (ev) => {
   } else if (ev.key === '/' && view === 'inbox' && !typing(ev.target)) {
     ev.preventDefault();
     inbox.focusFilter();
+  } else if (view === 'session' && tabOf(selectedId) === 'changes' && !typing(ev.target) && changes.key(ev)) {
+    ev.preventDefault();
   }
 }, true);
 
 // ---- live updates ------------------------------------------------------------------------------------------------
+
+// A system notification opens the page at #session=<id>; the session may not be listed yet when the page loads.
+function openFromLink() {
+  const id = /^#session=([\w-]+)$/.exec(location.hash)?.[1];
+  if (!id || !sessions.some((s) => s.id === id)) return;
+  history.replaceState(null, '', location.pathname);
+  select(id);
+}
+addEventListener('hashchange', openFromLink);
 
 function connect() {
   socket = new WebSocket(`ws://${location.host}/ws`);
@@ -269,7 +344,13 @@ function connect() {
   socket.onmessage = (ev) => {
     const msg = JSON.parse(ev.data);
     if (msg.type === 'sessions') {
+      const before = sessions;
       sessions = msg.sessions;
+      const heard = soundEvent(before, sessions);
+      if (heard && config.notifications?.sound) playSound(config.notifications[`${heard}Sound`]);
+      const was = before.find((s) => s.id === selectedId)?.state;
+      if (view === 'session' && was === 'working' && tabOf(selectedId) === 'changes' && sessions.find((s) => s.id === selectedId)?.state !== 'working') changes.refresh();
+      openFromLink();
       if (kind !== 'all' && !sessions.some((s) => kindOf(s) === kind)) kind = 'all';
       renderAll();
     } else if (msg.type === 'inbox') {

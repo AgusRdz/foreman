@@ -1,0 +1,38 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createNotifier, notifyCommand } from '../src/server/notify.js';
+
+const session = { id: 'abc', title: 'Fix "it"; $(rm)', asks: 'x'.repeat(300) };
+
+function setup({ on = true, platform = 'darwin', found = '/bin/tool' } = {}) {
+  const runs = [];
+  const notifier = createNotifier({ port: 7430, isOn: () => on, platform, resolve: () => found, run: (...args) => runs.push(args) });
+  return { runs, notifier };
+}
+
+test('a waiting session is told with its title and what it asks, as arguments after the script', () => {
+  const { runs, notifier } = setup();
+  notifier.waiting(session);
+  const [file, args] = runs[0];
+  assert.equal(file, '/bin/tool');
+  assert.deepEqual(args.slice(-3), ['--', 'Fix "it"; $(rm) needs you', 'x'.repeat(120)]);
+});
+
+test('on Windows the text and the link travel as variables, not in the script', () => {
+  const { runs, notifier } = setup({ platform: 'win32' });
+  notifier.waiting({ ...session, asks: null });
+  const [, args, { env }] = runs[0];
+  assert.ok(!Buffer.from(args.at(-1), 'base64').toString('utf16le').includes('Fix'));
+  assert.equal(env.FOREMAN_TOAST_TITLE, 'Fix "it"; $(rm) needs you');
+  assert.equal(env.FOREMAN_TOAST_BODY, 'It waits for your answer in the terminal.');
+  assert.equal(env.FOREMAN_TOAST_URL, 'http://127.0.0.1:7430/#session=abc');
+});
+
+test('turned off, or with no program to show it, nothing runs', () => {
+  for (const options of [{ on: false }, { found: null }]) {
+    const { runs, notifier } = setup(options);
+    notifier.waiting(session);
+    assert.deepEqual(runs, []);
+  }
+  assert.equal(notifyCommand({ title: 't', body: 'b', url: 'u' }, 'linux').name, 'notify-send');
+});

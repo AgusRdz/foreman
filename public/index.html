@@ -32,7 +32,9 @@
       <div id="inbox-view" class="inbox"></div>
       <div id="detail-view" class="detail" hidden>
         <div id="detail-card" class="card"></div>
+        <nav id="detail-tabs" class="chips" role="tablist" aria-label="Session"></nav>
         <div id="term-host"><div id="terminal"></div></div>
+        <div id="changes-view" class="changes" tabindex="-1" aria-label="Changes" hidden></div>
       </div>
       <div id="settings-view" class="settings" hidden></div>
     </section>
@@ -40,6 +42,7 @@
 
   <div id="toasts" aria-live="polite"></div>
   <dialog id="new-dialog" aria-labelledby="new-title"></dialog>
+  <dialog id="palette-dialog" aria-label="Command palette"></dialog>
   <dialog id="folder-dialog" aria-labelledby="folder-title"></dialog>
 
   <script src="/vendor/xterm.js"></script>

@@ -9,6 +9,8 @@ export const KINDS = ['github-review', 'github-mine', 'gitlab-review', 'gitlab-m
 
 export const THEMES = ['system', 'light', 'dark', 'dusk', 'paper', 'moonlit', 'aurora', 'noir', 'daybreak', 'custom'];
 
+export const SOUNDS = ['nudge', 'knock', 'lantern', 'question', 'soft-bell', 'settle', 'warm-chord', 'low-pair'];
+
 const SLUG = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const HOST = /^[a-z0-9][a-z0-9.-]*(:\d{1,5})?$/i;
 const PROMPT_MAX = 2000;
@@ -29,6 +31,7 @@ export const defaultConfig = () => ({
     enabled: false, action: null, maxParallel: 2, maxRoundsPerPr: 3, rereviewOnPush: false, usageMax5h: null, usageMax7d: null, activeHours: null,
   },
   theme: 'system',
+  notifications: { system: true, sound: true, waitingSound: 'nudge', doneSound: 'settle' },
 });
 
 function list(value, name) {
@@ -165,6 +168,15 @@ function validateAutoReview(raw = {}, actions) {
   };
 }
 
+function validateNotifications(raw = {}) {
+  if (!isObject(raw)) throw fail('notifications must be an object');
+  const { waitingSound = 'nudge', doneSound = 'settle' } = raw;
+  for (const [name, value] of Object.entries({ waitingSound, doneSound })) {
+    if (!SOUNDS.includes(value)) throw fail(`notifications.${name} must be one of ${SOUNDS.join(', ')}`);
+  }
+  return { system: flag(raw.system, 'notifications.system', true), sound: flag(raw.sound, 'notifications.sound', true), waitingSound, doneSound };
+}
+
 // Returns the normalized config: known fields only, defaults filled in.
 export function validateConfig(input) {
   if (!isObject(input)) throw fail('config must be an object');
@@ -181,6 +193,7 @@ export function validateConfig(input) {
     inbox: validateInbox(input.inbox),
     schedules: list(input.schedules, 'schedules').map((s, i) => validateSchedule(s, i, scheduleIds, actions)),
     autoReview: validateAutoReview(input.autoReview, actions),
+    notifications: validateNotifications(input.notifications),
     theme: input.theme ?? 'system',
   };
 }

@@ -14,7 +14,7 @@ const ACTIONS = [
 ];
 const ITEM = { key: '42', url: 'https://example.com/octo/widgets/pull/42', repo: 'octo/widgets', title: 'T' };
 
-function setup({ claude = '/bin/claude', ptys = [], actions = ACTIONS } = {}) {
+function setup({ onWaiting, claude = '/bin/claude', ptys = [], actions = ACTIONS } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'foreman-sess-'));
   const calls = [];
   const host = {
@@ -34,6 +34,7 @@ function setup({ claude = '/bin/claude', ptys = [], actions = ACTIONS } = {}) {
     resolveClaude: () => claude,
     newId: () => `id-${++n}`,
     now: () => now,
+    onWaiting,
     onChange: () => changes.push(manager.list().map((s) => `${s.id}:${s.state}`)),
   });
   return { dir, calls, host, manager, changes, tick: (ms) => { now += ms; } };
@@ -98,6 +99,16 @@ test('hook events drive the state and notify listeners only when something chang
   assert.equal(manager.list()[0].lastAnsweredAt, new Date(T0 + 5000).toISOString());
   manager.hook({ session: id, event: 'SessionEnd' });
   assert.equal(manager.list()[0].state, 'ended');
+});
+
+test('a wait is told once, with the title and what is asked', async () => {
+  const told = [];
+  const { dir, manager } = setup({ onWaiting: (s) => told.push([s.title, s.asks]) });
+  const { id } = await manager.create({ cwd: dir, name: 'mine' });
+  const ask = { session: id, event: 'Notification', notificationType: 'permission_prompt', message: 'May I?' };
+  manager.hook(ask);
+  manager.hook(ask);
+  assert.deepEqual(told, [['mine', 'May I?']]);
 });
 
 test('dismiss forgets an ended session and its exited terminal, and refuses a live or unknown one', async () => {

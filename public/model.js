@@ -166,3 +166,68 @@ export function clonesUnder(root, repos) {
   const base = slashed(root);
   return repos.filter((r) => slashed(r.path) === base || slashed(r.path).startsWith(`${base}/`)).length;
 }
+
+// ---- changes -----------------------------------------------------------------------------------------------------
+
+export function branchLine({ branch, base, ahead, behind }) {
+  const name = branch ?? 'detached HEAD';
+  return base ? `${name} \u00b7 ${ahead} ahead, ${behind} behind ${base}` : `${name} \u00b7 no default branch found, showing changes against HEAD`;
+}
+
+// An untracked file has no diff header, so there every line is an added one, even "+++".
+export function diffLineKind(line, state) {
+  if (state === 'untracked') return 'added';
+  if (line.startsWith('@@')) return 'hunk';
+  if (/^(?:\+\+\+|---) (?:"?[ab]\/|\/dev\/null)/.test(line)) return 'meta';
+  return { '+': 'added', '-': 'removed', ' ': '' }[line[0]] ?? 'meta';
+}
+
+// ---- palette -----------------------------------------------------------------------------------------------------
+
+const PALETTE_MAX = 50;
+
+function subsequence(text, query) {
+  let from = 0;
+  for (const letter of query) {
+    from = text.indexOf(letter, from) + 1;
+    if (!from) return false;
+  }
+  return true;
+}
+
+// Lower is better; null does not match.
+function textRank(text, query) {
+  if (text.startsWith(query)) return 0;
+  const words = text.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  if (words.some((w) => w.startsWith(query))) return 1;
+  return text.includes(query) ? 2 : null;
+}
+
+function itemRank({ label, detail = '' }, query) {
+  const text = label.toLowerCase();
+  const direct = textRank(text, query);
+  if (direct !== null) return direct;
+  const initials = text.split(/[^\p{L}\p{N}]+/u).filter(Boolean).map((w) => w[0]).join('');
+  if (subsequence(initials, query)) return 3;
+  if (subsequence(text, query)) return 4;
+  const second = textRank(detail.toLowerCase(), query);
+  return second === null ? null : 5 + second;
+}
+
+// The palette rows for what was typed, best first; items that rank the same keep their order.
+export function rankItems(items, typed) {
+  const query = typed.trim().toLowerCase();
+  if (!query) return items.filter((i) => !i.typedOnly).slice(0, PALETTE_MAX);
+  return items.map((item) => ({ item, rank: itemRank(item, query) })).filter((r) => r.rank !== null).sort((a, b) => a.rank - b.rank).slice(0, PALETTE_MAX).map((r) => r.item);
+}
+
+// ---- sounds ------------------------------------------------------------------------------------------------------
+
+// What to play for the step from one session list to the next: a new wait wins over a finished turn, and a session
+// seen for the first time is silent.
+export function soundEvent(before, after) {
+  const old = new Map(before.map((s) => [s.id, s]));
+  const known = after.filter((s) => old.has(s.id));
+  if (known.some((s) => s.state === 'waiting' && s.waitingSince !== old.get(s.id).waitingSince)) return 'waiting';
+  return known.some((s) => s.state === 'idle' && old.get(s.id).state === 'working') ? 'done' : null;
+}

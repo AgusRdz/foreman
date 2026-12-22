@@ -39,6 +39,7 @@ buttons.
 | `Alt+1` to `Alt+9` | select the session listed in that position |
 | `Alt+I` / `Alt+,` | Inbox / Settings |
 | `Alt+N` | New session |
+| `Alt+K` | the command palette |
 | `Alt+J` | select the next session waiting for you |
 | `Shift+Enter` | in the terminal, a line break instead of sending the prompt |
 | `Alt+S` | collapse or expand the sidebar |
@@ -65,6 +66,16 @@ and the generations before 4.6, or when the model id ends in `[1m]`.
 The context numbers read the session's transcript file in `~/.claude/projects`, only the bytes added since the last look,
 every ten seconds while the page is visible. A transcript that is missing or unreadable shows nothing. The last prompt is
 the first 300 characters of what you last submitted, taken from the prompt-submit hook.
+
+The **Changes** tab next to **Terminal** shows what the session did to its repository: the branch and how far it is from
+the default one, the commits ahead (up to 50), and every changed file, committed or not, with its added and removed lines.
+Click a file for its diff. It is read-only, never fetches, and reads again when you open it, when the session finishes a
+turn, or with the refresh button. Keys: `j`/`k` or the arrows move, `Enter` opens a diff, `Esc` goes back to the files and
+then to the terminal, `r` refreshes. It also says when another live session works in the same folder.
+
+`Alt+K` opens the **command palette**: type a few letters to find a session, an inbox item, an action to launch, a schedule
+to run or a command, then the arrows and `Enter`. With a session open it also offers what its card does. Initials work too:
+`nw` finds "Go to the next waiting session".
 
 **New session** opens a dialog: pick a repository (or a folder from Settings, Repositories, to start a plain session where
 several repositories live), then Plain session or an action that needs no inbox item (an action whose prompt uses only
@@ -100,6 +111,9 @@ changed elsewhere asks you to reload first.
 - **Appearance**: System (follows the OS), Light, Dark, Dusk, Paper, four themes from
   [Harmonia](https://github.com/AgusRdz/harmonia-terminal) (Moonlit, Aurora, Noir and the light Daybreak), or Custom, [your own
   colors](#custom-theme). It applies at once, terminal included; Save keeps it.
+- **Notifications**: a system notification when a session waits for you, shown even with no page open, and a sound in the page
+  when a session waits for you or finishes a turn, with a choice of sound for each. On Windows a click on the notification
+  opens that session; macOS shows it as coming from Script Editor and a click does not open foreman. Linux needs `notify-send`.
 - **Integrations**: turns GitHub (`gh`) and GitLab (`glab`, with an optional self-hosted host name) on and sets how often to
   poll (items with a local clone get the action buttons); the Health checklist, the same as `npm run doctor`, plus whether
   autostart is installed and the command to change it; and the server port, which takes effect after a restart.
@@ -183,6 +197,9 @@ with `FOREMAN_HOME` and `FOREMAN_PORT` gives you a second, separate foreman.
   Foreman itself starts `claude` without a shell and is not affected.
 - **A session never leaves "starting", or no `ctx` meter appears.** The hooks are missing or point at another checkout:
   run `npm run install-hooks`, then start a new session.
+- **No system notification appears.** On macOS allow notifications for Script Editor in System Settings, Notifications, and
+  check that no Focus mode is on.
+- **No sound plays.** The browser holds sound back until you click or type in the page once after loading it.
 - **Settings say they changed elsewhere.** The file was edited by hand or from another tab; press Reload.
 
 ## Development

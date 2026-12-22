@@ -9,6 +9,24 @@ export function createDetail(root, { onRename, onRestart, onKill, onDismiss }) {
   let confirming = null;
   let last = null;
 
+  const ask = (what) => () => { confirming = what; draw(); };
+  function rename() {
+    editing = true;
+    draw();
+    root.querySelector('.name-input').focus();
+  }
+
+  // What the card's buttons do, for the palette too.
+  function commands() {
+    const s = last.session;
+    return [
+      { label: 'Rename', run: rename },
+      ...(isLive(s)
+        ? [{ label: 'Restart', run: ask('restart') }, { label: 'Kill', run: ask('kill') }]
+        : [{ label: 'Resume', run: () => onRestart(s) }, { label: 'Dismiss', run: () => onDismiss(s) }]),
+    ];
+  }
+
   function draw() {
     const { session: s, actions, tokens } = last;
     const live = isLive(s);
@@ -30,15 +48,12 @@ export function createDetail(root, { onRename, onRestart, onKill, onDismiss }) {
     });
 
     const button = (label, onclick) => el('button', { type: 'button', class: 'btn ghost sm', onclick }, label);
-    const ask = (what) => () => { confirming = what; draw(); };
     const answer = (run) => () => { confirming = null; draw(); run?.(s); };
     if (!live) confirming = null;
-    const commands = {
+    const buttons = {
       kill: () => ['Stop this session?', button('Kill', answer(onKill)), button('Cancel', answer())],
       restart: () => ['Stop it and resume the conversation?', button('Restart', answer(onRestart)), button('Cancel', answer())],
-    }[confirming]?.() ?? (live
-      ? [button('Restart', ask('restart')), button('Kill', ask('kill'))]
-      : [button('Resume', () => onRestart(s)), button('Dismiss', () => onDismiss(s))]);
+    }[confirming]?.() ?? commands().filter((c) => c.label !== 'Rename').map((c) => button(c.label, c.run));
 
     root.className = `card${s.state === 'waiting' ? ' waiting' : ''}`;
     root.replaceChildren(
@@ -48,8 +63,8 @@ export function createDetail(root, { onRename, onRestart, onKill, onDismiss }) {
         el('span', { class: `state ${s.state}` }, el('span', { class: `dot ${s.state}` }), s.state),
         editing
           ? [el('button', { type: 'button', class: 'btn ghost sm', onclick: () => finish(true) }, 'Save'), el('button', { type: 'button', class: 'btn ghost sm', onclick: () => finish(false) }, 'Cancel')]
-          : el('button', { type: 'button', class: 'btn ghost sm', onclick: () => { editing = true; draw(); root.querySelector('.name-input').focus(); } }, 'Rename'),
-        commands),
+          : el('button', { type: 'button', class: 'btn ghost sm', onclick: rename }, 'Rename'),
+        buttons),
       ...[
         el('p', { class: 'sub mono' }, s.actualCwd ?? s.cwd),
         t && el('p', { class: 'sub', title: tokenDetail(t) }, contextLine(t)),
@@ -59,6 +74,7 @@ export function createDetail(root, { onRename, onRestart, onKill, onDismiss }) {
   }
 
   return {
+    commands,
     render(session, actions, tokens) {
       if (last?.session.id !== session.id) {
         editing = false;

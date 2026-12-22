@@ -9,11 +9,12 @@ import { nextRuns } from './schedules.js';
 
 const PUBLIC_FILES = new Set([
   'index.html', 'favicon.svg', 'style.css', 'app.js', 'api.js', 'dom.js', 'form.js', 'icons.js', 'keys.js', 'model.js', 'themes.js', 'toast.js', 'tokens.js', 'usage.js',
-  'sessions-list.js', 'detail.js', 'inbox.js', 'new-session.js', 'folder-chooser.js', 'settings.js', 'schedules-settings.js', 'auto-review-settings.js', 'health-settings.js',
+  'sessions-list.js', 'detail.js', 'changes.js', 'palette.js', 'sounds.js', 'inbox.js', 'new-session.js', 'folder-chooser.js', 'settings.js', 'schedules-settings.js', 'auto-review-settings.js', 'health-settings.js',
 ]);
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
 const IMAGE_EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/bmp': 'bmp' };
 const SESSION_PATH = /^\/api\/sessions\/([\w-]+)\/(resume|kill|rename|dismiss)$/;
+const SESSION_CHANGES = /^\/api\/sessions\/([\w-]+)\/(changes|diff)$/;
 const SCHEDULE_RUNS = /^\/api\/schedules\/([a-z0-9-]+)\/runs(?:\/([\w.-]+))?$/;
 const SCHEDULE_RUN = /^\/api\/schedules\/([a-z0-9-]+)\/run$/;
 const PREVIEW_COUNT = 5;
@@ -35,7 +36,7 @@ function sendFile(res, file) {
   });
 }
 
-export function createApp({ manager, configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, openHost, publicDir, vendor, home, bodyLimit = 64 * 1024, imageLimit = 15 * 1024 * 1024 }) {
+export function createApp({ manager, changes, configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, openHost, publicDir, vendor, home, bodyLimit = 64 * 1024, imageLimit = 15 * 1024 * 1024 }) {
   const server = http.createServer();
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4 * INPUT_MAX });
   const portOf = () => server.address().port;
@@ -89,6 +90,8 @@ export function createApp({ manager, configStore, repos, inbox, scheduler, autoR
       if (pathname === '/api/tokens') return sendJson(res, 200, await tokens.read());
       if (pathname === '/api/doctor') return sendJson(res, 200, await doctor.check());
       if (pathname === '/api/auto-review') return sendJson(res, 200, autoReview.status());
+      const changed = SESSION_CHANGES.exec(pathname);
+      if (changed) return sendJson(res, 200, changed[2] === 'changes' ? await changes.list(changed[1]) : await changes.diff(changed[1], url.searchParams.get('file')));
       const runs = SCHEDULE_RUNS.exec(pathname);
       if (runs) return sendRuns(res, runs[1], runs[2]);
       if (pathname === '/theme.css') {
