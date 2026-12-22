@@ -1,6 +1,5 @@
 import fs from 'node:fs';
 import http from 'node:http';
-import path from 'node:path';
 import { autostartInstalled } from '../autostart.js';
 import { evaluate } from '../doctor.js';
 import { hookStatus } from '../hook-settings.js';
@@ -44,7 +43,7 @@ function hooksFacts(settingsFile, hookScript) {
 }
 
 // Reads the machine, read-only, and hands the checklist back. Nothing a CLI prints is kept: only whether it ran.
-export function createDoctor({ run, resolve, nodeVersion, home, port, settingsFile, hookScript, getConfig, probePort: probe = probePort, self = false, startupDir = null }) {
+export function createDoctor({ run, resolve, nodeVersion, port, settingsFile, hookScript, getConfig, probePort: probe = probePort, self = false, startupDir = null }) {
   async function cli(name, args) {
     if (!resolve(name)) return null;
     try {
@@ -68,7 +67,6 @@ export function createDoctor({ run, resolve, nodeVersion, home, port, settingsFi
         inbox: { github: inbox.github.enabled, gitlab: inbox.gitlab.enabled },
         hooks: hooksFacts(settingsFile, hookScript),
         port: { number: port, state: portState },
-        forbidden: { present: fs.existsSync(path.join(home, 'forbidden.txt')) },
       });
       return { checks, autostart: { supported: Boolean(startupDir), installed: Boolean(startupDir) && autostartInstalled(startupDir) } };
     },

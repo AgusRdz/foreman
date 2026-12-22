@@ -114,7 +114,6 @@ other systems they print "not supported" and do nothing.
 - `gh` and `glab` installed and logged in (required only for an inbox you turned on; it never prints account names or tokens)
 - foreman's hooks in `~/.claude/settings.json`, pointing at this checkout (read-only; fix with `npm run install-hooks`)
 - the port free, or answered by foreman
-- `~/.foreman/forbidden.txt` present (development only, optional)
 
 ## Other Claude Code hooks
 
@@ -165,6 +164,3 @@ npm test
 ```
 
 Tests use `node --test` and synthetic fixtures only; the frontend is plain modules with no build step.
-
-Before every push, run `npm run check-clean`. It fails if any file, or the commit history, contains a term listed in
-`~/.foreman/forbidden.txt` (one term per line, `#` for comments). The list stays outside the repo.

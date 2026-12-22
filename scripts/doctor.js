@@ -15,7 +15,6 @@ const doctor = createDoctor({
   run: createRunner({ batchViaShell: true, timeoutMs: 15_000 }),
   resolve: resolveExecutable,
   nodeVersion: process.versions.node,
-  home,
   port: serverPort(),
   settingsFile: path.join(os.homedir(), '.claude', 'settings.json'),
   hookScript: fileURLToPath(new URL('../hook/foreman-hook.js', import.meta.url)),

@@ -10,13 +10,12 @@ const GOOD = {
   inbox: { github: true, gitlab: false },
   hooks: { missing: [], elsewhere: [] },
   port: { number: 7430, state: 'foreman' },
-  forbidden: { present: true },
 };
 const byId = (facts) => Object.fromEntries(evaluate(facts).map((c) => [c.id, c]));
 
 test('a healthy setup passes every check, and an optional tool that is not used is not held against it', () => {
   const checks = evaluate(GOOD);
-  assert.deepEqual(checks.map((c) => c.id), ['node', 'claude', 'gh', 'glab', 'hooks', 'port', 'forbidden']);
+  assert.deepEqual(checks.map((c) => c.id), ['node', 'claude', 'gh', 'glab', 'hooks', 'port']);
   assert.deepEqual(checks.filter((c) => !c.ok).map((c) => c.id), ['glab']);
   assert.equal(failed(checks), false);
 });
@@ -25,6 +24,7 @@ test('Node older than 22 fails as required, with a fix', () => {
   const { node } = byId({ ...GOOD, node: '20.11.0' });
   assert.deepEqual([node.ok, node.required], [false, true]);
   assert.match(node.hint, /22/);
+  assert.equal(failed(evaluate({ ...GOOD, node: '20.11.0' })), true);
   assert.equal(byId(GOOD).node.ok, true);
 });
 
@@ -62,20 +62,11 @@ test('the port is fine when free or answered by foreman, and a required failure 
   assert.match(busy.hint, /FOREMAN_PORT/);
 });
 
-test('the forbidden-terms list is a development check that never fails the run', () => {
-  const absent = byId({ ...GOOD, forbidden: { present: false } }).forbidden;
-  assert.deepEqual([absent.ok, absent.required], [false, false]);
-  assert.equal(failed(evaluate({ ...GOOD, forbidden: { present: false } })), false);
-  assert.equal(failed(evaluate({ ...GOOD, node: '18.0.0' })), true);
-});
-
 test('the checklist marks each line, adds the fix under a failure, and labels an optional one', () => {
-  const text = formatChecklist(evaluate({
-    ...GOOD, node: '20.0.0', forbidden: { present: false },
-  }));
+  const text = formatChecklist(evaluate({ ...GOOD, node: '20.0.0' }));
   const lines = text.split('\n');
   assert.match(lines[0], /^\u2717 Node\.js 22 or newer/);
   assert.match(lines[1], /^ {4}fix: /);
   assert.ok(lines.some((l) => /^\u2713 claude/.test(l)));
-  assert.ok(lines.some((l) => /^\u2717 .*forbidden\.txt.*\(optional\)/.test(l)));
+  assert.ok(lines.some((l) => /^\u2717 .*glab.*\(optional\)/.test(l)));
 });

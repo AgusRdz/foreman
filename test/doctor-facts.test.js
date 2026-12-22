@@ -9,21 +9,18 @@ import { createDoctor, probePort } from '../src/server/doctor.js';
 
 const SCRIPT = '/opt/foreman/hook/foreman-hook.js';
 
-function setup({ run, found = ['claude', 'gh', 'glab'], inbox = { github: { enabled: true }, gitlab: { enabled: true } }, settings, forbidden = true, probe = async () => 'free', self = false, startup } = {}) {
+function setup({ run, found = ['claude', 'gh', 'glab'], inbox = { github: { enabled: true }, gitlab: { enabled: true } }, settings, probe = async () => 'free', self = false, startup } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'foreman-doc-'));
-  const home = path.join(dir, 'home');
-  fs.mkdirSync(home);
-  if (forbidden) fs.writeFileSync(path.join(home, 'forbidden.txt'), 'x');
   const settingsFile = path.join(dir, 'settings.json');
   if (settings !== undefined) fs.writeFileSync(settingsFile, typeof settings === 'string' ? settings : JSON.stringify(settings));
   const calls = [];
   const doctor = createDoctor({
     run: run ?? (async (name, args) => { calls.push([name, ...args]); return name === 'claude' ? '2.1.77 (Claude Code)\n' : 'Logged in to example.org account octocat (keyring)\n'; }),
     resolve: (name) => (found.includes(name) ? `/bin/${name}` : null),
-    nodeVersion: '22.4.1', home, port: 7431, settingsFile, hookScript: SCRIPT, getConfig: () => ({ inbox }),
+    nodeVersion: '22.4.1', port: 7431, settingsFile, hookScript: SCRIPT, getConfig: () => ({ inbox }),
     probePort: (port) => { calls.push(['probe', port]); return probe(port); }, self, startupDir: startup,
   });
-  return { dir, home, calls, doctor };
+  return { dir, calls, doctor };
 }
 const ours = installHooks({}, hookCommand({ node: '/usr/bin/node', script: SCRIPT }));
 const byId = (result) => Object.fromEntries(result.checks.map((c) => [c.id, c]));
@@ -68,7 +65,7 @@ test('the doctor never writes the settings file it reads', async () => {
   const { doctor, dir } = setup({ settings: {} });
   await doctor.check();
   assert.equal(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8'), '{}');
-  assert.deepEqual(fs.readdirSync(dir).sort(), ['home', 'settings.json']);
+  assert.deepEqual(fs.readdirSync(dir).sort(), ['settings.json']);
 });
 
 test('the port is probed, except from inside the server, which is answering by definition', async () => {
@@ -77,11 +74,6 @@ test('the port is probed, except from inside the server, which is answering by d
   const inside = setup({ settings: ours, self: true });
   const port = byId(await inside.doctor.check()).port;
   assert.deepEqual([port.ok, port.detail, inside.calls.some(([n]) => n === 'probe')], [true, 'answered by foreman', false]);
-});
-
-test('forbidden.txt is looked for in the foreman home', async () => {
-  assert.equal(byId(await setup({ settings: ours, forbidden: false }).doctor.check()).forbidden.ok, false);
-  assert.equal(byId(await setup({ settings: ours }).doctor.check()).forbidden.ok, true);
 });
 
 test('autostart is reported as unsupported without a Startup folder, and as installed or not with one', async () => {

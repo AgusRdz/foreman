@@ -33,9 +33,6 @@ export function evaluate(facts) {
     cliCheck('glab', 'GitLab CLI (glab)', 'glab', facts.glab, facts.inbox.gitlab, 'the GitLab CLI'),
     hooksCheck(facts.hooks),
     check('port', `Port ${port.number}`, port.state !== 'busy', { detail: PORT_DETAIL[port.state], hint: 'Stop the other program, or set FOREMAN_PORT or "port" in ~/.foreman/config.json' }),
-    check('forbidden', '~/.foreman/forbidden.txt for check-clean', facts.forbidden.present, {
-      required: false, detail: facts.forbidden.present ? 'present' : 'missing', hint: 'Development only: create it with one private term per line',
-    }),
   ];
 }
 
