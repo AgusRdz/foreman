@@ -7,10 +7,10 @@ import { checkRequest, readBody } from './security.js';
 import { nextRuns } from './schedules.js';
 
 const PUBLIC_FILES = new Set([
-  'index.html', 'style.css', 'app.js', 'api.js', 'dom.js', 'form.js', 'icons.js', 'keys.js', 'model.js', 'themes.js', 'toast.js', 'tokens.js', 'usage.js',
+  'index.html', 'favicon.svg', 'style.css', 'app.js', 'api.js', 'dom.js', 'form.js', 'icons.js', 'keys.js', 'model.js', 'themes.js', 'toast.js', 'tokens.js', 'usage.js',
   'sessions-list.js', 'detail.js', 'inbox.js', 'new-session.js', 'settings.js', 'schedules-settings.js', 'auto-review-settings.js', 'health-settings.js',
 ]);
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
 const IMAGE_EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/bmp': 'bmp' };
 const SESSION_PATH = /^\/api\/sessions\/([\w-]+)\/(resume|kill|rename)$/;
 const SCHEDULE_RUNS = /^\/api\/schedules\/([a-z0-9-]+)\/runs(?:\/([\w.-]+))?$/;

@@ -389,11 +389,13 @@ test('GET /api/tokens answers the per-session counts and GET /api/doctor answers
   s.stop();
 });
 
-test('the scripts the page loads for the token meter, the health block, the themes and the views are served', async () => {
+test('the scripts the page loads for the token meter, the health block, the themes, the views and the favicon are served', async () => {
   const s = await start();
   for (const name of ['tokens.js', 'health-settings.js', 'themes.js', 'icons.js', 'sessions-list.js', 'detail.js', 'new-session.js', 'style.css']) {
     fs.writeFileSync(path.join(publicDir, name), 'export {};');
     assert.equal((await s.call('GET', `/${name}`)).status, 200, name);
   }
+  fs.writeFileSync(path.join(publicDir, 'favicon.svg'), '<svg/>');
+  assert.equal((await s.call('GET', '/favicon.svg')).headers.get('content-type'), 'image/svg+xml');
   s.stop();
 });

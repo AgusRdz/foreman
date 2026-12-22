@@ -13,8 +13,12 @@ const SHAPES = {
   external: [['path', { d: 'M15 3h6v6' }], ['path', { d: 'M10 14 21 3' }], ['path', { d: 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6' }]],
   'pull-request': [['circle', { cx: 18, cy: 18, r: 3 }], ['circle', { cx: 6, cy: 6, r: 3 }], ['path', { d: 'M13 6h3a2 2 0 0 1 2 2v7' }], ['path', { d: 'M6 9v12' }]],
   merge: [['circle', { cx: 18, cy: 18, r: 3 }], ['circle', { cx: 6, cy: 6, r: 3 }], ['path', { d: 'M6 21V9a9 9 0 0 0 9 9' }]],
-  // Three stacked terminal lines: the sessions foreman keeps side by side.
-  brand: [['rect', { x: 3, y: 3, width: 18, height: 18, rx: 4, fill: 'currentColor', stroke: 'none' }], ['path', { d: 'M7.5 9h9M7.5 12h6M7.5 15h8' }]],
+  // A hard hat over a terminal prompt: the foreman of the terminals. style.css colors the prompt, the last shape.
+  brand: [
+    ['path', { d: 'M3.5 12.5a8.5 8.5 0 0 1 5-7.7V9a.75.75 0 0 0 1.5 0V3.6c0-.6.5-1.1 1.1-1.1h1.8c.6 0 1.1.5 1.1 1.1V9a.75.75 0 0 0 1.5 0V4.8a8.5 8.5 0 0 1 5 7.7z', fill: 'currentColor', stroke: 'none' }],
+    ['rect', { x: 1.5, y: 12, width: 21, height: 2.6, rx: 1.3, fill: 'currentColor', stroke: 'none' }],
+    ['path', { d: 'M7 17l2.5 2.25L7 21.5M13 21.5h4.5' }],
+  ],
 };
 
 export function icon(name, size = 17) {

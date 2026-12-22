@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg">
+  <img src="docs/logo-light.svg" alt="" width="96">
+</picture>
+
 # foreman
 
 A local workspace for running and supervising parallel Claude Code sessions. Start sessions from your GitHub and GitLab

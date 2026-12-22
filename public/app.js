@@ -44,7 +44,7 @@ const guard = (fn) => async (...args) => {
 // ---- header ------------------------------------------------------------------------------------------------------
 
 $('sidebar-toggle').append(icon('panel-left'));
-$('brand-mark').append(icon('brand', 20));
+$('brand-mark').append(icon('brand', 26));
 $('open-inbox').append(icon('inbox'));
 $('open-settings').append(icon('settings'));
 $('new-session').append(icon('plus'));

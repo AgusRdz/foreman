@@ -59,7 +59,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .top .btn.ghost.icon { border-color: transparent; }
 .brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; letter-spacing: .3px; }
 .brand #brand-mark { display: inline-flex; color: var(--accent); }
-.brand #brand-mark path { stroke: var(--on-accent); }
+.brand #brand-mark path:last-child { stroke: var(--text); }
 #usage { font-size: 12px; margin-right: 6px; }
 .pill {
   display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px;
