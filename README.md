@@ -75,8 +75,9 @@ action is a worktree under the repository, and falls back to the folder it was s
 Every section saves with the one Save button. Settings are stored in `~/.foreman/config.json`; a save that meets a file
 changed elsewhere asks you to reload first.
 
-- **Repositories**: folders searched, three levels deep, for git repositories, with how many clones each holds. Foreman uses
-  them to find the local clone of an inbox item and to offer folders in New session.
+- **Repositories**: folders searched, three levels deep, for git repositories, with how many clones each holds. Type a
+  path (`~` works) or pick one with Browse. Foreman uses them to find the local clone of an inbox item and to offer
+  folders in New session.
 - **Actions**: named prompts that start a session. A prompt may use `{key}` (the pull request or merge request number),
   `{url}` (its link), `{repo}` (`owner/name` or `group/project`) and `{title}`. **Applies to** picks the inbox lists the
   action appears on (GitHub or GitLab, review requested or mine). **Isolated** runs the session in its own git worktree

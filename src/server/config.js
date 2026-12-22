@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { expandHome } from '../paths.js';
 import { isReviewAction, placeholdersOf } from './actions.js';
 import { cronProblem } from './schedules.js';
 
@@ -56,8 +57,9 @@ const absolute = (value, name) => {
 
 function validateRoots(input) {
   const roots = list(input, 'roots').map((root, i) => {
-    if (typeof root !== 'string' || !path.isAbsolute(root.trim())) throw fail(`roots[${i}] must be an absolute path`);
-    return root.trim();
+    const full = typeof root === 'string' ? expandHome(root.trim()) : '';
+    if (!path.isAbsolute(full)) throw fail(`roots[${i}] must be an absolute path or start with ~`);
+    return full;
   });
   return [...new Set(roots)];
 }

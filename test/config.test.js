@@ -27,6 +27,12 @@ test('a full config round trips and unknown fields are dropped from the output',
   });
 });
 
+test('a root that starts with ~ is stored as the full path under the home folder', () => {
+  const dev = path.join(os.homedir(), 'dev');
+  assert.deepEqual(validateConfig({ roots: ['~/dev/', ' ~/dev ', '~'] }).roots, [dev, os.homedir()]);
+  bad({ roots: ['~other/dev'] }, /roots\[0\].*absolute/);
+});
+
 test('the theme is one of the known ones and defaults to following the system', () => {
   assert.equal(defaultConfig().theme, 'system');
   assert.equal(validateConfig({}).theme, 'system');

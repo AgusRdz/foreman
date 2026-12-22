@@ -155,6 +155,7 @@ const inbox = createInbox($('inbox-view'), {
 });
 
 const settings = createSettings($('settings-view'), {
+  folderDialog: $('folder-dialog'),
   onSaved: (saved) => { config = saved; setTheme(saved.theme); renderAll(); },
   onTheme: setTheme,
 });
@@ -226,7 +227,7 @@ const typing = (node) => ['INPUT', 'TEXTAREA', 'SELECT'].includes(node.tagName);
 
 // Captured before the terminal sees the key, so Alt+digit never reaches claude as an escape sequence.
 document.addEventListener('keydown', (ev) => {
-  if ($('new-dialog').open) return;
+  if ($('new-dialog').open || $('folder-dialog').open) return;
   const shortcut = shortcutOf(ev);
   if (shortcut) {
     ev.preventDefault();

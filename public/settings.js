@@ -1,6 +1,7 @@
 import { api } from './api.js';
 import { autoReviewSection } from './auto-review-settings.js';
 import { el } from './dom.js';
+import { openFolderChooser } from './folder-chooser.js';
 import { check, field, panel, select, text } from './form.js';
 import { createHealthSection } from './health-settings.js';
 import { clonesUnder } from './model.js';
@@ -17,7 +18,7 @@ const PLACEHOLDER_HELP = '{key} PR/MR number, {url} its link, {repo} owner/name 
 const newAction = () => ({ id: '', label: '', prompt: '', appliesTo: [], isolated: true });
 const table = (headers, rows) => el('table', { class: 'grid' }, el('thead', {}, el('tr', {}, headers.map((h) => el('th', {}, h)))), el('tbody', {}, rows));
 
-export function createSettings(root, { onSaved, onTheme }) {
+export function createSettings(root, { folderDialog, onSaved, onTheme }) {
   let draft = null;
   let version = null;
   let status = null;
@@ -62,8 +63,8 @@ export function createSettings(root, { onSaved, onTheme }) {
   const schedules = createSchedulesSection({ say });
   const health = createHealthSection();
 
-  function addRoot() {
-    const root = newRoot.trim();
+  function addRoot(path) {
+    const root = path.trim();
     if (root && !draft.roots.includes(root)) draft.roots.push(root);
     newRoot = '';
     render();
@@ -78,11 +79,12 @@ export function createSettings(root, { onSaved, onTheme }) {
       : [el('tr', {}, el('td', { colSpan: 3, class: 'muted' }, 'No folder yet.'))]),
     el('div', { class: 'row add' },
       el('input', {
-        type: 'text', value: newRoot, placeholder: 'C:\\path\\to\\projects', spellcheck: false, autocomplete: 'off', 'aria-label': 'Folder to add',
+        type: 'text', value: newRoot, placeholder: '~/projects', spellcheck: false, autocomplete: 'off', 'aria-label': 'Folder to add',
         oninput: (ev) => { newRoot = ev.target.value; },
-        onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); addRoot(); } },
+        onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); addRoot(newRoot); } },
       }),
-      el('button', { type: 'button', class: 'btn', onclick: addRoot }, 'Add folder')));
+      el('button', { type: 'button', class: 'btn', onclick: () => openFolderChooser(folderDialog, { start: newRoot, onChoose: addRoot }) }, 'Browse…'),
+      el('button', { type: 'button', class: 'btn', onclick: () => addRoot(newRoot) }, 'Add folder')));
 
   const actionEditor = (a) => el('div', { class: 'editor' },
     el('div', { class: 'row' },

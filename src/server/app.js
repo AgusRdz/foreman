@@ -3,12 +3,13 @@ import http from 'node:http';
 import path from 'node:path';
 import { WebSocketServer } from 'ws';
 import { stamp } from '../stamp.js';
+import { listFolders } from './folders.js';
 import { checkRequest, readBody } from './security.js';
 import { nextRuns } from './schedules.js';
 
 const PUBLIC_FILES = new Set([
   'index.html', 'favicon.svg', 'style.css', 'app.js', 'api.js', 'dom.js', 'form.js', 'icons.js', 'keys.js', 'model.js', 'themes.js', 'toast.js', 'tokens.js', 'usage.js',
-  'sessions-list.js', 'detail.js', 'inbox.js', 'new-session.js', 'settings.js', 'schedules-settings.js', 'auto-review-settings.js', 'health-settings.js',
+  'sessions-list.js', 'detail.js', 'inbox.js', 'new-session.js', 'folder-chooser.js', 'settings.js', 'schedules-settings.js', 'auto-review-settings.js', 'health-settings.js',
 ]);
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
 const IMAGE_EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/bmp': 'bmp' };
@@ -81,6 +82,7 @@ export function createApp({ manager, configStore, repos, inbox, scheduler, autoR
       if (pathname === '/api/sessions') return sendJson(res, 200, manager.list());
       if (pathname === '/api/config') return sendJson(res, 200, configView(configStore.read()));
       if (pathname === '/api/repos') return sendJson(res, 200, await repoList(url.searchParams.has('refresh')));
+      if (pathname === '/api/folders') return sendJson(res, 200, await listFolders(url.searchParams.get('path') ?? ''));
       if (pathname === '/api/inbox') return sendJson(res, 200, inbox.snapshot());
       if (pathname === '/api/schedules') return sendJson(res, 200, scheduler.list());
       if (pathname === '/api/usage') return sendJson(res, 200, await usage.read());

@@ -205,6 +205,24 @@ test('paste-image refuses other types, an empty body and a body over the cap', a
   s.stop();
 });
 
+test('GET /api/folders lists the visible subfolders of a folder with its parent, and 400s on one it cannot open', async () => {
+  const s = await start();
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'foreman-folders-'));
+  for (const name of ['b', 'a', '.hidden']) fs.mkdirSync(path.join(dir, name));
+  fs.writeFileSync(path.join(dir, 'file.txt'), '');
+  const get = (p) => s.call('GET', `/api/folders?path=${encodeURIComponent(p)}`);
+  assert.deepEqual(await (await get(dir)).json(), {
+    path: dir, parent: path.dirname(dir), folders: ['a', 'b'].map((name) => ({ name, path: path.join(dir, name) })),
+  });
+  assert.equal((await (await get(path.parse(dir).root)).json()).parent, null);
+  assert.equal((await (await get('')).json()).path, os.homedir());
+  assert.equal((await get('relative')).status, 400);
+  const missing = await get(path.join(dir, 'nope'));
+  assert.equal(missing.status, 400);
+  assert.match((await missing.json()).error, /cannot open .*ENOENT/);
+  s.stop();
+});
+
 test('GET /api/config returns the config with its version, and a problem when the file was unusable', async () => {
   const s = await start();
   assert.deepEqual(await (await s.call('GET', '/api/config')).json(), { roots: [], actions: [], version: 'v1' });

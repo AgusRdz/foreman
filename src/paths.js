@@ -7,6 +7,9 @@ export const DEFAULT_PORT = 7430;
 
 export const foremanHome = (env = process.env) => env.FOREMAN_HOME || path.join(os.homedir(), '.foreman');
 
+// Turns a leading ~ into the home folder, since only a shell does that; any other path is returned as it is.
+export const expandHome = (input, home = os.homedir()) => (/^~(?:[\\/]|$)/.test(input) ? path.resolve(path.join(home, input.slice(1))) : input);
+
 const validPort = (n) => (Number.isInteger(n) && n >= 1024 && n <= 65535 ? n : null);
 
 // FOREMAN_PORT, then "port" in config.json, then the default; a value outside 1024-65535 counts as not set.
