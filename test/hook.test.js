@@ -41,8 +41,10 @@ test('the payload keeps the session, event and only the minimal fields', () => {
     tool_name: 'Bash', tool_input: { command: 'secret' }, cwd: '/w', prompt: 'private text',
   };
   assert.deepEqual(hookPayload(raw, { FOREMAN_SESSION: SESSION }), {
-    session: SESSION, event: 'Notification', notificationType: 'permission_prompt', toolName: 'Bash',
+    session: SESSION, event: 'Notification', notificationType: 'permission_prompt', toolName: 'Bash', message: 'Claude needs permission',
   });
+  assert.equal(hookPayload({ ...raw, message: 'x'.repeat(500) }, { FOREMAN_SESSION: SESSION }).message.length, 200);
+  assert.equal('message' in hookPayload({ ...raw, hook_event_name: 'Stop' }, { FOREMAN_SESSION: SESSION }), false);
 });
 
 test('UserPromptSubmit carries the prompt cut to 300 characters, and nothing when it is not text', () => {

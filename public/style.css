@@ -187,6 +187,7 @@ body.sidebar-collapsed .session.selected .rail-pos { color: var(--text); }
 .card .sub { margin: 4px 0 0; color: var(--muted); font-size: 12px; word-break: break-all; }
 .card .last-prompt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; word-break: normal; }
 .card .last-prompt strong { color: var(--text); }
+.card .asks { color: var(--waiting); word-break: normal; }
 #term-host { flex: 1; min-height: 0; position: relative; padding: 6px; background: var(--term-bg); border: 1px solid var(--line); border-radius: 10px; }
 #terminal { position: absolute; inset: 6px; }
 

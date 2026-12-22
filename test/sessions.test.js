@@ -100,6 +100,18 @@ test('hook events drive the state and notify listeners only when something chang
   assert.equal(manager.list()[0].state, 'ended');
 });
 
+test('dismiss forgets an ended session and its exited terminal, and refuses a live or unknown one', async () => {
+  const ptys = [{ id: 'id-1', alive: false }];
+  const { dir, manager, calls } = setup({ ptys });
+  const { id } = await manager.create({ cwd: dir });
+  await assert.rejects(manager.dismiss(id), { status: 409 });
+  await assert.rejects(manager.dismiss('ghost'), { status: 404 });
+  manager.exited(id, 0);
+  await manager.dismiss(id);
+  assert.deepEqual(manager.list(), []);
+  assert.deepEqual(calls.at(-1), ['kill', id]);
+});
+
 test('the last prompt from the hook is kept on the session', async () => {
   const { dir, manager } = setup();
   const { id } = await manager.create({ cwd: dir });

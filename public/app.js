@@ -3,7 +3,7 @@ import { createDetail } from './detail.js';
 import { createInbox } from './inbox.js';
 import { icon } from './icons.js';
 import { clipboardActionOf, shortcutOf } from './keys.js';
-import { kindOf, needsKey, stateCounts } from './model.js';
+import { kindOf, needsKey, nextWaiting, stateCounts } from './model.js';
 import { openNewSession } from './new-session.js';
 import { listedSessions, renderSessions } from './sessions-list.js';
 import { createSettings } from './settings.js';
@@ -94,6 +94,11 @@ new ResizeObserver(() => { if ($('terminal').offsetWidth > 0) fit.fit(); }).obse
 term.attachCustomKeyEventHandler((ev) => {
   const action = clipboardActionOf(ev, term.hasSelection());
   if (action === 'copy') navigator.clipboard.writeText(term.getSelection());
+  if (action === 'newline') {
+    // Stops the keypress that follows, which xterm would send as Enter.
+    ev.preventDefault();
+    term.input('\n');
+  }
   return action === null;
 });
 
@@ -129,6 +134,10 @@ function terminalSize() {
 const detail = createDetail($('detail-card'), {
   onRename: guard((s, name) => api('POST', `/api/sessions/${s.id}/rename`, { name })),
   onKill: guard((s) => api('POST', `/api/sessions/${s.id}/kill`, {})),
+  onDismiss: guard(async (s) => {
+    await api('POST', `/api/sessions/${s.id}/dismiss`, {});
+    if (selectedId === s.id) showInbox();
+  }),
   onRestart: guard(async (s) => {
     if (sessions.find((x) => x.id === s.id)?.state !== 'ended') {
       await api('POST', `/api/sessions/${s.id}/kill`, {});
@@ -236,6 +245,12 @@ document.addEventListener('keydown', (ev) => {
     else if (shortcut.action === 'inbox') showInbox();
     else if (shortcut.action === 'settings') toggleSettings();
     else if (shortcut.action === 'new') openNew();
+    else if (shortcut.action === 'next-waiting') {
+      const target = nextWaiting(sessions, selectedId);
+      if (!target) return;
+      if (kind !== 'all' && kindOf(target) !== kind) kind = 'all';
+      select(target.id);
+    }
     else {
       const target = listedSessions(sessions, kind).all[shortcut.index];
       if (target) select(target.id);

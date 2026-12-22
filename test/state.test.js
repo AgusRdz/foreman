@@ -45,7 +45,14 @@ test('an event that does not change the state produces no patch', () => {
 
 test('a permission prompt means waiting and records since when', () => {
   const p = apply(s('working'), 'Notification', { notificationType: 'permission_prompt' });
-  assert.deepEqual(p, { state: 'waiting', waitingSince: iso(T0) });
+  assert.deepEqual(p, { state: 'waiting', waitingSince: iso(T0), asks: null });
+});
+
+test('a wait keeps what the session asks as one line of at most 200 characters', () => {
+  const asks = (message) => apply(s('working'), 'Notification', { notificationType: 'permission_prompt', message }).asks;
+  assert.equal(asks('Claude needs\n\u001b permission'), 'Claude needs permission');
+  assert.equal(asks('x'.repeat(500)).length, 200);
+  assert.equal(asks(42), null);
 });
 
 test('idle_prompt and auth notices do not change the state', () => {

@@ -1,4 +1,5 @@
 import { execFile, spawn as nodeSpawn } from 'node:child_process';
+import { withoutApiKeys } from './launch.js';
 
 export const COMMAND_TIMEOUT_MS = 30 * 60_000;
 export const OUTPUT_MAX_BYTES = 256 * 1024;
@@ -19,7 +20,7 @@ function killTree(child) {
 // The command is typed by the user in their own settings, so it goes through their shell. Output past maxBytes is dropped.
 export function runShell({ command, cwd, timeoutMs, maxBytes, spawn = nodeSpawn }) {
   return new Promise((resolve, reject) => {
-    const child = spawn(command, { cwd, shell: true, windowsHide: true, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(command, { cwd, env: withoutApiKeys(process.env), shell: true, windowsHide: true, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'] });
     const chunks = [];
     let size = 0;
     let truncated = false;

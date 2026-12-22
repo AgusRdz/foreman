@@ -1,10 +1,12 @@
 import { el } from './dom.js';
+import { ageLabel } from './keys.js';
 import { cardTitle, contextLine, isLive, tokenDetail } from './model.js';
 
 // The header card above the terminal. While the name is being edited a redraw would throw the typing away, so redraws
 // wait until the edit ends.
-export function createDetail(root, { onRename, onRestart, onKill }) {
+export function createDetail(root, { onRename, onRestart, onKill, onDismiss }) {
   let editing = false;
+  let confirming = null;
   let last = null;
 
   function draw() {
@@ -27,6 +29,17 @@ export function createDetail(root, { onRename, onRestart, onKill }) {
       },
     });
 
+    const button = (label, onclick) => el('button', { type: 'button', class: 'btn ghost sm', onclick }, label);
+    const ask = (what) => () => { confirming = what; draw(); };
+    const answer = (run) => () => { confirming = null; draw(); run?.(s); };
+    if (!live) confirming = null;
+    const commands = {
+      kill: () => ['Stop this session?', button('Kill', answer(onKill)), button('Cancel', answer())],
+      restart: () => ['Stop it and resume the conversation?', button('Restart', answer(onRestart)), button('Cancel', answer())],
+    }[confirming]?.() ?? (live
+      ? [button('Restart', ask('restart')), button('Kill', ask('kill'))]
+      : [button('Resume', () => onRestart(s)), button('Dismiss', () => onDismiss(s))]);
+
     root.className = `card${s.state === 'waiting' ? ' waiting' : ''}`;
     root.replaceChildren(
       el('div', { class: 'head' },
@@ -36,18 +49,21 @@ export function createDetail(root, { onRename, onRestart, onKill }) {
         editing
           ? [el('button', { type: 'button', class: 'btn ghost sm', onclick: () => finish(true) }, 'Save'), el('button', { type: 'button', class: 'btn ghost sm', onclick: () => finish(false) }, 'Cancel')]
           : el('button', { type: 'button', class: 'btn ghost sm', onclick: () => { editing = true; draw(); root.querySelector('.name-input').focus(); } }, 'Rename'),
-        el('button', { type: 'button', class: 'btn ghost sm', onclick: () => onRestart(s) }, live ? 'Restart' : 'Resume'),
-        live && el('button', { type: 'button', class: 'btn ghost sm', onclick: () => onKill(s) }, 'Kill')),
+        commands),
       ...[
         el('p', { class: 'sub mono' }, s.actualCwd ?? s.cwd),
         t && el('p', { class: 'sub', title: tokenDetail(t) }, contextLine(t)),
+        s.state === 'waiting' && el('p', { class: 'sub asks' }, el('strong', {}, 'Asks: '), `${s.asks ?? 'your answer in the terminal'} \u00b7 ${ageLabel(s.waitingSince)}`),
         s.lastPrompt && el('p', { class: 'sub last-prompt', title: s.lastPrompt }, el('strong', {}, 'Your last prompt: '), s.lastPrompt),
       ].filter(Boolean));
   }
 
   return {
     render(session, actions, tokens) {
-      if (!editing || last?.session.id !== session.id) editing = false;
+      if (last?.session.id !== session.id) {
+        editing = false;
+        confirming = null;
+      }
       last = { session, actions, tokens };
       if (!editing) draw();
     },

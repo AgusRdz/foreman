@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { launchPlan } from '../src/server/actions.js';
 import {
   actionsFor, autoReviewLine, cardTitle, clonesUnder, commandPreview, contextLine, contextPercent, filterRepos, filterSessions, inboxView, itemKey,
-  keyOnlyActions, kindOf, lastActivityAt, launchBlocker, launchKinds, needsKey, plainActions, repoName, reviewActions, sessionFor, splitSessions,
+  keyOnlyActions, kindOf, lastActivityAt, launchBlocker, launchKinds, needsKey, nextWaiting, plainActions, repoName, reviewActions, sessionFor, splitSessions,
   stateCounts, syncLabel, tokenDetail, usageLabel,
 } from '../public/model.js';
 
@@ -83,14 +83,23 @@ test('launch kinds count every session by its action, list only the kinds presen
   assert.equal(filterSessions(list, 'all').length, 4);
 });
 
-test('live sessions come first, newest first, and ended ones follow in the same order', () => {
+test('live sessions come first in the order they were opened, and ended ones follow, newest first', () => {
   const list = [
     sess('old-live', { createdAt: '2026-01-01T00:00:00Z' }), sess('ended', { state: 'ended', createdAt: '2026-01-05T00:00:00Z' }),
     sess('new-live', { state: 'working', createdAt: '2026-01-03T00:00:00Z' }), sess('ended-old', { state: 'ended', createdAt: '2026-01-02T00:00:00Z' }),
   ];
   const { live, ended } = splitSessions(list);
-  assert.deepEqual(live.map((s) => s.id), ['new-live', 'old-live']);
+  assert.deepEqual(live.map((s) => s.id), ['old-live', 'new-live']);
   assert.deepEqual(ended.map((s) => s.id), ['ended', 'ended-old']);
+});
+
+test('the next waiting session is the one after the selected in list order, wrapping around, and none when nobody waits', () => {
+  const at = (id, day, state) => sess(id, { state, createdAt: `2026-01-0${day}T00:00:00Z` });
+  const list = [at('c', 3, 'waiting'), at('a', 1, 'waiting'), at('b', 2, 'idle')];
+  assert.equal(nextWaiting(list, null).id, 'a');
+  assert.equal(nextWaiting(list, 'a').id, 'c');
+  assert.equal(nextWaiting(list, 'c').id, 'a');
+  assert.equal(nextWaiting([at('b', 2, 'idle')], 'b'), null);
 });
 
 test('the last activity is the latest of the times the session recorded, and the header counts waiting and working sessions', () => {

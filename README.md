@@ -39,6 +39,8 @@ buttons.
 | `Alt+1` to `Alt+9` | select the session listed in that position |
 | `Alt+I` / `Alt+,` | Inbox / Settings |
 | `Alt+N` | New session |
+| `Alt+J` | select the next session waiting for you |
+| `Shift+Enter` | in the terminal, a line break instead of sending the prompt |
 | `Alt+S` | collapse or expand the sidebar |
 | `/` | in the Inbox, focus the filter box |
 
@@ -51,13 +53,14 @@ Sessions run in a separate pty-host process, so they survive a server restart an
 Each session is a real `claude` process in its own terminal. Its card in the sidebar shows a dot for its state (starting,
 working, waiting for you, idle, ended), a title, the repository folder, how long since its last activity, and how full its
 context window is; hover the percentage for the tokens read or written fresh, written to and read from the cache. The chips
-above the list filter by how the session was started (plain, or by an action). Live sessions come first, ended ones under
-"Ended".
+above the list filter by how the session was started (plain, or by an action). Live sessions come first, in the order they
+were opened, so a session keeps its place and its `Alt` number; ended ones follow under "Ended".
 
-Selecting a card shows its name with **Rename** (saved as the session's name, up to 80 characters), **Restart** (stops and
-resumes it; **Resume** for an ended one) and **Kill**, then the folder it runs in, the context line (`Context 131.8k of 1M
-(13%) · 2.5k out · model`) and your last prompt, over the terminal. The window is 1M tokens for current models and 200K for
-Haiku and the generations before 4.6, or when the model id ends in `[1m]`.
+Selecting a card shows its name with **Rename** (saved as the session's name, up to 80 characters), **Restart** (stops
+and resumes it) and **Kill**, which both ask first, or **Resume** and **Dismiss** (forgets it) for an ended one, then
+the folder it runs in, the context line (`Context 131.8k of 1M (13%) · 2.5k out · model`), what the session asks while
+it waits for you, and your last prompt, over the terminal. The window is 1M tokens for current models and 200K for Haiku
+and the generations before 4.6, or when the model id ends in `[1m]`.
 
 The context numbers read the session's transcript file in `~/.claude/projects`, only the bytes added since the last look,
 every ten seconds while the page is visible. A transcript that is missing or unreadable shows nothing. The last prompt is
@@ -66,6 +69,9 @@ the first 300 characters of what you last submitted, taken from the prompt-submi
 **New session** opens a dialog: pick a repository (or a folder from Settings, Repositories, to start a plain session where
 several repositories live), then Plain session or an action that needs no inbox item (an action whose prompt uses only
 `{key}` asks for the number), and optionally a name. The box under it shows the command that will start.
+
+`ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` are left out of every session and scheduled command, so they use the plan
+`claude` is logged in to instead of paying the API per token.
 
 Resuming an ended session starts `claude --resume` in the directory the session really ran in, which for an isolated
 action is a worktree under the repository, and falls back to the folder it was started from if that is gone.
@@ -147,7 +153,8 @@ never slow a tool call.
 The hook does nothing unless `claude` was started by foreman (it looks for the `FOREMAN_SESSION` variable), exits 0 and prints
 nothing whatever happens, and a stopped server is the normal case. What it sends to `127.0.0.1` is only the event name, the
 notification type, the tool name, at session start the working directory and transcript path, and on prompt submit the first
-300 characters of the prompt (shown as the session's last prompt): never a tool input or any other message text.
+300 characters of the prompt (shown as the session's last prompt) and on a notification the first 200 characters of its
+message (shown as what the session asks): never a tool input.
 
 ## Where state lives
 

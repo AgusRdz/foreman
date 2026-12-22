@@ -19,6 +19,12 @@ test('Ctrl+V and Shift+Insert paste', () => {
   assert.equal(clipboardActionOf(key('Insert', { shiftKey: true }), false), 'paste');
 });
 
+test('Shift+Enter is a line break, and Enter alone or with Ctrl is left to the session', () => {
+  assert.equal(clipboardActionOf(key('Enter', { shiftKey: true }), false), 'newline');
+  assert.equal(clipboardActionOf(key('Enter'), false), null);
+  assert.equal(clipboardActionOf(key('Enter', { shiftKey: true, ctrlKey: true }), false), null);
+});
+
 test('other keys, Alt chords and key releases are left alone', () => {
   assert.equal(clipboardActionOf(key('KeyA', { ctrlKey: true }), true), null);
   assert.equal(clipboardActionOf(key('KeyC', { ctrlKey: true, altKey: true }), true), null);
@@ -36,12 +42,13 @@ test('the age of a session reads as seconds, minutes, hours or days', async () =
   assert.equal(ageLabel(undefined, now), '');
 });
 
-test('Alt plus S, I, comma and N are the sidebar, inbox, settings and new-session shortcuts, and Alt+1 to 9 pick a session', () => {
+test('Alt plus S, I, comma, N and J are the sidebar, inbox, settings, new-session and next-waiting shortcuts, and Alt+1 to 9 pick a session', () => {
   const alt = (code) => shortcutOf(key(code, { altKey: true }));
   assert.deepEqual(alt('KeyS'), { action: 'sidebar' });
   assert.deepEqual(alt('KeyI'), { action: 'inbox' });
   assert.deepEqual(alt('Comma'), { action: 'settings' });
   assert.deepEqual(alt('KeyN'), { action: 'new' });
+  assert.deepEqual(alt('KeyJ'), { action: 'next-waiting' });
   assert.deepEqual(alt('Digit1'), { action: 'session', index: 0 });
   assert.deepEqual(alt('Digit9'), { action: 'session', index: 8 });
   assert.equal(alt('Digit0'), null);

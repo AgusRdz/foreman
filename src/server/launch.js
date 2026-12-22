@@ -8,4 +8,10 @@ export function newSessionArgs(id, prompt, worktree) {
 
 export const resumeArgs = (id) => ['--resume', id];
 
-export const sessionEnv = (base, id, port) => ({ ...base, FOREMAN_SESSION: id, FOREMAN_PORT: String(port) });
+// With either key set claude bills the API per token instead of using the plan it is logged in to.
+export function withoutApiKeys(base) {
+  const { ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN, ...rest } = base;
+  return rest;
+}
+
+export const sessionEnv = (base, id, port) => ({ ...withoutApiKeys(base), FOREMAN_SESSION: id, FOREMAN_PORT: String(port) });

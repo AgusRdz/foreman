@@ -80,9 +80,17 @@ export function launchKinds(sessions, actions) {
 
 export const filterSessions = (sessions, kind) => (kind === 'all' ? sessions : sessions.filter((s) => kindOf(s) === kind));
 
+// Live sessions keep the order they were opened in, so one keeps its place and its Alt+number while it runs.
 export function splitSessions(sessions) {
-  const newest = (a, b) => b.createdAt.localeCompare(a.createdAt);
-  return { live: sessions.filter(isLive).sort(newest), ended: sessions.filter((s) => !isLive(s)).sort(newest) };
+  const oldest = (a, b) => a.createdAt.localeCompare(b.createdAt);
+  return { live: sessions.filter(isLive).sort(oldest), ended: sessions.filter((s) => !isLive(s)).sort((a, b) => oldest(b, a)) };
+}
+
+// The waiting session after the selected one in list order, wrapping around; null when none waits.
+export function nextWaiting(sessions, selectedId) {
+  const { live } = splitSessions(sessions);
+  const from = live.findIndex((s) => s.id === selectedId) + 1;
+  return [...live.slice(from), ...live.slice(0, from)].find((s) => s.state === 'waiting') ?? null;
 }
 
 // The server stamps a time only on some transitions, so the latest of those stands in for "last activity".

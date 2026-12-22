@@ -4,6 +4,9 @@ import path from 'node:path';
 const SIBLING_WINDOW_MS = 2000;
 const WAITING_NOTIFICATIONS = new Set(['permission_prompt', 'elicitation_dialog']);
 
+const ASKS_MAX = 200;
+const oneLine = (text) => (typeof text === 'string' ? text.replace(/[\s\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, ASKS_MAX) : '');
+
 const toWorking = { state: 'working', waitingSince: null };
 
 // Claude reports where it runs (a worktree session lives under the repo) and where its transcript is; a record that does
@@ -17,7 +20,7 @@ function locationOf(session, { cwd, transcriptPath }) {
 
 // Returns the fields to change, or null when the event changes nothing. idle_prompt is a reminder that a finished turn
 // is still unanswered, and Stop already made it idle.
-export function applyHookEvent(session, { event, notificationType, cwd, transcriptPath, prompt }, now) {
+export function applyHookEvent(session, { event, notificationType, cwd, transcriptPath, prompt, message }, now) {
   const { state } = session;
   if (state === 'ended') return null;
   switch (event) {
@@ -34,7 +37,7 @@ export function applyHookEvent(session, { event, notificationType, cwd, transcri
       return state === 'idle' || state === 'starting' ? toWorking : null;
     case 'Notification':
       if (!WAITING_NOTIFICATIONS.has(notificationType) || state === 'waiting') return null;
-      return { state: 'waiting', waitingSince: new Date(now).toISOString() };
+      return { state: 'waiting', waitingSince: new Date(now).toISOString(), asks: oneLine(message) || null };
     // Approving a permission fires no hook, so a finished tool is the first sign the wait is over.
     case 'PostToolUse':
     case 'PostToolUseFailure': {

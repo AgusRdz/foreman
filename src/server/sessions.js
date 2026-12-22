@@ -158,6 +158,17 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
       (await getHost()).kill(id);
     },
 
+    // Forgets an ended session here and its exited terminal in the pty-host, which drops a dead pty on kill.
+    async dismiss(id) {
+      const session = registry.get(id);
+      if (!session) throw fail(404, 'unknown session');
+      if (isLive(session)) throw fail(409, 'session is still running');
+      const host = await getHost();
+      if ((await host.list()).some((p) => p.id === id && !p.alive)) host.kill(id);
+      registry.remove(id);
+      onChange();
+    },
+
     hook(event) {
       const session = registry.get(event.session);
       if (!session) return false;

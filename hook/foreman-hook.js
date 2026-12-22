@@ -6,12 +6,14 @@ import { pathToFileURL } from 'node:url';
 
 const POST_TIMEOUT_MS = 2000;
 const PROMPT_MAX = 300;
+const MESSAGE_MAX = 200;
 
 const isAbsolute = (value) => typeof value === 'string' && path.isAbsolute(value);
 
 // Only these fields leave the hook, and they go to 127.0.0.1 only: the event, the notification type and tool name, on
-// SessionStart the session's working directory and transcript path, and on UserPromptSubmit the start of the prompt
-// (foreman shows it as the session's last prompt). No tool input or message text.
+// SessionStart the session's working directory and transcript path, on UserPromptSubmit the start of the prompt
+// (foreman shows it as the session's last prompt), and on Notification the start of its message (foreman shows it as
+// what the session asks). No tool input.
 export function hookPayload(raw, env) {
   if (!env.FOREMAN_SESSION) return null;
   const payload = { session: env.FOREMAN_SESSION, event: raw?.hook_event_name };
@@ -22,6 +24,7 @@ export function hookPayload(raw, env) {
     if (isAbsolute(raw.transcript_path)) payload.transcriptPath = raw.transcript_path;
   }
   if (raw?.hook_event_name === 'UserPromptSubmit' && typeof raw.prompt === 'string') payload.prompt = raw.prompt.slice(0, PROMPT_MAX);
+  if (raw?.hook_event_name === 'Notification' && typeof raw.message === 'string') payload.message = raw.message.slice(0, MESSAGE_MAX);
   return payload;
 }
 

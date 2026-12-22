@@ -1,7 +1,8 @@
 // xterm sends Ctrl+C and Ctrl+V to the session as ^C and ^V. Ctrl+C copies only while text is selected, so it still
-// interrupts otherwise. 'ignore' keeps Ctrl+Shift+C from opening the browser inspector when nothing is selected.
+// interrupts otherwise. Shift+Enter reaches xterm as a plain Enter, so it is told apart here. 'ignore' keeps Ctrl+Shift+C from opening the browser inspector when nothing is selected.
 export function clipboardActionOf(ev, hasSelection) {
   if (ev.type !== 'keydown' || ev.altKey || ev.metaKey) return null;
+  if (ev.shiftKey && !ev.ctrlKey && ev.code === 'Enter') return 'newline';
   if (ev.ctrlKey && ev.code === 'KeyC') return hasSelection ? 'copy' : ev.shiftKey ? 'ignore' : null;
   if ((ev.ctrlKey && ev.code === 'KeyV') || (ev.shiftKey && !ev.ctrlKey && ev.code === 'Insert')) return 'paste';
   return null;
@@ -17,7 +18,7 @@ export function ageLabel(iso, now = Date.now()) {
   return `${Math.floor(s / 86400)}d`;
 }
 
-const ALT_ACTIONS = { KeyS: 'sidebar', KeyI: 'inbox', Comma: 'settings', KeyN: 'new' };
+const ALT_ACTIONS = { KeyS: 'sidebar', KeyI: 'inbox', Comma: 'settings', KeyN: 'new', KeyJ: 'next-waiting' };
 const DIGIT = /^Digit([1-9])$/;
 
 // Alt alone: every other modifier mix is left to the page or the terminal.
