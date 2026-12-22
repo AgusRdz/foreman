@@ -292,6 +292,15 @@ test('a launch refused by a live session names it, so the page can offer to show
   s.stop();
 });
 
+test('POST /api/inbox/snooze hides or shows one item by its link', async () => {
+  const calls = [];
+  const s = await start({ inbox: { ...fakeInbox(), snooze: (...args) => calls.push(args) } });
+  await s.call('POST', '/api/inbox/snooze', { body: '{"url":"https://x.example/1","snoozed":true}' });
+  await s.call('POST', '/api/inbox/snooze', { body: '{"url":"https://x.example/1"}' });
+  assert.deepEqual(calls, [['https://x.example/1', true], ['https://x.example/1', false]]);
+  s.stop();
+});
+
 test('GET /api/inbox returns the snapshot and POST /api/inbox/refresh refreshes, then returns it', async () => {
   const s = await start();
   assert.equal((await (await s.call('GET', '/api/inbox')).json()).refreshing, false);

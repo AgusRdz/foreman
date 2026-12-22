@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { launchPlan } from '../src/server/actions.js';
 import {
   actionsFor, autoReviewLine, cardTitle, clonesUnder, commandPreview, contextLine, contextPercent, filterRepos, filterSessions, inboxView, itemKey,
-  keyOnlyActions, kindOf, lastActivityAt, launchBlocker, launchKinds, needsKey, nextWaiting, plainActions, branchLine, diffLineKind, rankItems, soundEvent, repoName, reviewActions, sessionFor, splitSessions,
+  keyOnlyActions, kindOf, lastActivityAt, launchBlocker, launchKinds, needsKey, nextWaiting, plainActions, branchLine, diffLineKind, rankItems, reviewTags, soundEvent, repoName, reviewActions, sessionFor, splitSessions,
   stateCounts, syncLabel, tokenDetail, usageLabel,
 } from '../public/model.js';
 
@@ -233,4 +233,22 @@ test('a new wait sounds over a finished turn, and a new session, an old wait or 
   assert.equal(soundEvent([s(1, 'waiting', 't1')], [s(1, 'waiting', 't1')]), null);
   assert.equal(soundEvent([s(1, 'waiting', 't1')], [s(1, 'waiting', 't2')]), 'waiting');
   assert.equal(soundEvent([], [s(1, 'waiting', 't1')]), null);
+});
+
+test('review tags say what I did, what others said and whether it can merge', () => {
+  assert.deepEqual(reviewTags({ myReview: 'approved', approvals: { given: 1, required: 2 }, changesRequested: true, conflicts: true }),
+    [['conflicts', 'bad'], ['you approved', 'good'], ['changes requested', 'warn'], ['approved 1/2', '']]);
+  assert.deepEqual(reviewTags({ myReview: null, approvals: { given: 2, required: null } }), [['2 approved', 'good']]);
+  assert.deepEqual(reviewTags({ myReview: null, approvals: null }), []);
+});
+
+test('snoozed items leave the list and its counts, and come last when shown', () => {
+  const it = (key, over) => ({ source: 'github', kind: 'review', key, title: key, repo: 'o/r', ...over });
+  const snapshot = { enabled: ['github'], errors: {}, items: [it('1', { snoozed: true }), it('2')] };
+  const view = (ui) => inboxView(snapshot, ui);
+  assert.equal(view({}).chips[0].count, 1);
+  const [section] = view({}).blocks[0].sections;
+  assert.deepEqual([section.heading, section.items.map((i) => i.key), section.snoozed], ['Review requested \u00b7 1', ['2'], 1]);
+  assert.deepEqual(view({ showSnoozed: true }).blocks[0].sections[0].items.map((i) => i.key), ['2', '1']);
+  assert.equal(inboxView({ ...snapshot, items: [it('1', { snoozed: true })] }, {}).blocks[0].sections.length, 1);
 });

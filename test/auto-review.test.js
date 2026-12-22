@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { createAutoReview, withinActiveHours } from '../src/server/auto-review.js';
+import { withinActiveHours } from '../src/server/active-hours.js';
+import { createAutoReview } from '../src/server/auto-review.js';
 
 // 2026-12-21 is a Monday.
 const T0 = Date.parse('2026-12-21T12:00:00');

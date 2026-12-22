@@ -110,18 +110,36 @@ export const itemKey = (item) => `${item.source === 'gitlab' ? '!' : '#'}${item.
 
 const matches = (item, query) => [item.key, item.title, item.repo, item.author].some((field) => String(field ?? '').toLowerCase().includes(query));
 
-export function inboxView({ enabled, errors, items }, { source = null, query = '' }) {
+const MY_REVIEW = {
+  approved: ['you approved', 'good'], changes: ['you requested changes', 'warn'], commented: ['you commented', ''], started: ['review started', ''], removed: ['your approval was removed', 'warn'], none: ['not reviewed', ''],
+};
+
+// The state of an item's reviews, as [text, tone] tags.
+export function reviewTags({ myReview, approvals, changesRequested, conflicts }) {
+  const given = approvals?.given ?? 0;
+  const required = approvals?.required ?? null;
+  return [
+    conflicts && ['conflicts', 'bad'],
+    MY_REVIEW[myReview],
+    changesRequested && ['changes requested', 'warn'],
+    (given > 0 || required) && [required ? `approved ${given}/${required}` : `${given} approved`, given >= (required ?? 1) ? 'good' : ''],
+  ].filter(Boolean);
+}
+
+export function inboxView({ enabled, errors, items }, { source = null, query = '', showSnoozed = false }) {
   const needle = query.trim().toLowerCase().replace(/^[#!]/, '');
   const multi = enabled.length > 1;
   return {
-    chips: enabled.map((id) => ({ source: id, label: SOURCE_LABELS[id], count: items.filter((i) => i.source === id).length })),
+    chips: enabled.map((id) => ({ source: id, label: SOURCE_LABELS[id], count: items.filter((i) => i.source === id && !i.snoozed).length })),
     blocks: enabled.filter((id) => !source || id === source).map((id) => ({
       source: id,
       error: errors[id],
       sections: SECTION_LABELS.map(([kind, label]) => {
-        const found = items.filter((i) => i.source === id && i.kind === kind && (!needle || matches(i, needle)));
-        return { kind, heading: `${multi ? `${SOURCE_LABELS[id]} \u00b7 ` : ''}${label} \u00b7 ${found.length}`, items: found };
-      }).filter((section) => section.items.length),
+        const all = items.filter((i) => i.source === id && i.kind === kind && (!needle || matches(i, needle)));
+        const found = all.filter((i) => !i.snoozed);
+        const snoozed = all.filter((i) => i.snoozed);
+        return { kind, heading: `${multi ? `${SOURCE_LABELS[id]} \u00b7 ` : ''}${label} \u00b7 ${found.length}`, items: showSnoozed ? [...found, ...snoozed] : found, snoozed: snoozed.length };
+      }).filter((section) => section.items.length || section.snoozed),
     })),
   };
 }

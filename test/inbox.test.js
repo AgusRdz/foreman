@@ -1,11 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { createInbox } from '../src/server/inbox/index.js';
 import { createProviderSet } from '../src/server/inbox/providers.js';
+import { createRenamed } from '../src/server/inbox/renamed.js';
+import { createSnoozed } from '../src/server/inbox/snoozed.js';
+import { screenLocked } from '../src/server/screen.js';
 
 const item = (source, kind, key, over = {}) => ({ source, kind, key: String(key), title: `t${key}`, url: `https://x.example/${key}`, repo: 'octo/widgets', remote: 'example.com/octo/widgets', author: 'alice', draft: false, updatedAt: `2026-12-2${key}T00:00:00Z`, headSha: 's', ci: 'none', ...over });
 
-function setup({ providers, config = { inbox: { pollMinutes: 5 } }, clones = { 'example.com/octo/widgets': '/code/widgets' } } = {}) {
+function setup({ providers, extra, config = { inbox: { pollMinutes: 5 } }, clones = { 'example.com/octo/widgets': '/code/widgets' } } = {}) {
   const timers = [];
   const changes = [];
   const refreshed = [];
@@ -19,6 +25,7 @@ function setup({ providers, config = { inbox: { pollMinutes: 5 } }, clones = { '
     now: () => state.now,
     setTimer: (fn, ms) => { const t = { fn, ms, cleared: false }; timers.push(t); return t; },
     clearTimer: (t) => { if (t) t.cleared = true; },
+    ...extra,
   });
   return { inbox, timers, changes, refreshed, state };
 }
@@ -125,4 +132,78 @@ test('onRefreshed is called once per finished refresh, when the snapshot already
   await inbox.refresh();
   await inbox.refresh();
   assert.deepEqual(refreshed, [1, 1]);
+});
+
+const tmpFile = (name) => path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'foreman-inbox-')), 'home', name);
+
+test('a snoozed review request is marked until it changes, survives a failed refresh, and only review requests can be snoozed', async () => {
+  const file = tmpFile('snoozed.json');
+  let answer = { items: [item('github', 'review', 1), item('github', 'mine', 2)] };
+  const { inbox } = setup({ providers: [{ source: 'github', list: async () => answer }], extra: { snoozed: createSnoozed(file) } });
+  const marked = () => inbox.snapshot().items.filter((i) => i.snoozed).map((i) => i.key);
+  await inbox.refresh();
+  assert.throws(() => inbox.snooze('https://x.example/2', true), { status: 404 });
+  inbox.snooze('https://x.example/1', true);
+  assert.deepEqual(marked(), ['1']);
+  const before = answer;
+  answer = { items: [], error: 'offline' };
+  await inbox.refresh();
+  answer = before;
+  await inbox.refresh();
+  assert.deepEqual(marked(), ['1']);
+  answer = { items: [item('github', 'review', 1, { updatedAt: '2026-12-25T00:00:00Z' })] };
+  await inbox.refresh();
+  assert.deepEqual(marked(), []);
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), {});
+  inbox.snooze('https://x.example/1', true);
+  inbox.snooze('https://x.example/1', false);
+  assert.deepEqual(marked(), []);
+});
+
+test('with hours set, a poll outside them or behind a locked screen is skipped and the next one still comes', async () => {
+  let calls = 0;
+  let locked = false;
+  const config = { inbox: { pollMinutes: 5, activeHours: { days: [1, 2, 3, 4, 5, 6, 7], start: '08:00', end: '18:00' } } };
+  const { inbox, timers, state } = setup({ providers: [{ source: 'github', list: async () => { calls += 1; return { items: [] }; } }], config, extra: { isLocked: async () => locked } });
+  const poll = async () => { await timers.at(-1).fn(); await new Promise((r) => { setTimeout(r, 5); }); };
+  state.now = new Date(2026, 11, 21, 7, 0).getTime();
+  await inbox.start();
+  assert.equal(calls, 1);
+  await poll();
+  assert.deepEqual([calls, timers.length], [1, 2]);
+  state.now = new Date(2026, 11, 21, 9, 0).getTime();
+  locked = true;
+  await poll();
+  assert.deepEqual([calls, timers.length], [1, 3]);
+  locked = false;
+  await poll();
+  assert.equal(calls, 2);
+});
+
+test('a clone whose origin has the old path of a renamed project is found by its id, asked for once', async () => {
+  const file = tmpFile('project-ids.json');
+  const repos = [{ path: '/code/old', remote: 'example.com/octo/old-name' }, { path: '/code/far', remote: 'example.com/else/thing' }, { path: '/code/gone', remote: 'example.com/octo/gone' }];
+  const asked = [];
+  const lookups = { github: async (p) => { asked.push(p); if (p === 'octo/gone') throw new Error('404'); return 42; } };
+  const items = [item('github', 'review', 1, { projectId: '42' })];
+  const find = createRenamed(file);
+  assert.deepEqual([...await find(items, repos, lookups)], [['example.com/octo/widgets', '/code/old']]);
+  assert.deepEqual(asked.sort(), ['octo/gone', 'octo/old-name']);
+  await find(items, repos, lookups);
+  await createRenamed(file)(items, repos.slice(0, 1), lookups);
+  assert.equal(asked.length, 2);
+  assert.equal((await find([{ ...items[0], projectId: '43' }], repos, lookups)).size, 0);
+
+  const { inbox } = setup({ clones: {}, providers: [{ source: 'github', projectId: lookups.github, list: async () => ({ items }) }], extra: { repos: { list: async () => repos, byRemote: () => null }, findRenamed: find } });
+  await inbox.refresh();
+  assert.deepEqual(inbox.snapshot().items.map((i) => [i.clone, i.oldOrigin]), [['/code/old', true]]);
+});
+
+test('the lock state is read from the system, and counts as unlocked when it cannot be', async () => {
+  const says = (stdout, err = null) => (_file, _args, _options, done) => done(err, stdout);
+  assert.equal(await screenLocked({ platform: 'darwin', run: says('"CGSSessionScreenIsLocked"=Yes') }), true);
+  assert.equal(await screenLocked({ platform: 'darwin', run: says('"kCGSSessionOnConsoleKey"=Yes') }), false);
+  assert.equal(await screenLocked({ platform: 'win32', run: says('LogonUI.exe   812 Console') }), true);
+  assert.equal(await screenLocked({ platform: 'win32', run: says('', new Error('no')) }), false);
+  assert.equal(await screenLocked({ platform: 'linux' }), false);
 });

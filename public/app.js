@@ -167,6 +167,7 @@ async function untilEnded(id) {
 const inbox = createInbox($('inbox-view'), {
   onRefresh: guard(() => api('POST', '/api/inbox/refresh')),
   onShow: (id) => select(id),
+  onSnooze: guard((url, snoozed) => api('POST', '/api/inbox/snooze', { url, snoozed })),
   onLaunch: guard((action, { key, url, repo, title, clone }) => launchItem({ action: action.id, item: { key, url, repo, title }, repo: clone })),
 });
 
@@ -330,9 +331,8 @@ document.addEventListener('keydown', (ev) => {
       const target = listedSessions(sessions, kind).all[shortcut.index];
       if (target) select(target.id);
     }
-  } else if (ev.key === '/' && view === 'inbox' && !typing(ev.target)) {
+  } else if (view === 'inbox' && !typing(ev.target) && inbox.key(ev)) {
     ev.preventDefault();
-    inbox.focusFilter();
   } else if (view === 'session' && tabOf(selectedId) === 'changes' && !typing(ev.target) && changes.key(ev)) {
     ev.preventDefault();
   }

@@ -49,6 +49,7 @@ test('github items map to the common shape, with the remote normalized and CI st
   assert.deepEqual(items[0], {
     source: 'github', kind: 'review', key: '1', title: 'Change 1', url: 'https://github.com/octo/widgets/pull/1', repo: 'Octo/Widgets',
     remote: 'github.com/octo/widgets', author: 'alice', draft: false, updatedAt: '2026-12-20T10:00:00Z', headSha: 'sha1', ci: 'success',
+    projectId: '', conflicts: false, approvals: { given: 0, required: null }, changesRequested: false, myReview: 'none',
   });
   assert.equal(items.at(-1).draft, true);
   assert.equal(items.at(-1).author, '');
@@ -97,15 +98,46 @@ function glab(byPath) {
   return { run, calls };
 }
 
-test('gitlab items map to the common shape; ci is none because list results carry no pipeline', async () => {
+test('gitlab items map to the common shape; ci is none while its pipeline is not known', async () => {
   const { run } = glab({ user: { username: 'carol' }, 'merge_requests?scope=all&state=opened&reviewer_username=carol': [mr(7)], 'merge_requests?scope=all&state=opened&author_username=carol': [mr(8, { draft: true })] });
   const { items, error } = await createGitlabProvider({ run, host: 'git.example.org' }).list();
   assert.equal(error, undefined);
   assert.deepEqual(items[0], {
     source: 'gitlab', kind: 'review', key: '7', title: 'Merge 7', url: 'https://git.example.org/acme/team/api/-/merge_requests/7', repo: 'acme/team/api',
     remote: 'git.example.org/acme/team/api', author: 'bob', draft: false, updatedAt: '2026-12-20T11:00:00.000Z', headSha: 'sha7', ci: 'none',
+    projectId: '', conflicts: false, approvals: null, changesRequested: false, myReview: 'none',
   });
   assert.deepEqual(items.map((i) => [i.kind, i.key, i.draft]), [['review', '7', false], ['mine', '8', true]]);
+});
+
+test('github reviews say who approved, whether someone else asked for changes, and what I did', async () => {
+  const review = (state, login) => ({ state, author: { login } });
+  const nodes = [
+    pr(1, { mergeable: 'CONFLICTING', repository: { nameWithOwner: 'o/w', databaseId: 77 }, viewerLatestReview: { state: 'APPROVED' }, latestOpinionatedReviews: { nodes: [review('APPROVED', 'me'), review('CHANGES_REQUESTED', 'bob')] } }),
+    pr(2, { viewerLatestReview: { state: 'CHANGES_REQUESTED' }, latestOpinionatedReviews: { nodes: [review('CHANGES_REQUESTED', 'me')] } }),
+  ];
+  const run = async () => JSON.stringify({ data: { viewer: { login: 'me' }, search: { nodes } } });
+  const { items } = await createGithubProvider({ run }).list();
+  const facts = (i) => [i.projectId, i.conflicts, i.approvals.given, i.changesRequested, i.myReview];
+  assert.deepEqual(items.map(facts), [['77', true, 1, true, 'approved'], ['', false, 0, false, 'changes'], ['77', true, 1, true, null], ['', false, 0, false, null]]);
+});
+
+test('gitlab reads the pipeline, approvals and reviewers of each request, and a failing one only leaves its part out', async () => {
+  const at = (n) => `projects/9/merge_requests/${n}`;
+  const { run } = glab({
+    user: { username: 'carol' },
+    [`${at(7)}/approvals`]: { approvals_required: 2, approved_by: [{ user: { username: 'carol' } }] },
+    [`${at(7)}/reviewers`]: [{ user: { username: 'carol' }, state: 'approved' }, { user: { username: 'dan' }, state: 'requested_changes' }],
+    [at(7)]: { head_pipeline: { status: 'pending' } },
+    [`${at(8)}/`]: new Error('glab failed: 403'),
+    [at(8)]: { head_pipeline: null },
+    'merge_requests?scope=all&state=opened&reviewer_username': [mr(7, { project_id: 9, has_conflicts: true })],
+    'merge_requests?scope=all&state=opened&author_username': [mr(8, { project_id: 9 })],
+  });
+  const { items, error } = await createGitlabProvider({ run }).list();
+  assert.equal(error, undefined);
+  const facts = (i) => [i.ci, i.conflicts, i.approvals, i.changesRequested, i.myReview];
+  assert.deepEqual(items.map(facts), [['running', true, { given: 1, required: 2 }, true, 'approved'], ['none', false, null, false, null]]);
 });
 
 test('the host goes to glab as --hostname, the user name is looked up once, and the remote comes from the host in the link', async () => {

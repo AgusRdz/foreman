@@ -23,7 +23,7 @@ test('a full config round trips and unknown fields are dropped from the output',
   };
   assert.deepEqual(validateConfig(input), {
     port: 7500, roots: [abs], actions: [action()],
-    inbox: { github: { enabled: true }, gitlab: { enabled: true, host: 'git.example.org' }, pollMinutes: 10 },
+    inbox: { github: { enabled: true }, gitlab: { enabled: true, host: 'git.example.org' }, pollMinutes: 10, activeHours: null },
     schedules: [], autoReview: defaultConfig().autoReview, notifications: defaultConfig().notifications, theme: 'system',
   });
 });
@@ -50,6 +50,12 @@ test('an action may have its own folder, and then a schedule that runs it needs 
   assert.equal('cwd' in validateConfig({ actions: [action({ cwd: ' ' })] }).actions[0], false);
   bad({ actions: [action({ cwd: 'notes' })] }, /actions\[0\]\.cwd/);
   bad({ actions: [action({ prompt: 'Tidy' })], schedules: [schedule] }, /run\.repo/);
+});
+
+test('the inbox may refresh only in some hours, checked like those of auto-review', () => {
+  const activeHours = { days: [5, 1], start: '08:00', end: '18:00' };
+  assert.deepEqual(validateConfig({ inbox: { activeHours } }).inbox.activeHours, { ...activeHours, days: [1, 5] });
+  bad({ inbox: { activeHours: { ...activeHours, start: '8' } } }, /inbox\.activeHours\.start/);
 });
 
 test('the theme is one of the known ones and defaults to following the system', () => {

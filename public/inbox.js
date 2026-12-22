@@ -1,18 +1,20 @@
 import { el } from './dom.js';
 import { icon } from './icons.js';
 import { ageLabel } from './keys.js';
-import { actionsFor, autoReviewLine, inboxView, itemKey, sessionFor, syncLabel } from './model.js';
+import { actionsFor, autoReviewLine, inboxView, itemKey, reviewTags, sessionFor, syncLabel } from './model.js';
 
 const SOURCE_ICONS = { github: 'pull-request', gitlab: 'merge' };
 
 // The filter box lives across redraws so a snapshot arriving while you type never takes the focus or the text away.
-export function createInbox(root, { onRefresh, onLaunch, onShow }) {
-  const ui = { source: null, query: '', shown: null };
+export function createInbox(root, { onRefresh, onLaunch, onShow, onSnooze }) {
+  const ui = { source: null, query: '', showSnoozed: false, at: null };
   let state = null;
+  let rows = [];
 
   const input = el('input', {
     type: 'search', class: 'filter', placeholder: 'Filter: number, title, repo, author…  /', 'aria-label': 'Filter the inbox',
     oninput: (ev) => { ui.query = ev.target.value; draw(); },
+    onkeydown: (ev) => { if (ev.key === 'Escape') input.blur(); },
   });
   const chips = el('div', { class: 'chips' });
   const synced = el('span', { class: 'muted' });
@@ -21,15 +23,33 @@ export function createInbox(root, { onRefresh, onLaunch, onShow }) {
   const list = el('div', { class: 'items' });
   root.append(el('div', { class: 'bar' }, chips, input, el('span', { class: 'spacer' }), auto, synced, refresh), list);
 
-  function itemRow(item) {
-    const { actions, sessions } = state;
-    const available = actionsFor(actions, item).filter((a) => item.clone || a.cwd);
-    const buttons = available.map((action, i) => {
-      const running = sessionFor(sessions, item, action);
-      if (running) return el('button', { type: 'button', class: 'btn sm', onclick: () => onShow(running.id) }, 'Show session');
-      return el('button', { type: 'button', class: `btn sm${i === 0 ? ' primary' : ' ghost'}`, title: action.prompt, onclick: () => onLaunch(action, item) }, action.label || action.id);
+  // What can be run on an item, first the one Enter runs.
+  function choicesOf(item) {
+    return actionsFor(state.actions, item).filter((a) => item.clone || a.cwd).map((action) => {
+      const running = sessionFor(state.sessions, item, action);
+      return { action, running, run: () => (running ? onShow(running.id) : onLaunch(action, item)) };
     });
-    return el('div', { class: `item${item.url === ui.shown ? ' shown' : ''}` },
+  }
+
+  function mark(item) {
+    ui.at = item.url;
+    rows.forEach((r, i) => list.querySelectorAll('.item')[i].classList.toggle('at', r === item));
+  }
+
+  function move(step) {
+    if (!rows.length) return;
+    const from = rows.findIndex((r) => r.url === ui.at);
+    mark(rows[from < 0 ? 0 : Math.min(rows.length - 1, Math.max(0, from + step))]);
+    list.querySelector('.at').scrollIntoView({ block: 'nearest' });
+  }
+
+  const snooze = (item) => onSnooze(item.url, !item.snoozed);
+
+  function itemRow(item) {
+    const buttons = choicesOf(item).map(({ action, running, run }, i) => (running
+      ? el('button', { type: 'button', class: 'btn sm', onclick: run }, 'Show session')
+      : el('button', { type: 'button', class: `btn sm${i === 0 ? ' primary' : ' ghost'}`, title: action.prompt, onclick: run }, action.label || action.id)));
+    return el('div', { class: `item${item.url === ui.at ? ' at' : ''}${item.snoozed ? ' snoozed' : ''}`, onclick: () => { if (ui.at !== item.url) mark(item); } },
       el('span', { class: 'key' }, itemKey(item)),
       el('div', { class: 'main' },
         el('a', { href: item.url, target: '_blank', rel: 'noopener noreferrer', class: 'title', title: item.title }, item.title),
@@ -39,9 +59,12 @@ export function createInbox(root, { onRefresh, onLaunch, onShow }) {
           el('span', { class: 'tag' }, ageLabel(item.updatedAt)),
           item.draft && el('span', { class: 'tag' }, 'draft'),
           item.ci !== 'none' && el('span', { class: `tag ci-${item.ci}` }, `CI ${item.ci}`),
+          reviewTags(item).map(([label, tone]) => el('span', { class: `tag ${tone}` }, label)),
+          item.oldOrigin && el('span', { class: 'tag warn', title: `The project was renamed or moved. In ${item.clone} run: git remote set-url origin <new url>` }, 'origin uses old path'),
           !item.clone && el('span', { class: 'tag muted' }, 'no local clone'))),
       el('div', { class: 'acts' },
         buttons,
+        item.kind === 'review' && el('button', { type: 'button', class: 'btn sm ghost', title: 'Hide until it changes (s)', onclick: () => snooze(item) }, item.snoozed ? 'Unsnooze' : 'Snooze'),
         el('a', { href: item.url, target: '_blank', rel: 'noopener noreferrer', class: 'btn icon sm', title: 'Open in the browser', 'aria-label': 'Open in the browser' }, icon('external', 15))));
   }
 
@@ -60,8 +83,14 @@ export function createInbox(root, { onRefresh, onLaunch, onShow }) {
 
     const sections = view.blocks.flatMap((b) => [
       ...(b.error ? [el('p', { class: 'source-error', role: 'alert' }, `${b.source === 'github' ? 'GitHub' : 'GitLab'}: ${b.error}`)] : []),
-      ...b.sections.flatMap((s) => [el('h2', {}, s.heading), ...s.items.map(itemRow)]),
+      ...b.sections.flatMap((s) => [
+        el('h2', {}, s.heading, s.snoozed > 0 && [' ', el('button', {
+          type: 'button', class: `pill${ui.showSnoozed ? ' on' : ''}`, 'aria-pressed': String(ui.showSnoozed), onclick: () => { ui.showSnoozed = !ui.showSnoozed; draw(); },
+        }, `${s.snoozed} snoozed`)]),
+        ...s.items.map(itemRow),
+      ]),
     ]);
+    rows = view.blocks.flatMap((b) => b.sections.flatMap((s) => s.items));
     const empty = !view.chips.length ? 'No source is enabled. Turn GitHub or GitLab on under Settings, Integrations.' : 'Nothing matches.';
     list.replaceChildren(...(view.blocks.some((b) => b.sections.length) ? sections : [...sections, el('p', { class: 'placeholder' }, empty)]));
   }
@@ -70,11 +99,26 @@ export function createInbox(root, { onRefresh, onLaunch, onShow }) {
     update(next) { state = next; draw(); },
     // Clears the filters that could hide the item, then marks and scrolls to it.
     reveal(item) {
-      Object.assign(ui, { source: null, query: '', shown: item.url });
+      Object.assign(ui, { source: null, query: '', showSnoozed: ui.showSnoozed || Boolean(item.snoozed), at: item.url });
       input.value = '';
       draw();
-      list.querySelector('.shown')?.scrollIntoView({ block: 'center' });
+      list.querySelector('.at')?.scrollIntoView({ block: 'center' });
     },
-    focusFilter() { input.focus(); input.select(); },
+    // Whether the key was one of the inbox's own.
+    key(ev) {
+      if (ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey) return false;
+      const item = rows.find((r) => r.url === ui.at);
+      if (ev.key === '/') { input.focus(); input.select(); }
+      else if (ev.key === 'j' || ev.key === 'ArrowDown') move(1);
+      else if (ev.key === 'k' || ev.key === 'ArrowUp') move(-1);
+      else if (ev.key === 'r') onRefresh();
+      else if (!item) return false;
+      else if (ev.key === 'o') window.open(item.url, '_blank', 'noopener,noreferrer');
+      else if (ev.key === 's' && item.kind === 'review') snooze(item);
+      // A focused button or link already answers Enter with a click.
+      else if (ev.key === 'Enter' && !['BUTTON', 'A'].includes(ev.target.tagName)) choicesOf(item)[0]?.run();
+      else return false;
+      return true;
+    },
   };
 }

@@ -1,6 +1,11 @@
 import { normalizeRemote } from '../repos.js';
-import { cleanItemFields, listKinds, parseJson } from './item.js';
+import { cleanItemFields, eachLimit, listKinds, parseJson } from './item.js';
 
+const DETAILS_AT_ONCE = 4;
+const CI = {
+  success: 'success', failed: 'failed', running: 'running', pending: 'running', created: 'running', preparing: 'running', waiting_for_resource: 'running', scheduled: 'running',
+};
+const MY_REVIEW = { approved: 'approved', requested_changes: 'changes', reviewed: 'commented', review_started: 'started', unapproved: 'removed' };
 const FILTER = { review: 'reviewer_username', mine: 'author_username' };
 
 export function createGitlabProvider({ run, host }) {
@@ -15,17 +20,36 @@ export function createGitlabProvider({ run, host }) {
     return {
       source: 'gitlab', kind, key: fields.key, title: fields.title, url: fields.url, repo: fields.repo, remote: normalizeRemote(`https://${new URL(fields.url).hostname}/${fields.repo}`),
       author: mr.author?.username ?? '', draft: (mr.draft ?? mr.work_in_progress) === true, updatedAt: mr.updated_at, headSha: mr.sha, ci: 'none',
+      projectId: String(mr.project_id ?? ''), conflicts: mr.has_conflicts === true, approvals: null, changesRequested: false, myReview: kind === 'review' ? 'none' : null,
     };
+  }
+
+  // The list carries neither the pipeline nor the reviews. An answer that fails only leaves its tag out.
+  async function addDetails(item) {
+    const at = `projects/${item.projectId}/merge_requests/${item.key}`;
+    const [mr, approvals, reviewers] = await Promise.all([at, `${at}/approvals`, `${at}/reviewers`].map((endpoint) => glab(endpoint).catch(() => null)));
+    if (mr) item.ci = CI[mr.head_pipeline?.status] ?? 'none';
+    if (Array.isArray(approvals?.approved_by)) item.approvals = { given: approvals.approved_by.length, required: approvals.approvals_required || null };
+    if (!Array.isArray(reviewers)) return;
+    item.changesRequested = reviewers.some((r) => r.state === 'requested_changes' && r.user?.username !== me);
+    if (item.kind === 'review') item.myReview = MY_REVIEW[reviewers.find((r) => r.user?.username === me)?.state] ?? 'none';
   }
 
   async function fetchKind(kind) {
     const list = await glab(`merge_requests?scope=all&state=opened&${FILTER[kind]}=${encodeURIComponent(me)}&per_page=50`);
     if (!Array.isArray(list)) throw new Error('glab returned an unexpected answer');
-    return list.map((mr) => toItem(kind, mr)).filter(Boolean);
+    const items = list.map((mr) => toItem(kind, mr)).filter(Boolean);
+    await eachLimit(items.filter((i) => i.projectId), DETAILS_AT_ONCE, addDetails);
+    return items;
   }
 
   return {
     source: 'gitlab',
+    async projectId(path) {
+      const { id } = await glab(`projects/${encodeURIComponent(path)}`);
+      if (!id) throw new Error('glab returned no project id');
+      return id;
+    },
     async list() {
       try {
         if (!me) {

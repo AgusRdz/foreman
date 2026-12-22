@@ -44,6 +44,8 @@ buttons.
 | `Shift+Enter` | in the terminal, a line break instead of sending the prompt |
 | `Alt+S` | collapse or expand the sidebar |
 | `/` | in the Inbox, focus the filter box |
+| `j` / `k`, `Enter`, `o` | in the Inbox, move, run the first action (or show its session), open in the browser |
+| `s` / `r` | in the Inbox, snooze a review request, refresh |
 
 The port is `FOREMAN_PORT` if set, else `port` (1024-65535) in `~/.foreman/config.json`, else 7430.
 
@@ -66,6 +68,11 @@ and the generations before 4.6, or when the model id ends in `[1m]`.
 The context numbers read the session's transcript file in `~/.claude/projects`, only the bytes added since the last look,
 every ten seconds while the page is visible. A transcript that is missing or unreadable shows nothing. The last prompt is
 the first 300 characters of what you last submitted, taken from the prompt-submit hook.
+
+In the **Inbox** each item shows its CI, conflicts, approvals, whether someone else asked for changes and, on a review
+request, what your own review says. **Snooze** hides a review request until it changes in any way; the "snoozed" button next
+to the heading shows the hidden ones. When a project was renamed or moved, a clone with the old address is still found, and
+the item says "origin uses old path".
 
 The **Changes** tab next to **Terminal** shows what the session did to its repository: the branch and how far it is from
 the default one, the commits ahead (up to 50), and every changed file, committed or not, with its added and removed lines.
@@ -124,7 +131,8 @@ changed elsewhere asks you to reload first.
   when a session waits for you or finishes a turn, with a choice of sound for each. On Windows a click on the notification
   opens that session; macOS shows it as coming from Script Editor and a click does not open foreman. Linux needs `notify-send`.
 - **Integrations**: turns GitHub (`gh`) and GitLab (`glab`, with an optional self-hosted host name) on and sets how often to
-  poll (items with a local clone get the action buttons); the Health checklist, the same as `npm run doctor`, plus whether
+  poll, and optionally only during some hours and while the screen is unlocked, which also holds back auto-review, since it
+  starts from a refresh (items with a local clone get the action buttons); the Health checklist, the same as `npm run doctor`, plus whether
   autostart is installed and the command to change it; and the server port, which takes effect after a restart.
 
 ## Custom theme
@@ -188,6 +196,7 @@ Everything is under `~/.foreman` (or `FOREMAN_HOME`):
 | `config.json` | your settings (optional; foreman reads defaults without it) |
 | `sessions.json` | the session list, with each session's real directory and transcript path |
 | `favorite-repos.json` | starred repositories |
+| `snoozed.json`, `project-ids.json` | snoozed review requests, and the ids that find renamed projects |
 | `schedules.json`, `schedule-runs/` | schedule history and run logs |
 | `auto-review.json` | pull request heads already reviewed |
 | `pastes/` | images pasted into a terminal |

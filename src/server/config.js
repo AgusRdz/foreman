@@ -25,7 +25,7 @@ const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 export const defaultConfig = () => ({
   roots: [],
   actions: [],
-  inbox: { github: { enabled: false }, gitlab: { enabled: false }, pollMinutes: 5 },
+  inbox: { github: { enabled: false }, gitlab: { enabled: false }, pollMinutes: 5, activeHours: null },
   schedules: [],
   autoReview: {
     enabled: false, action: null, maxParallel: 2, maxRoundsPerPr: 3, rereviewOnPush: false, usageMax5h: null, usageMax7d: null, activeHours: null,
@@ -85,6 +85,17 @@ function validateAction(raw, i, seen) {
   return { id, label: label.trim(), prompt, appliesTo: [...new Set(appliesTo)], isolated, ...(folder !== '' && { cwd: absolute(folder, `${at}.cwd`) }) };
 }
 
+function validateActiveHours(raw, at) {
+  if (raw === undefined || raw === null) return null;
+  if (!isObject(raw)) throw fail(`${at} must be an object`);
+  const { days, start, end } = raw;
+  if (!Array.isArray(days) || !days.length || days.some((d) => !Number.isInteger(d) || d < 1 || d > 7)) throw fail(`${at}.days must be a list of days from 1 (Monday) to 7 (Sunday)`);
+  if (typeof start !== 'string' || !CLOCK.test(start)) throw fail(`${at}.start must be a time such as 08:00`);
+  if (typeof end !== 'string' || !CLOCK.test(end)) throw fail(`${at}.end must be a time such as 18:00`);
+  if (start === end) throw fail(`${at} start and end must differ`);
+  return { days: [...new Set(days)].sort((a, b) => a - b), start, end };
+}
+
 function validateInbox(raw = {}) {
   if (!isObject(raw)) throw fail('inbox must be an object');
   const { github = {}, gitlab = {}, pollMinutes = 5 } = raw;
@@ -97,6 +108,7 @@ function validateInbox(raw = {}) {
     github: { enabled: flag(github.enabled, 'inbox.github.enabled', false) },
     gitlab: { enabled: flag(gitlab.enabled, 'inbox.gitlab.enabled', false), ...(host && { host }) },
     pollMinutes,
+    activeHours: validateActiveHours(raw.activeHours, 'inbox.activeHours'),
   };
 }
 
@@ -135,17 +147,6 @@ function validateSchedule(raw, i, seen, actions) {
   };
 }
 
-function validateActiveHours(raw) {
-  if (raw === undefined || raw === null) return null;
-  if (!isObject(raw)) throw fail('autoReview.activeHours must be an object');
-  const { days, start, end } = raw;
-  if (!Array.isArray(days) || !days.length || days.some((d) => !Number.isInteger(d) || d < 1 || d > 7)) throw fail('autoReview.activeHours.days must be a list of days from 1 (Monday) to 7 (Sunday)');
-  if (typeof start !== 'string' || !CLOCK.test(start)) throw fail('autoReview.activeHours.start must be a time such as 08:00');
-  if (typeof end !== 'string' || !CLOCK.test(end)) throw fail('autoReview.activeHours.end must be a time such as 18:00');
-  if (start === end) throw fail('autoReview.activeHours start and end must differ');
-  return { days: [...new Set(days)].sort((a, b) => a - b), start, end };
-}
-
 function validateAutoReview(raw = {}, actions) {
   if (!isObject(raw)) throw fail('autoReview must be an object');
   const enabled = flag(raw.enabled, 'autoReview.enabled', false);
@@ -165,7 +166,7 @@ function validateAutoReview(raw = {}, actions) {
     rereviewOnPush: flag(raw.rereviewOnPush, 'autoReview.rereviewOnPush', false),
     usageMax5h: limit(raw.usageMax5h, 'autoReview.usageMax5h'),
     usageMax7d: limit(raw.usageMax7d, 'autoReview.usageMax7d'),
-    activeHours: validateActiveHours(raw.activeHours),
+    activeHours: validateActiveHours(raw.activeHours, 'autoReview.activeHours'),
   };
 }
 

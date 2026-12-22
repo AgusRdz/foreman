@@ -1,6 +1,9 @@
+import { withinActiveHours } from '../active-hours.js';
+
 // Polls the enabled providers and keeps the last answer, so a page opening later sees it without waiting on a CLI.
-export function createInbox({ getConfig, getProviders, repos, onChange, onRefreshed = () => {}, now, setTimer = setTimeout, clearTimer = clearTimeout }) {
+export function createInbox({ getConfig, getProviders, repos, snoozed, findRenamed = async () => new Map(), isLocked = async () => false, onChange, onRefreshed = () => {}, now, setTimer = setTimeout, clearTimer = clearTimeout }) {
   let results = {};
+  let renamed = new Map();
   let refreshedAt = null;
   let refreshing = false;
   let running = null;
@@ -9,7 +12,11 @@ export function createInbox({ getConfig, getProviders, repos, onChange, onRefres
 
   function snapshot() {
     const items = Object.values(results).flatMap((r) => r.items)
-      .map((item) => ({ ...item, clone: repos.byRemote(item.remote) }))
+      .map((item) => {
+        const clone = repos.byRemote(item.remote);
+        const old = clone ? null : renamed.get(item.remote);
+        return { ...item, clone: clone ?? old ?? null, ...(old && { oldOrigin: true }), ...(snoozed?.has(item) && { snoozed: true }) };
+      })
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
     const errors = Object.fromEntries(Object.entries(results).filter(([, r]) => r.error).map(([source, r]) => [source, r.error]));
     return { items, errors, enabled: Object.keys(results), refreshedAt, refreshing };
@@ -18,22 +25,34 @@ export function createInbox({ getConfig, getProviders, repos, onChange, onRefres
   function schedule() {
     if (!started) return;
     clearTimer(timer);
-    timer = setTimer(() => { refresh(); }, getConfig().inbox.pollMinutes * 60_000);
+    timer = setTimer(tick, getConfig().inbox.pollMinutes * 60_000);
     timer.unref?.();
+  }
+
+  // With hours set, a poll outside them or behind a locked screen is skipped, and the next one looks again.
+  async function tick() {
+    const { activeHours } = getConfig().inbox;
+    if (activeHours && (!withinActiveHours(activeHours, new Date(now())) || await isLocked())) schedule();
+    else refresh();
   }
 
   async function run() {
     refreshing = true;
     onChange();
-    await repos.list().catch(() => {});
+    const clones = await repos.list().catch(() => []);
     const next = {};
-    await Promise.all(getProviders().map(async (provider) => {
+    const providers = getProviders();
+    await Promise.all(providers.map(async (provider) => {
       try {
         next[provider.source] = await provider.list();
       } catch (err) {
         next[provider.source] = { items: [], error: err.message };
       }
     }));
+    const items = Object.values(next).flatMap((r) => r.items);
+    renamed = await findRenamed(items, clones, Object.fromEntries(providers.map((p) => [p.source, p.projectId])));
+    // An item missing because its source failed may still be there, so its snooze stays.
+    if (!Object.values(next).some((r) => r.error)) snoozed?.keepOnly(items);
     results = next;
     refreshedAt = new Date(now()).toISOString();
     refreshing = false;
@@ -52,6 +71,12 @@ export function createInbox({ getConfig, getProviders, repos, onChange, onRefres
   return {
     snapshot,
     refresh,
+    snooze(url, on) {
+      const item = snapshot().items.find((i) => i.url === url && i.kind === 'review');
+      if (!item) throw Object.assign(new Error('not a review request in the inbox'), { status: 404 });
+      snoozed.set(item, on);
+      onChange();
+    },
     start() {
       started = true;
       return refresh();

@@ -115,6 +115,11 @@ export function createApp({ manager, changes, favorites, configStore, repos, inb
       return sendJson(res, 200, { ok: true });
     }
     if (pathname === '/api/launch') return sendJson(res, 201, await manager.launchAction(await jsonBody(req)));
+    if (pathname === '/api/inbox/snooze') {
+      const { url: itemUrl, snoozed } = await jsonBody(req);
+      inbox.snooze(itemUrl, snoozed === true);
+      return sendJson(res, 200, { ok: true });
+    }
     if (pathname === '/api/inbox/refresh') {
       await inbox.refresh();
       return sendJson(res, 200, inbox.snapshot());

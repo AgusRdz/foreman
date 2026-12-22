@@ -15,11 +15,14 @@ import { createHostLink } from './host-link.js';
 import { createRunner } from './inbox/exec.js';
 import { createInbox } from './inbox/index.js';
 import { createProviderSet } from './inbox/providers.js';
+import { createRenamed } from './inbox/renamed.js';
+import { createSnoozed } from './inbox/snoozed.js';
 import { createNotifier } from './notify.js';
 import { createRegistry } from './registry.js';
 import { createRepoIndex } from './repos.js';
 import { resolveExecutable } from './resolve.js';
 import { createScheduler } from './schedules.js';
+import { screenLocked } from './screen.js';
 import { createSessionManager } from './sessions.js';
 import { createTokenMeter } from './tokens.js';
 import { createUsageReader } from './usage.js';
@@ -49,6 +52,9 @@ const inbox = createInbox({
   getConfig: currentConfig,
   getProviders: () => providers.forConfig(currentConfig()),
   repos,
+  snoozed: createSnoozed(path.join(home, 'snoozed.json')),
+  findRenamed: createRenamed(path.join(home, 'project-ids.json')),
+  isLocked: screenLocked,
   onChange: () => app?.broadcastInbox(),
   onRefreshed: () => autoReview.evaluate().catch(report('auto-review')),
   now: Date.now,

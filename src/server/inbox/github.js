@@ -4,17 +4,25 @@ import { cleanItemFields, listKinds, parseJson } from './item.js';
 const SEARCH = { review: 'review-requested:@me', mine: 'author:@me' };
 const CI = { SUCCESS: 'success', FAILURE: 'failed', ERROR: 'failed', PENDING: 'running', EXPECTED: 'running' };
 
-const query = (kind) => `query { search(query: "is:pr is:open ${SEARCH[kind]} archived:false", type: ISSUE, first: 50) { nodes { ... on PullRequest {
-  number title url isDraft updatedAt headRefOid repository { nameWithOwner } author { login }
+const query = (kind) => `query { viewer { login } search(query: "is:pr is:open ${SEARCH[kind]} archived:false", type: ISSUE, first: 50) { nodes { ... on PullRequest {
+  number title url isDraft updatedAt headRefOid mergeable repository { nameWithOwner databaseId } author { login }
+  viewerLatestReview { state } latestOpinionatedReviews(first: 20) { nodes { state author { login } } }
   commits(last: 1) { nodes { commit { statusCheckRollup { state } } } } } } } }`;
 
-function toItem(kind, node) {
+const MY_REVIEW = { APPROVED: 'approved', CHANGES_REQUESTED: 'changes', COMMENTED: 'commented', PENDING: 'started', DISMISSED: 'removed' };
+
+function toItem(kind, node, me) {
   const fields = cleanItemFields({ key: String(node?.number), url: node?.url, repo: node?.repository?.nameWithOwner, title: node?.title });
   if (!fields) return null;
+  const reviews = (node.latestOpinionatedReviews?.nodes ?? []).filter(Boolean);
   return {
     source: 'github', kind, key: fields.key, title: fields.title, url: fields.url, repo: fields.repo, remote: normalizeRemote(`https://github.com/${fields.repo}`),
     author: node.author?.login ?? '', draft: node.isDraft === true, updatedAt: node.updatedAt, headSha: node.headRefOid,
     ci: CI[node.commits?.nodes?.[0]?.commit?.statusCheckRollup?.state] ?? 'none',
+    projectId: String(node.repository.databaseId ?? ''), conflicts: node.mergeable === 'CONFLICTING',
+    approvals: { given: reviews.filter((r) => r.state === 'APPROVED').length, required: null },
+    changesRequested: reviews.some((r) => r.state === 'CHANGES_REQUESTED' && r.author?.login !== me),
+    myReview: kind === 'review' ? MY_REVIEW[node.viewerLatestReview?.state] ?? 'none' : null,
   };
 }
 
@@ -22,7 +30,15 @@ export function createGithubProvider({ run }) {
   async function fetchKind(kind) {
     const payload = parseJson(await run('gh', ['api', 'graphql', '-f', `query=${query(kind)}`]), 'gh');
     if (!payload.data && payload.errors?.length) throw new Error(String(payload.errors[0].message));
-    return (payload.data?.search?.nodes ?? []).map((node) => toItem(kind, node)).filter(Boolean);
+    return (payload.data?.search?.nodes ?? []).map((node) => toItem(kind, node, payload.data?.viewer?.login)).filter(Boolean);
   }
-  return { source: 'github', list: () => listKinds(fetchKind) };
+  return {
+    source: 'github',
+    list: () => listKinds(fetchKind),
+    async projectId(path) {
+      const { id } = parseJson(await run('gh', ['api', `repos/${path}`]), 'gh');
+      if (!id) throw new Error('gh returned no repository id');
+      return id;
+    },
+  };
 }

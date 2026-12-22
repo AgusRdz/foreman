@@ -2,7 +2,7 @@ import { api } from './api.js';
 import { autoReviewSection } from './auto-review-settings.js';
 import { el } from './dom.js';
 import { openFolderChooser } from './folder-chooser.js';
-import { check, field, panel, select, text } from './form.js';
+import { activeHours, check, field, panel, select, text } from './form.js';
 import { createHealthSection } from './health-settings.js';
 import { clonesUnder } from './model.js';
 import { createSchedulesSection } from './schedules-settings.js';
@@ -145,7 +145,8 @@ export function createSettings(root, { folderDialog, onSaved, onTheme }) {
       field('GitLab host (empty for gitlab.com)', text(() => draft.inbox.gitlab.host, (v) => { draft.inbox.gitlab.host = v; }, { placeholder: 'git.example.org' })),
       field('Poll every (minutes)', el('input', {
         type: 'number', min: 1, max: 1440, value: draft.inbox.pollMinutes, oninput: (ev) => { draft.inbox.pollMinutes = Number(ev.target.value); },
-      }))),
+      })),
+      ...activeHours('Refresh by itself only during these hours, and not while the screen is locked', draft.inbox, render)),
     health.node,
     panel('Port', null,
       field('Server port (empty for 7430)', el('input', {

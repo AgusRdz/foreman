@@ -35,6 +35,13 @@ export async function listKinds(fetchKind) {
   };
 }
 
+export async function eachLimit(list, limit, fn) {
+  const queue = [...list];
+  await Promise.all(Array.from({ length: Math.min(limit, queue.length) }, async () => {
+    while (queue.length) await fn(queue.shift());
+  }));
+}
+
 export function parseJson(text, source) {
   try {
     return JSON.parse(text);

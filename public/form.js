@@ -14,6 +14,23 @@ export const number = (get, set, props = {}) => el('input', {
   type: 'number', value: get() ?? '', oninput: (ev) => set(ev.target.value === '' ? null : Number(ev.target.value)), ...props,
 });
 
+const DAYS = [[1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu'], [5, 'Fri'], [6, 'Sat'], [7, 'Sun']];
+const WORKWEEK = { days: [1, 2, 3, 4, 5], start: '08:00', end: '18:00' };
+
+// A checkbox that turns holder.activeHours on, and the days and times under it.
+export function activeHours(label, holder, render) {
+  const hours = holder.activeHours;
+  const time = (name) => text(() => hours[name], (v) => { hours[name] = v; }, { type: 'time' });
+  return [
+    check(label, () => Boolean(hours), (on) => { holder.activeHours = on ? structuredClone(WORKWEEK) : null; render(); }),
+    hours && el('div', {},
+      el('div', { class: 'row' }, DAYS.map(([day, name]) => check(name, () => hours.days.includes(day), (on) => {
+        hours.days = on ? [...hours.days, day].sort((x, y) => x - y) : hours.days.filter((d) => d !== day);
+      }))),
+      el('div', { class: 'row' }, field('From', time('start')), field('Until', time('end')))),
+  ];
+}
+
 // Options are [value, label] pairs; the current value is marked selected, since a select's value cannot be set before its options exist.
 export const select = (options, current, set, props = {}) => el('select', { onchange: (ev) => set(ev.target.value), ...props },
   options.map(([value, label]) => el('option', { value, selected: value === current }, label)));
