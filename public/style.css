@@ -27,6 +27,47 @@
   --idle: #6b6256; --working: #1f5f8b; --waiting: #8a4108; --starting: #6b3fa0; --ended: #7a7064; --ok: #2f6b2f; --bad: #a3281f;
   --shadow: rgba(60, 40, 10, .25); --scrim: rgba(40, 30, 10, .4);
 }
+/* The Harmonia palettes come from https://github.com/AgusRdz/harmonia-terminal, ANSI colors included. */
+:root[data-theme="moonlit"] {
+  color-scheme: dark;
+  --bg: #1a1b26; --panel: #1e1f2a; --text: #d0d0e0; --muted: #969eb4; --line: #2c2e40; --accent: #85a7e5; --selected: #283650;
+  --on-accent: #1a1b26; --on-pill: #1a1b26;
+  --term-bg: #1a1b26; --term-fg: #d0d0e0; --term-cursor: #d0d0e0; --term-selection: #283650;
+  --idle: #8992aa; --working: #a5d8f7; --waiting: #f9d79f; --starting: #c574dd; --ended: #7d81a2; --ok: #a3d9a5; --bad: #ec7279;
+  --shadow: rgba(0, 0, 0, .6); --scrim: rgba(0, 0, 0, .65);
+  --ansi-black: #2e2f3a; --ansi-red: #ec7279; --ansi-green: #a3d9a5; --ansi-yellow: #e0a96d; --ansi-blue: #5b8fc7; --ansi-magenta: #c574dd; --ansi-cyan: #6ebbdd; --ansi-white: #d0d0e0;
+  --ansi-bright-black: #7c829e; --ansi-bright-red: #ec8a8f; --ansi-bright-green: #b0dcae; --ansi-bright-yellow: #f0c685; --ansi-bright-blue: #6f8fcc; --ansi-bright-magenta: #d995ed; --ansi-bright-cyan: #8bd4e9; --ansi-bright-white: #d1d1d1;
+}
+:root[data-theme="aurora"] {
+  color-scheme: dark;
+  --bg: #1d1c28; --panel: #1b1a27; --text: #e6e6f0; --muted: #8f97af; --line: #2c2c3c; --accent: #e8a2c8; --selected: #2f2e45;
+  --on-accent: #1d1c28; --on-pill: #1d1c28;
+  --term-bg: #1d1c28; --term-fg: #e6e6f0; --term-cursor: #e6e6f0; --term-selection: #2f2e45;
+  --idle: #8a93ac; --working: #a5d8f7; --waiting: #f9d79f; --starting: #e8a2c8; --ended: #7e83a1; --ok: #b0e3c5; --bad: #f7a3a8;
+  --shadow: rgba(0, 0, 0, .6); --scrim: rgba(0, 0, 0, .65);
+  --ansi-black: #2e2f3a; --ansi-red: #f7a3a8; --ansi-green: #b0e3c5; --ansi-yellow: #f9d79f; --ansi-blue: #a5d8f7; --ansi-magenta: #e8a2c8; --ansi-cyan: #9fdde3; --ansi-white: #e8e8f0;
+  --ansi-bright-black: #7f839e; --ansi-bright-red: #f5b2b7; --ansi-bright-green: #c1eed3; --ansi-bright-yellow: #fde4b2; --ansi-bright-blue: #b8e3fb; --ansi-bright-magenta: #f0b4d6; --ansi-bright-cyan: #b4e9ed; --ansi-bright-white: #e7e6e6;
+}
+:root[data-theme="noir"] {
+  color-scheme: dark;
+  --bg: #14121a; --panel: #181624; --text: #d0d0e0; --muted: #868ea6; --line: #2a2840; --accent: #b88ce8; --selected: #2b2440;
+  --on-accent: #14121a; --on-pill: #14121a;
+  --term-bg: #14121a; --term-fg: #d0d0e0; --term-cursor: #d0d0e0; --term-selection: #2b2440;
+  --idle: #828ba3; --working: #b8bdf0; --waiting: #e0a96d; --starting: #bba0f5; --ended: #777b9b; --ok: #a8e0d2; --bad: #ec7279;
+  --shadow: rgba(0, 0, 0, .6); --scrim: rgba(0, 0, 0, .65);
+  --ansi-black: #2a2b36; --ansi-red: #ec7279; --ansi-green: #9fd6d1; --ansi-yellow: #d4aa76; --ansi-blue: #7ea8e6; --ansi-magenta: #bba0f5; --ansi-cyan: #88c6c3; --ansi-white: #d0d0e0;
+  --ansi-bright-black: #767c98; --ansi-bright-red: #ec8a8f; --ansi-bright-green: #a4dbd7; --ansi-bright-yellow: #e3bb86; --ansi-bright-blue: #9cc7ff; --ansi-bright-magenta: #caa7f2; --ansi-bright-cyan: #a1dbde; --ansi-bright-white: #d1d1d1;
+}
+:root[data-theme="daybreak"] {
+  color-scheme: light;
+  --bg: #eceef1; --panel: #f4f5f8; --text: #2d2d2d; --muted: #60656e; --line: #d0d3d6; --accent: #1a4e95; --selected: #dde3f4;
+  --on-accent: #ffffff; --on-pill: #ffffff;
+  --term-bg: #eceef1; --term-fg: #2d2d2d; --term-cursor: #2d2d2d; --term-selection: #d5dbe6;
+  --idle: #61666f; --working: #115380; --waiting: #744400; --starting: #9b43c6; --ended: #686c76; --ok: #26592e; --bad: #c8323b;
+  --shadow: rgba(0, 0, 0, .25); --scrim: rgba(0, 0, 0, .45);
+  --ansi-black: #9fa6b2; --ansi-red: #c8323b; --ansi-green: #3c7944; --ansi-yellow: #8e642c; --ansi-blue: #386cb5; --ansi-magenta: #9b43c6; --ansi-cyan: #2a70a9; --ansi-white: #3a3a3a;
+  --ansi-bright-black: #666d75; --ansi-bright-red: #a52930; --ansi-bright-green: #2a6439; --ansi-bright-yellow: #785030; --ansi-bright-blue: #2f5b8a; --ansi-bright-magenta: #8133a9; --ansi-bright-cyan: #355991; --ansi-bright-white: #2d2d2d;
+}
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body { display: flex; flex-direction: column; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, sans-serif; }

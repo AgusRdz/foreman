@@ -6,9 +6,10 @@ import { THEMES } from '../public/themes.js';
 
 const read = (name) => fs.readFileSync(new URL(`../public/${name}`, import.meta.url), 'utf8');
 const css = read('style.css');
+const template = read('theme-template.css');
 
 const PALETTE_BLOCK = /:root(?:\[data-theme="(\w+)"\])?\s*\{([^}]*)\}/g;
-const palettes = [...css.matchAll(PALETTE_BLOCK)].map(([, theme, body]) => ({ theme: theme ?? 'base', body }));
+const palettes = [...`${css}${template}`.matchAll(PALETTE_BLOCK)].map(([, theme, body]) => ({ theme: theme ?? 'base', body }));
 const varsOf = (body) => Object.fromEntries([...body.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [name, value.trim()]));
 const LIGHT_DARK = /^light-dark\(\s*(#\w+|rgba?\([^)]*\))\s*,\s*(#\w+|rgba?\([^)]*\))\s*\)$/;
 
@@ -34,7 +35,13 @@ const contrast = (a, b) => { const [hi, lo] = [luminance(a), luminance(b)].sort(
 const mix = (fg, bg, share) => `#${channels(fg).map((c, i) => Math.round(c * share + channels(bg)[i] * (1 - share)).toString(16).padStart(2, '0')).join('')}`;
 
 // "light" and "dark" are one palette each; "system" shows either, so both must hold.
-const VARIANTS = [['system', 'light'], ['system', 'dark'], ['light', 'light'], ['dark', 'dark'], ['dusk', 'dark'], ['paper', 'light']];
+const VARIANTS = [
+  ['system', 'light'], ['system', 'dark'], ['light', 'light'], ['dark', 'dark'], ['dusk', 'dark'], ['paper', 'light'],
+  ['moonlit', 'dark'], ['aurora', 'dark'], ['noir', 'dark'], ['daybreak', 'light'], ['custom', 'dark'],
+];
+
+const WITH_ANSI = ['moonlit', 'aurora', 'noir', 'daybreak', 'custom'];
+const ANSI = ['black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white'];
 
 test('every theme the settings accept has a palette in the stylesheet, and the page offers the same list', () => {
   assert.deepEqual(THEMES.map(([id]) => id), CONFIG_THEMES);
@@ -43,7 +50,7 @@ test('every theme the settings accept has a palette in the stylesheet, and the p
 
 test('a theme with its own palette defines every color of the base one', () => {
   const base = Object.keys(varsOf(palettes.find((p) => p.theme === 'base').body)).filter((n) => n.startsWith('--'));
-  for (const id of ['dusk', 'paper']) {
+  for (const id of ['dusk', 'paper', ...WITH_ANSI]) {
     const own = varsOf(palettes.find((p) => p.theme === id).body);
     assert.deepEqual(base.filter((n) => !(n in own)), [], id);
   }
@@ -68,6 +75,16 @@ test('body text, muted text, links, buttons, pills, warnings, CI tags and the te
     }
     const hovered = mix(c['--text'], c['--accent'], 0.15);
     assert.ok(contrast(c['--on-accent'], hovered) >= 4.5, `${id}/${scheme} primary button text on hover: ${contrast(c['--on-accent'], hovered).toFixed(2)}`);
+  }
+});
+
+test('the Harmonia themes and the template set all 16 ANSI colors, readable on the terminal background except black', () => {
+  for (const id of WITH_ANSI) {
+    const own = varsOf(palettes.find((p) => p.theme === id).body);
+    for (const name of [...ANSI, ...ANSI.map((n) => `bright-${n}`)]) {
+      assert.ok(own[`--ansi-${name}`], `${id} ${name}`);
+      if (name !== 'black') assert.ok(contrast(own[`--ansi-${name}`], own['--term-bg']) >= 4.5, `${id} ${name}`);
+    }
   }
 });
 

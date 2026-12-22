@@ -91,10 +91,31 @@ changed elsewhere asks you to reload first.
   how many rounds per pull request, whether to review again when the author pushes after your review, pause above a 5-hour or
   7-day usage percentage, and optional active hours by weekday. A head already reviewed is written to
   `~/.foreman/auto-review.json` and never launched twice.
-- **Appearance**: System (follows the OS), Light, Dark, Dusk or Paper. It applies at once, terminal included; Save keeps it.
+- **Appearance**: System (follows the OS), Light, Dark, Dusk, Paper, four themes from
+  [Harmonia](https://github.com/AgusRdz/harmonia-terminal) (Moonlit, Aurora, Noir and the light Daybreak), or Custom, [your own
+  colors](#custom-theme). It applies at once, terminal included; Save keeps it.
 - **Integrations**: turns GitHub (`gh`) and GitLab (`glab`, with an optional self-hosted host name) on and sets how often to
   poll (items with a local clone get the action buttons); the Health checklist, the same as `npm run doctor`, plus whether
   autostart is installed and the command to change it; and the server port, which takes effect after a restart.
+
+## Custom theme
+
+1. Copy the template, [`public/theme-template.css`](public/theme-template.css), to `~/.foreman/theme.css`. From the foreman
+   folder:
+
+   ```sh
+   cp public/theme-template.css ~/.foreman/theme.css
+   ```
+
+2. Change the colors in the copy. Each line says what it colors: the page, the session states, the terminal and its 16 ANSI
+   colors. Keep the `:root[data-theme="custom"]` line as it is, and set `color-scheme` to `light` for a light theme.
+3. Reload the page, pick **Custom** under Settings, Appearance, and press Save.
+
+After each later edit, reload the page. Without a `theme.css`, Custom shows the template as it is, which is Harmonia Moonlit. An
+ANSI color you delete goes back to the terminal's default, and any other goes back to the Light or Dark theme.
+
+For readable text, aim for a contrast of 4.5:1 or more: `--text`, `--muted` and `--accent` on `--bg`, `--panel` and `--selected`;
+`--on-accent` on `--accent`; `--on-pill` on each state color; and `--term-fg` on `--term-bg` and `--term-selection`.
 
 ## Autostart on Windows
 

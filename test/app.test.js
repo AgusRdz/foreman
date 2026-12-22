@@ -223,6 +223,16 @@ test('GET /api/folders lists the visible subfolders of a folder with its parent,
   s.stop();
 });
 
+test('GET /theme.css is the template until the foreman home has a theme.css of its own', async () => {
+  const s = await start();
+  fs.writeFileSync(path.join(publicDir, 'theme-template.css'), '/* template */');
+  const get = async () => (await s.call('GET', '/theme.css')).text();
+  assert.equal(await get(), '/* template */');
+  fs.writeFileSync(path.join(s.home, 'theme.css'), '/* mine */');
+  assert.equal(await get(), '/* mine */');
+  s.stop();
+});
+
 test('GET /api/config returns the config with its version, and a problem when the file was unusable', async () => {
   const s = await start();
   assert.deepEqual(await (await s.call('GET', '/api/config')).json(), { roots: [], actions: [], version: 'v1' });

@@ -7,7 +7,7 @@ import { cronProblem } from './schedules.js';
 
 export const KINDS = ['github-review', 'github-mine', 'gitlab-review', 'gitlab-mine'];
 
-export const THEMES = ['system', 'light', 'dark', 'dusk', 'paper'];
+export const THEMES = ['system', 'light', 'dark', 'dusk', 'paper', 'moonlit', 'aurora', 'noir', 'daybreak', 'custom'];
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const HOST = /^[a-z0-9][a-z0-9.-]*(:\d{1,5})?$/i;

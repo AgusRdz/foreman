@@ -1,0 +1,53 @@
+/* Custom theme template. Copy this file to ~/.foreman/theme.css, change the colors there and reload the page.
+   Pick "Custom" under Settings, Appearance. Keep the selector on the next line as it is. */
+:root[data-theme="custom"] {
+  color-scheme: dark; /* dark or light: scrollbars and form controls, and what a color you delete falls back to */
+
+  /* Page */
+  --bg: #1a1b26; /* page background */
+  --panel: #1e1f2a; /* header, cards, dialogs and buttons */
+  --text: #d0d0e0; /* main text */
+  --muted: #969eb4; /* secondary text */
+  --line: #2c2e40; /* borders */
+  --accent: #85a7e5; /* links, main buttons and the logo */
+  --selected: #283650; /* selected card and pressed filters */
+  --on-accent: #1a1b26; /* text on --accent */
+  --on-pill: #1a1b26; /* text on the state colors below */
+
+  /* Session states and results */
+  --idle: #8992aa; /* idle session */
+  --working: #a5d8f7; /* working session */
+  --waiting: #f9d79f; /* session waiting for you, warnings */
+  --starting: #c574dd; /* starting session */
+  --ended: #7d81a2; /* ended session */
+  --ok: #a3d9a5; /* passed */
+  --bad: #ec7279; /* failed */
+
+  /* Terminal */
+  --term-bg: #1a1b26; /* background */
+  --term-fg: #d0d0e0; /* text */
+  --term-cursor: #d0d0e0; /* cursor */
+  --term-selection: #283650; /* selected text */
+
+  /* Behind dialogs */
+  --shadow: rgba(0, 0, 0, .6);
+  --scrim: rgba(0, 0, 0, .65);
+
+  /* The 16 ANSI colors programs print with. Optional: delete one to use the terminal's default. */
+  --ansi-black: #2e2f3a;
+  --ansi-red: #ec7279;
+  --ansi-green: #a3d9a5;
+  --ansi-yellow: #e0a96d;
+  --ansi-blue: #5b8fc7;
+  --ansi-magenta: #c574dd;
+  --ansi-cyan: #6ebbdd;
+  --ansi-white: #d0d0e0;
+  --ansi-bright-black: #7c829e;
+  --ansi-bright-red: #ec8a8f;
+  --ansi-bright-green: #b0dcae;
+  --ansi-bright-yellow: #f0c685;
+  --ansi-bright-blue: #6f8fcc;
+  --ansi-bright-magenta: #d995ed;
+  --ansi-bright-cyan: #8bd4e9;
+  --ansi-bright-white: #d1d1d1;
+}

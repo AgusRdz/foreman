@@ -91,6 +91,10 @@ export function createApp({ manager, configStore, repos, inbox, scheduler, autoR
       if (pathname === '/api/auto-review') return sendJson(res, 200, autoReview.status());
       const runs = SCHEDULE_RUNS.exec(pathname);
       if (runs) return sendRuns(res, runs[1], runs[2]);
+      if (pathname === '/theme.css') {
+        const custom = path.join(home, 'theme.css');
+        return sendFile(res, fs.existsSync(custom) ? custom : path.join(publicDir, 'theme-template.css'));
+      }
       const name = pathname === '/' ? 'index.html' : pathname.slice(1);
       if (PUBLIC_FILES.has(name)) return sendFile(res, path.join(publicDir, name));
       if (Object.hasOwn(vendor, pathname)) return sendFile(res, vendor[pathname]);
