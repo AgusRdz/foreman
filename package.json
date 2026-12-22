@@ -8,6 +8,7 @@
     "node": ">=22"
   },
   "scripts": {
+    "postinstall": "node scripts/fix-spawn-helper.js",
     "start": "node src/server/index.js",
     "stop": "node scripts/stop.js",
     "install-hooks": "node scripts/install-hooks.js",
