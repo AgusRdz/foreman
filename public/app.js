@@ -6,7 +6,7 @@ import { createInbox } from './inbox.js';
 import { icon } from './icons.js';
 import { clipboardActionOf, shortcutOf } from './keys.js';
 import { cardTitle, itemKey, keyOnlyActions, kindOf, needsKey, nextWaiting, soundEvent, stateCounts } from './model.js';
-import { openNewSession } from './new-session.js';
+import { busyButtons, openNewSession } from './new-session.js';
 import { openPalette } from './palette.js';
 import { listedSessions, renderSessions } from './sessions-list.js';
 import { createSettings } from './settings.js';
@@ -33,9 +33,9 @@ let inboxSnapshot = { items: [], errors: {}, enabled: [], refreshedAt: null, ref
 let autoReviewStatus = null;
 const toaster = createToaster($('toasts'));
 
-function showError(message) {
+function showError(message, buttons = []) {
   $('error').hidden = !message;
-  $('error').textContent = message ?? '';
+  $('error').replaceChildren(message ?? '', ...buttons);
 }
 
 const guard = (fn) => async (...args) => {
@@ -167,7 +167,7 @@ async function untilEnded(id) {
 const inbox = createInbox($('inbox-view'), {
   onRefresh: guard(() => api('POST', '/api/inbox/refresh')),
   onShow: (id) => select(id),
-  onLaunch: guard((action, { key, url, repo, title, clone }) => launch({ action: action.id, item: { key, url, repo, title }, repo: clone })),
+  onLaunch: guard((action, { key, url, repo, title, clone }) => launchItem({ action: action.id, item: { key, url, repo, title }, repo: clone })),
 });
 
 const settings = createSettings($('settings-view'), {
@@ -250,14 +250,25 @@ async function launch(body) {
   select(created.id);
 }
 
+async function launchItem(body) {
+  try {
+    await launch(body);
+  } catch (err) {
+    if (!err.session) throw err;
+    showError(err.message, busyButtons(err, { onShow: (id) => { showError(null); select(id); }, onWorktree: guard(() => launchItem({ ...body, worktree: true })) }));
+  }
+}
+
 const openNew = guard(async (action) => {
   const repos = await api('GET', '/api/repos?refresh=1');
   openNewSession($('new-dialog'), {
     repos, roots: config.roots, actions: config.actions, action,
-    async onLaunch({ path, action, key, name, folder }) {
-      const created = action && !folder
-        ? await api('POST', '/api/launch', { action: action.id, repo: path, ...(needsKey(action) && { key }), ...(name && { name }), ...terminalSize() })
-        : await api('POST', '/api/sessions', { cwd: path, ...(name && { name }), ...terminalSize() });
+    onShow: select,
+    onFavorite: (path, favorite) => api('POST', '/api/repos/favorite', { path, favorite }),
+    async onLaunch({ path, action, key, name, worktree }) {
+      const created = action
+        ? await api('POST', '/api/launch', { action: action.id, repo: path, worktree, ...(needsKey(action) && { key }), ...(name && { name }), ...terminalSize() })
+        : await api('POST', '/api/sessions', { cwd: path, worktree, ...(name && { name }), ...terminalSize() });
       select(created.id);
     },
   });

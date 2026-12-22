@@ -70,7 +70,7 @@ function validateRoots(input) {
 function validateAction(raw, i, seen) {
   const at = `actions[${i}]`;
   if (!isObject(raw)) throw fail(`${at} must be an object`);
-  const { id, label, prompt, appliesTo, isolated } = raw;
+  const { id, label, prompt, appliesTo, isolated, cwd = '' } = raw;
   if (typeof id !== 'string' || !SLUG.test(id)) throw fail(`${at}.id must be a slug of a-z, 0-9 and "-", up to 40 characters`);
   if (seen.has(id)) throw fail(`${at}.id is a duplicate: ${id}`);
   seen.add(id);
@@ -81,7 +81,8 @@ function validateAction(raw, i, seen) {
   if (unknown) throw fail(`${at}.prompt has an unknown placeholder {${unknown}}; use {key}, {url}, {repo} or {title}`);
   if (!Array.isArray(appliesTo) || appliesTo.some((k) => !KINDS.includes(k))) throw fail(`${at}.appliesTo must be a list of ${KINDS.join(', ')}`);
   if (typeof isolated !== 'boolean') throw fail(`${at}.isolated must be true or false`);
-  return { id, label: label.trim(), prompt, appliesTo: [...new Set(appliesTo)], isolated };
+  const folder = typeof cwd === 'string' ? expandHome(cwd.trim()) : cwd;
+  return { id, label: label.trim(), prompt, appliesTo: [...new Set(appliesTo)], isolated, ...(folder !== '' && { cwd: absolute(folder, `${at}.cwd`) }) };
 }
 
 function validateInbox(raw = {}) {
@@ -105,7 +106,7 @@ function validateRun(raw, at, actions) {
     const action = actions.find((a) => a.id === raw.action);
     if (!action) throw fail(`${at}.run.action is not an action: ${raw.action}`);
     if (placeholdersOf(action.prompt).length) throw fail(`${at}.run.action ${action.id} uses placeholders such as {key} that only an inbox item can fill`);
-    return { type: 'action', action: action.id, repo: absolute(raw.repo, `${at}.run.repo`) };
+    return { type: 'action', action: action.id, ...((raw.repo || !action.cwd) && { repo: absolute(raw.repo, `${at}.run.repo`) }) };
   }
   if (raw.type === 'command') {
     if (typeof raw.command !== 'string' || !raw.command.trim() || raw.command.length > COMMAND_MAX) throw fail(`${at}.run.command is required, up to ${COMMAND_MAX} characters`);

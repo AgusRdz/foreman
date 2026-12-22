@@ -41,6 +41,17 @@ test('notifications are on by default, and a sound must be one the page offers',
   bad({ notifications: { system: 'yes' } }, /notifications\.system/);
 });
 
+test('an action may have its own folder, and then a schedule that runs it needs no repository', () => {
+  const plain = action({ prompt: 'Tidy', cwd: '~/notes' });
+  const schedule = { id: 's', label: 'S', cron: '0 9 * * *', run: { type: 'action', action: 'review' } };
+  const saved = validateConfig({ actions: [plain], schedules: [schedule] });
+  assert.equal(saved.actions[0].cwd, path.join(os.homedir(), 'notes'));
+  assert.deepEqual(saved.schedules[0].run, { type: 'action', action: 'review' });
+  assert.equal('cwd' in validateConfig({ actions: [action({ cwd: ' ' })] }).actions[0], false);
+  bad({ actions: [action({ cwd: 'notes' })] }, /actions\[0\]\.cwd/);
+  bad({ actions: [action({ prompt: 'Tidy' })], schedules: [schedule] }, /run\.repo/);
+});
+
 test('the theme is one of the known ones and defaults to following the system', () => {
   assert.equal(defaultConfig().theme, 'system');
   assert.equal(validateConfig({}).theme, 'system');

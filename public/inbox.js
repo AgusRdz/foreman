@@ -23,7 +23,7 @@ export function createInbox(root, { onRefresh, onLaunch, onShow }) {
 
   function itemRow(item) {
     const { actions, sessions } = state;
-    const available = item.clone ? actionsFor(actions, item) : [];
+    const available = actionsFor(actions, item).filter((a) => item.clone || a.cwd);
     const buttons = available.map((action, i) => {
       const running = sessionFor(sessions, item, action);
       if (running) return el('button', { type: 'button', class: 'btn sm', onclick: () => onShow(running.id) }, 'Show session');

@@ -252,6 +252,11 @@ dialog::backdrop { background: var(--scrim); }
 .folder-up { margin: 8px 0; }
 .repo-list .note { margin: 0; padding: 8px 10px; }
 .repo-row { display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 6px 10px; text-align: left; border: 0; border-left: 2px solid transparent; border-radius: 0; background: transparent; }
+.repo-line { display: flex; align-items: center; }
+.repo-line.at { background: var(--selected); }
+.repo-line .repo-row { flex: 1; min-width: 0; }
+.star { padding: 4px 10px; border: 0; background: transparent; color: var(--muted); }
+.star.on { color: var(--waiting); }
 .repo-row:hover { background: var(--selected); }
 .repo-row.chosen { background: var(--selected); border-left-color: var(--accent); }
 .repo-row .name { flex: none; }

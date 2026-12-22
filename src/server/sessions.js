@@ -4,12 +4,13 @@ import { applyExit, applyHookEvent } from './state.js';
 import { stamp } from '../stamp.js';
 import { launchPlan } from './actions.js';
 import { newSessionArgs, resumeArgs, sessionEnv } from './launch.js';
+import { excludeWorktrees, freeWorktree, isCheckout } from './worktrees.js';
 
 const PROMPT_MAX = 2000;
 const TITLE_PROMPT_MAX = 60;
 const NAME_MAX = 80;
 
-const fail = (status, message) => Object.assign(new Error(message), { status });
+const fail = (status, message, more) => Object.assign(new Error(message), { status, ...more });
 
 const isDim = (n) => Number.isInteger(n) && n > 0 && n <= 1000;
 // The page's size travels with the request: a resize sent before the pty exists is lost, and claude draws its first
@@ -65,15 +66,15 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
     await host.spawn({ id: session.id, file, args, cwd, env: sessionEnv(env, session.id, port), ...sizeOf(size) });
   }
 
-  async function start({ cwd, prompt, size, extra }) {
+  async function start({ id = newId(), cwd, prompt, size, extra }) {
     const resolved = existingDirectory(cwd);
-    const id = newId();
     let args;
     try {
       args = newSessionArgs(id, prompt, extra?.worktree);
     } catch (err) {
       throw fail(400, err.message);
     }
+    if (extra?.worktree) excludeWorktrees(resolved);
     const text = typeof prompt === 'string' ? prompt.trim().slice(0, PROMPT_MAX) : '';
     const session = { id, cwd: resolved, ...(text && { prompt: text }), ...extra, state: 'starting', createdAt: new Date(now()).toISOString() };
     // Registered before the spawn: claude's first hook can arrive before the spawn is acknowledged.
@@ -88,31 +89,44 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
     return view(session);
   }
 
-  // One checkout holds one working session: an action without a worktree waits until the repo is free.
+  const liveIn = (dir) => registry.all().filter((s) => isLive(s) && samePath(s.cwd, dir));
+
+  function newWorktree(dir, name) {
+    if (!isCheckout(dir)) throw fail(400, `a worktree needs a git repository: ${dir}`);
+    return freeWorktree(dir, name, liveIn(dir).map((s) => s.worktree));
+  }
+
+  // One checkout holds one working session: an action without a worktree waits until the repo is free. The refusal names
+  // the session in the way, and whether a worktree could go around it.
   async function launchPlanned(plan, repo, size, name) {
-    const resolved = existingDirectory(repo);
-    const here = registry.all().filter((s) => isLive(s) && samePath(s.cwd, resolved));
-    if (!plan.worktree && here.some((s) => !s.worktree)) throw fail(409, `${resolved} already has a live session; finish it or use an isolated action`);
-    if (here.some((s) => s.worktree === plan.worktree)) throw fail(409, `worktree ${plan.worktree} is already in use by a live session`);
+    const resolved = existingDirectory(plan.action.cwd ?? repo);
+    const here = liveIn(resolved);
+    const holder = here.find((s) => !s.worktree);
+    const worktree = plan.worktree && !plan.action.isolated ? newWorktree(resolved, plan.worktree) : plan.worktree;
+    if (!worktree && holder) throw fail(409, `${resolved} already has a live session`, { session: holder.id, worktree: isCheckout(resolved) });
+    const same = here.find((s) => s.worktree && s.worktree === worktree);
+    if (same) throw fail(409, `worktree ${worktree} is already in use by a live session`, { session: same.id });
     return start({
       cwd: resolved, prompt: plan.prompt, size,
-      extra: { ...(name && { name }), action: plan.action.id, key: plan.key, repo: plan.repo ?? path.basename(resolved), ...(plan.worktree && { worktree: plan.worktree }) },
+      extra: { ...(name && { name }), action: plan.action.id, key: plan.key, repo: plan.repo ?? path.basename(resolved), ...(worktree && { worktree }) },
     });
   }
 
   return {
     list: () => registry.all().map(view),
 
-    async create({ cwd, prompt, name, cols, rows }) {
+    async create({ cwd, prompt, name, worktree, cols, rows }) {
       const clean = cleanName(name);
-      return start({ cwd, prompt, size: { cols, rows }, extra: clean ? { name: clean } : undefined });
+      const id = newId();
+      const own = worktree === true && newWorktree(existingDirectory(cwd), `session-${id.slice(0, 8)}`);
+      return start({ id, cwd, prompt, size: { cols, rows }, extra: { ...(clean && { name: clean }), ...(own && { worktree: own }) } });
     },
 
     // With neither an item nor a key only a prompt without placeholders can run; it is stamped like a scheduled launch.
-    async launchAction({ action, item, key, repo, name, cols, rows }) {
+    async launchAction({ action, item, key, repo, name, worktree, cols, rows }) {
       const clean = cleanName(name);
       const suffix = item === undefined && key === undefined ? stamp(new Date(now())) : undefined;
-      return launchPlanned(launchPlan({ actions: getConfig().actions, action, item, key, suffix }), repo, { cols, rows }, clean);
+      return launchPlanned(launchPlan({ actions: getConfig().actions, action, item, key, suffix, inWorktree: worktree === true }), repo, { cols, rows }, clean);
     },
 
     async launchScheduled({ action, repo }) {

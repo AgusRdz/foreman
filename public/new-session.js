@@ -1,86 +1,163 @@
 import { el } from './dom.js';
 import { commandPreview, filterRepos, keyOnlyActions, launchBlocker, needsKey } from './model.js';
 
+// The ways out of "this repository already has a live session".
+export function busyButtons(err, { onShow, onWorktree }) {
+  return [
+    el('button', { type: 'button', class: 'btn sm', onclick: () => onShow(err.session) }, 'Show session'),
+    err.worktree && el('button', { type: 'button', class: 'btn sm', onclick: onWorktree }, 'Start in a worktree'),
+  ].filter(Boolean);
+}
+
+const baseName = (path) => path.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || path;
+
 // The dialog is built fresh on each open: its state is one choice of place, action, number and name.
-export function openNewSession(dialog, { repos, roots, actions, action = null, onLaunch }) {
+export function openNewSession(dialog, { repos, roots, actions, action = null, onLaunch, onFavorite, onShow }) {
   const usable = keyOnlyActions(actions);
-  const choice = { tab: 'all', query: '', path: '', action, key: '', name: '', error: '' };
-  const places = () => (choice.tab === 'all' ? repos : roots.map((path) => ({ path, name: path.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || path })));
+  const choice = { tab: repos.some((r) => r.favorite) ? 'favorites' : 'all', query: '', path: '', action, key: '', name: '', worktree: false };
+  const placesOf = {
+    favorites: () => repos.filter((r) => r.favorite),
+    all: () => repos,
+    folders: () => roots.map((path) => ({ path, name: baseName(path) })),
+  };
+  let shown = [];
+  let cursor = 0;
 
   const filter = el('input', {
-    type: 'search', placeholder: 'Filter repositories…', 'aria-label': 'Filter repositories',
-    oninput: (ev) => { choice.query = ev.target.value; drawPlaces(); },
+    type: 'search', placeholder: 'Filter repositories\u2026', 'aria-label': 'Filter repositories',
+    oninput: (ev) => { choice.query = ev.target.value; cursor = 0; drawPlaces(); },
+    onkeydown: (ev) => {
+      const step = { ArrowDown: 1, ArrowUp: -1 }[ev.key];
+      const turn = !choice.query && { ArrowRight: 1, ArrowLeft: -1 }[ev.key];
+      if (step && shown.length) {
+        cursor = (cursor + step + shown.length) % shown.length;
+        drawPlaces();
+      } else if (turn) {
+        const ids = Object.keys(placesOf);
+        showTab(ids[(ids.indexOf(choice.tab) + turn + ids.length) % ids.length]);
+      } else if (ev.key === 'Enter') {
+        if (shown[cursor]) {
+          pick(cursor);
+          focusNext();
+        }
+      } else return;
+      ev.preventDefault();
+    },
   });
   const tabs = el('div', { class: 'chips' });
   const list = el('div', { class: 'repo-list' });
   const chosen = el('div', { class: 'chosen-repo' });
+  const picker = el('div', {}, tabs, filter, list);
+  const placeLabel = el('span', { class: 'lbl' });
   const chips = el('div', { class: 'chips' });
-  const keyField = el('label', { class: 'field' }, el('span', { class: 'lbl' }, 'PR/MR number'), el('input', {
+  const keyInput = el('input', {
     type: 'text', inputMode: 'numeric', autocomplete: 'off', placeholder: '42',
     oninput: (ev) => { choice.key = ev.target.value.trim(); syncState(); },
-  }));
+  });
+  const keyField = el('label', { class: 'field' }, el('span', { class: 'lbl' }, 'PR/MR number'), keyInput);
+  const worktree = el('label', { class: 'check' }, el('input', { type: 'checkbox', onchange: (ev) => { choice.worktree = ev.target.checked; syncState(); } }), 'In a new worktree, so it can run next to another session in this repository');
   const nameInput = el('input', { type: 'text', maxLength: 80, autocomplete: 'off', placeholder: 'Optional', oninput: (ev) => { choice.name = ev.target.value; } });
   const preview = el('div', { class: 'preview mono' });
   const error = el('div', { class: 'error', role: 'alert' });
   const launch = el('button', { type: 'submit', class: 'btn primary' }, 'Launch');
 
-  function drawTabs() {
-    tabs.replaceChildren(...[['all', 'All', repos.length], ['folders', 'Folders', roots.length]].map(([id, label, count]) => el('button', {
-      type: 'button', class: `pill${choice.tab === id ? ' on' : ''}`,
-      onclick: () => {
-        choice.tab = id;
-        choice.path = '';
-        if (id === 'folders') choice.action = null;
-        drawTabs(); drawPlaces(); drawActions(); syncState();
-      },
-    }, `${label} ${count}`)));
+  const inFolder = () => choice.tab === 'folders' && !choice.action?.cwd;
+  const offersWorktree = () => Boolean(choice.path) && !inFolder() && !choice.action?.isolated && !choice.action?.cwd;
+
+  function pick(i) {
+    cursor = i;
+    choice.path = shown[i].path;
+    drawPlaces();
+    syncState();
   }
 
+  function focusNext() {
+    if (!keyField.hidden && !choice.key) keyInput.focus();
+    else launch.focus();
+  }
+
+  function showTab(id) {
+    choice.tab = id;
+    choice.path = '';
+    cursor = 0;
+    if (id === 'folders') choice.action = null;
+    drawTabs(); drawPlaces(); drawActions(); syncState();
+  }
+
+  function drawTabs() {
+    tabs.replaceChildren(...[['favorites', 'Favorites'], ['all', 'All'], ['folders', 'Folders']].map(([id, label]) => el('button', {
+      type: 'button', class: `pill${choice.tab === id ? ' on' : ''}`, onclick: () => showTab(id),
+    }, `${label} ${placesOf[id]().length}`)));
+  }
+
+  async function toggleFavorite(repo) {
+    const flip = () => { repo.favorite = !repo.favorite; drawTabs(); drawPlaces(); };
+    flip();
+    try {
+      await onFavorite(repo.path, repo.favorite);
+    } catch (err) {
+      flip();
+      error.textContent = err.message;
+    }
+  }
+
+  const EMPTY = { favorites: 'No favorites yet. Star a repository under All.', all: 'No repository found. Add a folder under Settings, Repositories.', folders: 'No folder yet.' };
+
   function drawPlaces() {
-    const shown = filterRepos(places(), choice.query);
+    shown = filterRepos(placesOf[choice.tab](), choice.query);
+    cursor = Math.min(cursor, Math.max(0, shown.length - 1));
     list.replaceChildren(...(shown.length
-      ? shown.map((r) => el('button', {
-        type: 'button', class: `repo-row${r.path === choice.path ? ' chosen' : ''}`,
-        onclick: () => { choice.path = r.path; drawPlaces(); syncState(); },
-      }, el('span', { class: 'name' }, r.name), el('span', { class: 'path' }, r.path)))
-      : [el('p', { class: 'note' }, choice.tab === 'all' ? 'No repository found. Add a folder under Settings, Repositories.' : 'No folder yet.')]));
+      ? shown.map((r, i) => el('div', { class: `repo-line${i === cursor ? ' at' : ''}` },
+        el('button', { type: 'button', class: `repo-row${r.path === choice.path ? ' chosen' : ''}`, title: r.path, onclick: () => pick(i) }, el('span', { class: 'name' }, r.name), el('span', { class: 'path' }, r.path)),
+        choice.tab !== 'folders' && el('button', {
+          type: 'button', class: `star${r.favorite ? ' on' : ''}`, 'aria-pressed': String(Boolean(r.favorite)), 'aria-label': `Favorite: ${r.name}`, title: 'Favorite', onclick: () => toggleFavorite(r),
+        }, r.favorite ? '\u2605' : '\u2606')))
+      : [el('p', { class: 'note' }, choice.query ? 'Nothing matches.' : EMPTY[choice.tab])]));
+    list.querySelector('.at')?.scrollIntoView({ block: 'nearest' });
   }
 
   function drawActions() {
-    const folder = choice.tab === 'folders';
-    const chip = (label, action) => el('button', {
-      type: 'button', class: `pill${choice.action === action ? ' on' : ''}`, disabled: folder && action !== null, title: action?.prompt,
-      onclick: () => { choice.action = action; drawActions(); syncState(); },
+    const chip = (label, item) => el('button', {
+      type: 'button', class: `pill${choice.action === item ? ' on' : ''}`, disabled: inFolder() && item !== null && !item.cwd, title: item?.prompt,
+      onclick: () => { choice.action = item; drawActions(); syncState(); },
     }, label);
     chips.replaceChildren(chip('Plain session', null), ...usable.map((a) => chip(a.label || a.id, a)));
   }
 
   function syncState() {
-    const blocker = launchBlocker({ path: choice.path, action: choice.action, key: choice.key, folder: choice.tab === 'folders' });
+    const fixed = choice.action?.cwd;
+    const blocker = launchBlocker({ path: choice.path, action: choice.action, key: choice.key, folder: inFolder() });
     launch.disabled = Boolean(blocker);
     launch.title = blocker ?? '';
     keyField.hidden = !(choice.action && needsKey(choice.action));
-    chosen.className = `chosen-repo${choice.path ? '' : ' empty'}`;
-    chosen.replaceChildren(...(choice.path ? [el('span', { class: 'lbl' }, 'Selected'), el('span', { class: 'path' }, choice.path)] : ['No repository selected']));
-    preview.textContent = commandPreview(choice.action, choice.key);
+    picker.hidden = Boolean(fixed);
+    placeLabel.textContent = fixed ? 'Opens in' : 'Repository';
+    worktree.hidden = !offersWorktree();
+    const path = fixed ?? choice.path;
+    chosen.className = `chosen-repo${path ? '' : ' empty'}`;
+    chosen.replaceChildren(...(path ? [!fixed && el('span', { class: 'lbl' }, 'Selected'), el('span', { class: 'path' }, path)].filter(Boolean) : ['No repository selected']));
+    preview.textContent = commandPreview(choice.action, choice.key, offersWorktree() && choice.worktree);
+    error.replaceChildren();
   }
 
-  async function submit(ev) {
-    ev.preventDefault();
+  async function start(inWorktree) {
     launch.disabled = true;
-    error.textContent = '';
+    error.replaceChildren();
     try {
-      await onLaunch({ path: choice.path, action: choice.action, key: choice.key, name: choice.name.trim(), folder: choice.tab === 'folders' });
+      await onLaunch({ path: choice.path, action: choice.action, key: choice.key, name: choice.name.trim(), worktree: inWorktree });
       dialog.close();
     } catch (err) {
-      error.textContent = err.message;
       syncState();
+      error.replaceChildren(err.message, ...(err.session
+        ? [el('div', { class: 'row' }, busyButtons(err, { onShow: (id) => { dialog.close(); onShow(id); }, onWorktree: () => start(true) }))]
+        : []));
     }
   }
 
-  dialog.replaceChildren(el('form', { class: 'modal', onsubmit: submit },
+  dialog.replaceChildren(el('form', { class: 'modal', onsubmit: (ev) => { ev.preventDefault(); start(offersWorktree() && choice.worktree); } },
     el('h3', { id: 'new-title' }, 'New session'),
-    el('div', { class: 'field' }, el('span', { class: 'lbl' }, 'Repository'), tabs, filter, list, chosen),
+    el('div', { class: 'field' }, placeLabel, picker, chosen),
+    worktree,
     el('div', { class: 'field' }, el('span', { class: 'lbl' }, 'Action'), chips),
     keyField,
     el('label', { class: 'field' }, el('span', { class: 'lbl' }, 'Name'), nameInput),
@@ -89,5 +166,6 @@ export function openNewSession(dialog, { repos, roots, actions, action = null, o
     el('footer', {}, el('button', { type: 'button', class: 'btn', onclick: () => dialog.close() }, 'Cancel'), launch)));
   drawTabs(); drawPlaces(); drawActions(); syncState();
   dialog.showModal();
-  filter.focus();
+  if (choice.action?.cwd) focusNext();
+  else filter.focus();
 }

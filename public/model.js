@@ -138,18 +138,20 @@ export const sessionFor = (sessions, item, action) => sessions.find((s) => isLiv
 const KEY = /^\d{1,9}$/;
 
 // An action that needs no number takes the time of the launch where a number would have named its worktree.
-export function commandPreview(action, key) {
+export function commandPreview(action, key, worktree = false) {
   const parts = ['claude', '--session-id', '<id>'];
   if (action) {
     const slot = needsKey(action) ? (KEY.test(key) ? key : '<key>') : '<time>';
-    if (action.isolated) parts.push(`--worktree=${action.id}-${slot}`);
+    if (action.isolated || worktree) parts.push(`--worktree=${action.id}-${slot}`);
     parts.push(JSON.stringify(action.prompt.replaceAll('{key}', slot)));
+  } else if (worktree) {
+    parts.push('--worktree=session-<id>');
   }
   return parts.join(' ');
 }
 
 export function launchBlocker({ path, action, key, folder }) {
-  if (!path) return 'Choose a repository';
+  if (!path && !action?.cwd) return 'Choose a repository';
   if (action && folder) return 'A folder starts a plain session';
   if (action && needsKey(action) && !KEY.test(key)) return 'Enter the PR/MR number';
   return null;
@@ -159,7 +161,9 @@ const slashed = (p) => p.replaceAll('\\', '/').replace(/\/+$/, '').toLowerCase()
 
 export const filterRepos = (repos, query) => {
   const needle = query.trim().toLowerCase();
-  return needle ? repos.filter((r) => `${r.name} ${r.path}`.toLowerCase().includes(needle)) : repos;
+  if (!needle) return repos;
+  const rank = (r) => textRank(r.name.toLowerCase(), needle) ?? (r.path.toLowerCase().includes(needle) ? 3 : null);
+  return repos.map((repo) => ({ repo, at: rank(repo) })).filter((r) => r.at !== null).sort((a, b) => a.at - b.at).map((r) => r.repo);
 };
 
 export function clonesUnder(root, repos) {

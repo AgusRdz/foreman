@@ -346,3 +346,38 @@ test('a launch with neither item nor key runs a placeholder-free action, stamped
   await assert.rejects(manager.launchAction({ action: 'fix', repo: dir }), { status: 400, message: /\{key\}/ });
   await assert.rejects(manager.launchAction({ action: 'fix', key: 'abc', repo: dir }), { status: 400, message: /key/ });
 });
+
+const checkout = (dir) => fs.mkdirSync(path.join(dir, '.git', 'info'), { recursive: true });
+
+test('a busy repository names the session in the way, and a chosen worktree goes around it under a free name', async () => {
+  const { dir, manager, calls } = setup();
+  checkout(dir);
+  await manager.launchAction({ action: 'fix', key: '1', repo: dir });
+  await assert.rejects(manager.launchAction({ action: 'fix', key: '1', repo: dir }), { status: 409, session: 'id-1', worktree: true });
+  const names = [];
+  for (let n = 0; n < 2; n += 1) names.push((await manager.launchAction({ action: 'fix', key: '1', repo: dir, worktree: true })).worktree);
+  assert.deepEqual(names, ['fix-1', 'fix-1-2']);
+  assert.ok(calls.at(-1)[1].args.includes('--worktree=fix-1-2'));
+});
+
+test('a plain session can have its own worktree, only in a git repository, and the repository ignores the folder once', async () => {
+  const { dir, manager } = setup();
+  await assert.rejects(manager.create({ cwd: dir, worktree: true }), { status: 400, message: /needs a git repository/ });
+  checkout(dir);
+  const exclude = path.join(dir, '.git', 'info', 'exclude');
+  fs.writeFileSync(exclude, '*.log');
+  assert.equal((await manager.create({ cwd: dir, worktree: true })).worktree, 'session-id-2');
+  await manager.create({ cwd: dir, worktree: true });
+  await manager.create({ cwd: dir });
+  assert.equal(fs.readFileSync(exclude, 'utf8'), '*.log\n.claude/worktrees/\n');
+});
+
+test('an action with its own folder opens there, whatever repository was asked for', async () => {
+  const notes = fs.mkdtempSync(path.join(os.tmpdir(), 'foreman-notes-'));
+  const { dir, manager, calls } = setup({ actions: [{ id: 'note', label: 'Note', prompt: 'Note it', appliesTo: [], isolated: false, cwd: notes }] });
+  await manager.launchAction({ action: 'note', repo: dir });
+  assert.equal(calls[0][1].cwd, notes);
+  manager.exited('id-1', 0);
+  await manager.launchScheduled({ action: 'note' });
+  assert.equal(calls[1][1].cwd, notes);
+});

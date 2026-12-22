@@ -36,7 +36,7 @@ function sendFile(res, file) {
   });
 }
 
-export function createApp({ manager, changes, configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, openHost, publicDir, vendor, home, bodyLimit = 64 * 1024, imageLimit = 15 * 1024 * 1024 }) {
+export function createApp({ manager, changes, favorites, configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, openHost, publicDir, vendor, home, bodyLimit = 64 * 1024, imageLimit = 15 * 1024 * 1024 }) {
   const server = http.createServer();
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4 * INPUT_MAX });
   const portOf = () => server.address().port;
@@ -66,7 +66,8 @@ export function createApp({ manager, changes, configStore, repos, inbox, schedul
 
   async function repoList(refresh) {
     const found = await (refresh ? repos.rescan() : repos.list());
-    return found.map(({ path: repoPath, name, remote }) => ({ path: repoPath, name, remote }));
+    const starred = new Set(favorites.list());
+    return found.map(({ path: repoPath, name, remote }) => ({ path: repoPath, name, remote, favorite: starred.has(repoPath) }));
   }
 
   function sendRuns(res, id, file) {
@@ -107,6 +108,12 @@ export function createApp({ manager, changes, configStore, repos, inbox, schedul
     if (req.method !== 'POST') throw fail(405, 'method not allowed');
     if (pathname === '/api/paste-image') return pasteImage(req, res);
     if (pathname === '/api/sessions') return sendJson(res, 201, await manager.create(await jsonBody(req)));
+    if (pathname === '/api/repos/favorite') {
+      const { path: repo, favorite } = await jsonBody(req);
+      if (!(await repos.list()).some((r) => r.path === repo)) throw fail(404, 'unknown repository');
+      favorites.set(repo, favorite === true);
+      return sendJson(res, 200, { ok: true });
+    }
     if (pathname === '/api/launch') return sendJson(res, 201, await manager.launchAction(await jsonBody(req)));
     if (pathname === '/api/inbox/refresh') {
       await inbox.refresh();
@@ -148,7 +155,7 @@ export function createApp({ manager, changes, configStore, repos, inbox, schedul
       return await route(req, res);
     } catch (err) {
       if (!err.status) console.error(err);
-      return sendJson(res, err.status ?? 500, { error: err.status ? err.message : 'internal error' });
+      return sendJson(res, err.status ?? 500, { error: err.status ? err.message : 'internal error', session: err.session, worktree: err.worktree });
     }
   });
 

@@ -79,7 +79,15 @@ to run or a command, then the arrows and `Enter`. With a session open it also of
 
 **New session** opens a dialog: pick a repository (or a folder from Settings, Repositories, to start a plain session where
 several repositories live), then Plain session or an action that needs no inbox item (an action whose prompt uses only
-`{key}` asks for the number), and optionally a name. The box under it shows the command that will start.
+`{key}` asks for the number), and optionally a name. The box under it shows the command that will start. The star on a
+repository adds it to **Favorites**, the tab the dialog then opens on. In the filter box, up and down move, `Enter` chooses,
+and left and right switch tabs while it is empty.
+
+**In a new worktree** gives the session its own checkout, `.claude/worktrees/<name>` in the repository, so it can run next
+to another one. An action that is not isolated needs the repository to itself; when a session is already there, foreman
+offers to show it or to start in a worktree. A worktree stays on disk after its session ends; `git worktree remove` deletes
+it. The first time, foreman adds `.claude/worktrees/` to the repository's `.git/info/exclude`, so the main checkout does not
+list it as untracked. That is the only thing foreman itself writes in a repository.
 
 `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` are left out of every session and scheduled command, so they use the plan
 `claude` is logged in to instead of paying the API per token.
@@ -99,7 +107,8 @@ changed elsewhere asks you to reload first.
   `{url}` (its link), `{repo}` (`owner/name` or `group/project`) and `{title}`. **Applies to** picks the inbox lists the
   action appears on (GitHub or GitLab, review requested or mine). **Isolated** runs the session in its own git worktree
   named after the action and the number, so several reviews of one repository can run at once; a non-isolated action waits
-  until the repository has no other live session.
+  until the repository has no other live session. With a **Folder** the action always opens there, also from the inbox (even
+  with no local clone) and from schedules. The arrows set the order, which is the order of the buttons.
 - **Schedules**: start an action, or run a shell command, on a five-field cron schedule while foreman runs, with an
   optional time zone. The form previews the next runs. A schedule can catch up one run missed in the last 12 hours when
   foreman starts. Each run keeps a log; the last 20 are kept.
@@ -178,6 +187,7 @@ Everything is under `~/.foreman` (or `FOREMAN_HOME`):
 | - | - |
 | `config.json` | your settings (optional; foreman reads defaults without it) |
 | `sessions.json` | the session list, with each session's real directory and transcript path |
+| `favorite-repos.json` | starred repositories |
 | `schedules.json`, `schedule-runs/` | schedule history and run logs |
 | `auto-review.json` | pull request heads already reviewed |
 | `pastes/` | images pasted into a terminal |

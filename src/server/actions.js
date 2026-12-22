@@ -27,8 +27,9 @@ export const worktreeName = (action, suffix) => `${action}-${suffix}`
   .replace(/-+$/, '');
 
 // Turns "run this action on this item (or bare key)" into the prompt and worktree to launch with. A suffix alone is a
-// keyless launch, for schedules: the prompt has no placeholders to fill and the worktree is named after the suffix.
-export function launchPlan({ actions, action: id, item, key, suffix }) {
+// keyless launch, for schedules: the prompt has no placeholders to fill and the worktree is named after the suffix. inWorktree gives one to an action
+// that is not isolated.
+export function launchPlan({ actions, action: id, item, key, suffix, inWorktree = false }) {
   const action = actions.find((a) => a.id === id);
   if (!action) throw fail(`unknown action: ${id}`);
   let values;
@@ -43,5 +44,5 @@ export function launchPlan({ actions, action: id, item, key, suffix }) {
   }
   const prompt = renderPrompt(action.prompt, values).trim();
   if (prompt.startsWith('-')) throw fail('the rendered prompt must not start with "-": claude would read it as a flag');
-  return { action, key: values.key, repo: values.repo, prompt, worktree: action.isolated ? worktreeName(action.id, values.key ?? suffix) : null };
+  return { action, key: values.key, repo: values.repo, prompt, worktree: action.isolated || inWorktree ? worktreeName(action.id, values.key ?? suffix) : null };
 }

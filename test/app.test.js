@@ -73,6 +73,11 @@ function fakeScheduler() {
   };
 }
 
+function fakeFavorites() {
+  const sets = [];
+  return { sets, list: () => ['/r/a', '/r/gone'], set: (...args) => sets.push(args) };
+}
+
 const fakeAutoReview = () => ({ status: () => ({ enabled: true, running: 1, maxParallel: 2, paused: null }) });
 const fakeTokens = () => ({ read: async () => ({ abc: { input: 1, output: 2, cacheRead: 3, cacheCreation: 4, context: 8, window: 1000000, percent: 0, model: 'm' } }) });
 const fakeDoctor = () => ({ check: async () => ({ checks: [{ id: 'node', label: 'Node.js 22 or newer', ok: true, required: true }], autostart: { supported: true, installed: false } }) });
@@ -86,7 +91,7 @@ async function start(extra = {}) {
   const scheduler = fakeScheduler();
   const hosts = [];
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'foreman-home-'));
-  const app = createApp({ manager, openHost: async () => { const h = new FakeHostClient(); hosts.push(h); return h; }, publicDir, vendor, home, configStore, repos, inbox, scheduler, autoReview: fakeAutoReview(), usage: fakeUsage(), tokens: fakeTokens(), doctor: fakeDoctor(), bodyLimit: 1000, imageLimit: 2000, ...extra });
+  const app = createApp({ manager, favorites: fakeFavorites(), openHost: async () => { const h = new FakeHostClient(); hosts.push(h); return h; }, publicDir, vendor, home, configStore, repos, inbox, scheduler, autoReview: fakeAutoReview(), usage: fakeUsage(), tokens: fakeTokens(), doctor: fakeDoctor(), bodyLimit: 1000, imageLimit: 2000, ...extra });
   await new Promise((r) => app.server.listen(0, '127.0.0.1', r));
   const port = app.server.address().port;
   const call = (method, url, { headers = {}, body } = {}) => fetch(`http://127.0.0.1:${port}${url}`, { method, headers: { 'content-type': 'application/json', ...headers }, body });
@@ -261,12 +266,29 @@ test('PUT /api/config hands the body to the store and returns the saved config w
   s.stop();
 });
 
-test('GET /api/repos lists path, name and remote only, and ?refresh=1 rescans first', async () => {
+test('GET /api/repos lists path, name, remote and favorite only, and ?refresh=1 rescans first', async () => {
   const s = await start();
-  assert.deepEqual(await (await s.call('GET', '/api/repos')).json(), [{ path: '/r/a', name: 'a', remote: 'h/o/a' }]);
+  assert.deepEqual(await (await s.call('GET', '/api/repos')).json(), [{ path: '/r/a', name: 'a', remote: 'h/o/a', favorite: true }]);
   assert.equal(s.repos.rescans, 0);
   await s.call('GET', '/api/repos?refresh=1');
   assert.equal(s.repos.rescans, 1);
+  s.stop();
+});
+
+test('a favorite is set only for a repository foreman found', async () => {
+  const favorites = fakeFavorites();
+  const s = await start({ favorites });
+  assert.equal((await s.call('POST', '/api/repos/favorite', { body: JSON.stringify({ path: '/r/a', favorite: false }) })).status, 200);
+  assert.equal((await s.call('POST', '/api/repos/favorite', { body: JSON.stringify({ path: '/etc', favorite: true }) })).status, 404);
+  assert.deepEqual(favorites.sets, [['/r/a', false]]);
+  s.stop();
+});
+
+test('a launch refused by a live session names it, so the page can offer to show it', async () => {
+  const manager = { ...fakeManager(), launchAction: async () => { throw Object.assign(new Error('busy'), { status: 409, session: 'abc', worktree: true }); } };
+  const s = await start({ manager });
+  const res = await s.call('POST', '/api/launch', {});
+  assert.deepEqual([res.status, await res.json()], [409, { error: 'busy', session: 'abc', worktree: true }]);
   s.stop();
 });
 

@@ -97,8 +97,15 @@ export function createSettings(root, { folderDialog, onSaved, onTheme }) {
       KINDS.map(([kind, label]) => check(label, () => a.appliesTo.includes(kind), (on) => {
         a.appliesTo = on ? [...a.appliesTo, kind] : a.appliesTo.filter((k) => k !== kind);
       }))),
+    field('Folder (empty to choose a repository at launch)', text(() => a.cwd, (v) => { a.cwd = v; }, { placeholder: '~/projects/notes' }), 'The action always opens here, also from the inbox and from schedules.'),
     check('Isolated: run in its own git worktree', () => a.isolated, (on) => { a.isolated = on; }),
     el('button', { type: 'button', class: 'btn sm', onclick: () => { editingAction = null; render(); } }, 'Done editing'));
+
+  function moveAction(i, step) {
+    draft.actions.splice(i + step, 0, ...draft.actions.splice(i, 1));
+    editingAction = null;
+    render();
+  }
 
   const actionsTab = () => panel('Actions', 'Named prompts that start a session: buttons on inbox items, and the choices in New session.',
     table(['Label', 'Id', 'Applies to', 'Worktree', ''], draft.actions.length
@@ -109,6 +116,8 @@ export function createSettings(root, { folderDialog, onSaved, onTheme }) {
           el('td', { class: 'muted' }, KINDS.filter(([kind]) => a.appliesTo.includes(kind)).map(([, label]) => label).join(', ') || 'inbox: none'),
           el('td', {}, a.isolated ? 'own worktree' : 'in the clone'),
           el('td', { class: 'end' },
+            el('button', { type: 'button', class: 'btn ghost sm', disabled: i === 0, title: 'Move up', 'aria-label': `Move up: ${a.label}`, onclick: () => moveAction(i, -1) }, '\u2191'),
+            el('button', { type: 'button', class: 'btn ghost sm', disabled: i === draft.actions.length - 1, title: 'Move down', 'aria-label': `Move down: ${a.label}`, onclick: () => moveAction(i, 1) }, '\u2193'),
             el('button', { type: 'button', class: 'btn ghost sm', onclick: () => { editingAction = editingAction === i ? null : i; render(); } }, editingAction === i ? 'Close' : 'Edit'),
             el('button', { type: 'button', class: 'btn ghost sm', onclick: () => { draft.actions.splice(i, 1); editingAction = null; render(); } }, 'Delete'))),
         ...(editingAction === i ? [el('tr', {}, el('td', { colSpan: 5 }, actionEditor(a)))] : []),

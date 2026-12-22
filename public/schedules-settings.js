@@ -63,8 +63,8 @@ export function createSchedulesSection({ say }) {
 
     const runFields = s.run.type === 'action'
       ? el('div', { class: 'row' },
-        field('Action', select([['', 'Choose an action'], ...plainActions(draft.actions).map((a) => [a.id, a.label || a.id])], s.run.action, (v) => { s.run.action = v; }), 'Only prompts without {key}, {url}, {repo} or {title}.'),
-        field('Repository folder', text(() => s.run.repo, (v) => { s.run.repo = v; }, { placeholder: 'C:\\path\\to\\repo' })))
+        field('Action', select([['', 'Choose an action'], ...plainActions(draft.actions).map((a) => [a.id, a.label || a.id])], s.run.action, (v) => { s.run.action = v; render(); }), 'Only prompts without {key}, {url}, {repo} or {title}.'),
+        !draft.actions.find((a) => a.id === s.run.action)?.cwd && field('Repository folder', text(() => s.run.repo, (v) => { s.run.repo = v; }, { placeholder: 'C:\\path\\to\\repo' })))
       : el('div', { class: 'row' },
         field('Command (runs in your shell)', text(() => s.run.command, (v) => { s.run.command = v; }, { placeholder: 'npm run report' })),
         field('Working folder', text(() => s.run.cwd, (v) => { s.run.cwd = v; }, { placeholder: 'C:\\path\\to\\folder' })));

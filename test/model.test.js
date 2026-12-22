@@ -165,6 +165,8 @@ test('an item shows an existing session only for a live one that the same action
 test('the command preview shows the session id slot, the worktree of an isolated action and the rendered prompt', () => {
   const review = { ...ACTION_LABELS[0], prompt: 'Review {key} please', isolated: true };
   assert.equal(commandPreview(null, ''), 'claude --session-id <id>');
+  assert.equal(commandPreview(null, '', true), 'claude --session-id <id> --worktree=session-<id>');
+  assert.equal(commandPreview({ ...review, isolated: false }, '42', true), commandPreview(review, '42'));
   assert.equal(commandPreview(review, '42'), 'claude --session-id <id> --worktree=review-42 "Review 42 please"');
   assert.equal(commandPreview(review, ''), 'claude --session-id <id> --worktree=review-<key> "Review <key> please"');
   assert.equal(commandPreview({ ...review, isolated: false }, '42'), 'claude --session-id <id> "Review 42 please"');
@@ -183,6 +185,7 @@ test('launch needs a chosen place, a number when the action asks for one, and a 
   const plain = { id: 'digest', label: 'Digest', prompt: 'Summarize', appliesTo: [], isolated: false };
   assert.equal(launchBlocker({ path: '', action: null, key: '', folder: false }), 'Choose a repository');
   assert.equal(launchBlocker({ path: '/r', action: null, key: '', folder: false }), null);
+  assert.equal(launchBlocker({ path: '', action: { ...plain, cwd: '/notes' }, key: '', folder: false }), null);
   assert.equal(launchBlocker({ path: '/r', action: review, key: '', folder: false }), 'Enter the PR/MR number');
   assert.equal(launchBlocker({ path: '/r', action: review, key: '4x', folder: false }), 'Enter the PR/MR number');
   assert.equal(launchBlocker({ path: '/r', action: review, key: '42', folder: false }), null);
@@ -195,6 +198,7 @@ test('the repository list filters by name or path, and a root counts the clones 
   assert.deepEqual(filterRepos(repos, 'WID').map((r) => r.name), ['widgets']);
   assert.deepEqual(filterRepos(repos, 'team').map((r) => r.name), ['api']);
   assert.equal(filterRepos(repos, '').length, 3);
+  assert.deepEqual(filterRepos([{ name: 'x', path: '/api/x' }, { name: 'my-api', path: '/m' }, { name: 'api', path: '/a' }], 'api').map((r) => r.name), ['api', 'my-api', 'x']);
   assert.equal(clonesUnder('c:/work/', repos), 2);
   assert.equal(clonesUnder('C:\\Work\\widgets', repos), 1);
   assert.equal(clonesUnder('C:\\Wor', repos), 0);

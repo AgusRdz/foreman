@@ -10,6 +10,7 @@ import { createAutoReview } from './auto-review.js';
 import { createChanges } from './changes.js';
 import { createConfigStore } from './config.js';
 import { createDoctor } from './doctor.js';
+import { createFavorites } from './favorites.js';
 import { createHostLink } from './host-link.js';
 import { createRunner } from './inbox/exec.js';
 import { createInbox } from './inbox/index.js';
@@ -111,7 +112,7 @@ const link = createHostLink({
   onExit: (id, code) => manager.exited(id, code),
   onGone: (id) => manager.exited(id, null),
 });
-app = createApp({ manager, changes, configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, openHost: link.open, publicDir: path.join(root, 'public'), vendor, home });
+app = createApp({ manager, changes, favorites: createFavorites(path.join(home, 'favorite-repos.json')), configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, openHost: link.open, publicDir: path.join(root, 'public'), vendor, home });
 
 app.server.on('error', (err) => {
   console.error(err.code === 'EADDRINUSE' ? `foreman: port ${port} is already in use (set FOREMAN_PORT)` : `foreman: ${err.message}`);
