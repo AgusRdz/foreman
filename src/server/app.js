@@ -9,15 +9,17 @@ import { nextRuns } from './schedules.js';
 
 const PUBLIC_FILES = new Set([
   'index.html', 'favicon.svg', 'style.css', 'app.js', 'api.js', 'dom.js', 'form.js', 'icons.js', 'keys.js', 'model.js', 'themes.js', 'toast.js', 'tokens.js', 'usage.js',
-  'sessions-list.js', 'detail.js', 'changes.js', 'palette.js', 'sounds.js', 'inbox.js', 'new-session.js', 'folder-chooser.js', 'settings.js', 'schedules-settings.js', 'auto-review-settings.js', 'health-settings.js',
+  'sessions-list.js', 'detail.js', 'changes.js', 'seen.js', 'palette.js', 'sounds.js', 'inbox.js', 'new-session.js', 'folder-chooser.js', 'settings.js', 'schedules-settings.js', 'auto-review-settings.js', 'health-settings.js',
 ]);
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
 const IMAGE_EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/bmp': 'bmp' };
-const SESSION_PATH = /^\/api\/sessions\/([\w-]+)\/(resume|kill|rename|dismiss)$/;
+const SESSION_PATH = /^\/api\/sessions\/([\w-]+)\/(resume|kill|rename|dismiss|park|unpark)$/;
 const SESSION_CHANGES = /^\/api\/sessions\/([\w-]+)\/(changes|diff)$/;
 const SCHEDULE_RUNS = /^\/api\/schedules\/([a-z0-9-]+)\/runs(?:\/([\w.-]+))?$/;
 const SCHEDULE_RUN = /^\/api\/schedules\/([a-z0-9-]+)\/run$/;
 const PREVIEW_COUNT = 5;
+const PASTE_NAME = /^\d{8}-\d{6}-\d{3}\.\w+$/;
+const PASTE_KEPT_MS = 24 * 3600_000;
 const INPUT_MAX = 1024 * 1024;
 
 const fail = (status, message) => Object.assign(new Error(message), { status });
@@ -57,6 +59,7 @@ export function createApp({ manager, changes, favorites, configStore, repos, inb
     if (!bytes.length) throw fail(400, 'empty image');
     const dir = path.join(home, 'pastes');
     fs.mkdirSync(dir, { recursive: true });
+    for (const old of fs.readdirSync(dir).filter((f) => PASTE_NAME.test(f) && Date.now() - fs.statSync(path.join(dir, f)).mtimeMs > PASTE_KEPT_MS)) fs.rmSync(path.join(dir, old), { force: true });
     const file = path.join(dir, `${stamp(new Date())}.${ext}`);
     fs.writeFileSync(file, bytes);
     sendJson(res, 200, { path: file });
@@ -146,6 +149,7 @@ export function createApp({ manager, changes, favorites, configStore, repos, inb
       const [, id, action] = match;
       if (action === 'resume') return sendJson(res, 200, await manager.resume(id, body));
       if (action === 'rename') await manager.rename(id, body.name);
+      else if (action === 'park') manager.park(id, body.reason);
       else await manager[action](id);
       return sendJson(res, 200, { ok: true });
     }

@@ -69,6 +69,20 @@ The context numbers read the session's transcript file in `~/.claude/projects`, 
 every ten seconds while the page is visible. A transcript that is missing or unreadable shows nothing. The last prompt is
 the first 300 characters of what you last submitted, taken from the prompt-submit hook.
 
+The context percentage turns amber at 80% and red at 90%. The card also sums up what the session did since you last had it
+open for three seconds or more: prompts, edits and files, commits, test runs, subagents and the last skill. A dot after a
+name in the list means there is something new. When a turn ends but subagents or shells it started still run, the session
+shows "working · N in background".
+
+**Park** sets a session aside with a reason, for one that waits on somebody else. Parked sessions are listed under the live
+ones and left out of `Alt+J` and the header counts; after two working days they show "stale". A park ends with your next
+prompt, when the session starts a new wait, or with **Unpark**.
+
+Sessions you start outside foreman, with `claude` in any terminal, are listed too while they run. Their terminal is where
+you opened them, so here they can only be watched and parked. Turn them off in Settings, Sessions.
+
+In the terminal, web links open in a new tab, and what Claude copies in its fullscreen mode reaches your clipboard.
+
 In the **Inbox** each item shows its CI, conflicts, approvals, whether someone else asked for changes and, on a review
 request, what your own review says. **Snooze** hides a review request until it changes in any way; the "snoozed" button next
 to the heading shows the hidden ones. When a project was renamed or moved, a clone with the old address is still found, and
@@ -127,6 +141,7 @@ changed elsewhere asks you to reload first.
 - **Appearance**: System (follows the OS), Light, Dark, Dusk, Paper, four themes from
   [Harmonia](https://github.com/AgusRdz/harmonia-terminal) (Moonlit, Aurora, Noir and the light Daybreak), or Custom, [your own
   colors](#custom-theme). It applies at once, terminal included; Save keeps it.
+- **Sessions**: the terminal's font, size and line height, and whether sessions started outside foreman are listed.
 - **Notifications**: a system notification when a session waits for you, shown even with no page open, and a sound in the page
   when a session waits for you or finishes a turn, with a choice of sound for each. On Windows a click on the notification
   opens that session; macOS shows it as coming from Script Editor and a click does not open foreman. Linux needs `notify-send`.
@@ -181,11 +196,20 @@ notification, stop) to `~/.claude/settings.json`. It leaves every other hook and
 running it again, or from a moved checkout, replaces only foreman's own entries. Tool-use hooks run in the background so they
 never slow a tool call.
 
-The hook does nothing unless `claude` was started by foreman (it looks for the `FOREMAN_SESSION` variable), exits 0 and prints
-nothing whatever happens, and a stopped server is the normal case. What it sends to `127.0.0.1` is only the event name, the
-notification type, the tool name, at session start the working directory and transcript path, and on prompt submit the first
-300 characters of the prompt (shown as the session's last prompt) and on a notification the first 200 characters of its
-message (shown as what the session asks): never a tool input.
+The hook runs for every `claude` on this computer, exits 0 and prints nothing whatever happens, and a stopped server is the
+normal case. It talks only to `127.0.0.1`, and sends:
+
+- the session id, the event name, the notification type and the tool name
+- at session start the working directory and transcript path; for a session started outside foreman, the working directory
+  each time
+- on prompt submit the first 300 characters of the prompt (shown as the session's last prompt)
+- on a notification the first 200 characters of its message (shown as what the session asks)
+- when a turn ends, how many subagents and shells still run
+- after a tool, the path of an edited file, the name of a skill, or that a command was a commit or a test run and whether it
+  passed: never a command's text, a file's content or any other tool input
+
+With `FOREMAN_IGNORE` set in its environment it does nothing. Sessions started outside foreman are kept in memory only, and
+not at all when they are turned off.
 
 ## Where state lives
 
@@ -199,7 +223,7 @@ Everything is under `~/.foreman` (or `FOREMAN_HOME`):
 | `snoozed.json`, `project-ids.json` | snoozed review requests, and the ids that find renamed projects |
 | `schedules.json`, `schedule-runs/` | schedule history and run logs |
 | `auto-review.json` | pull request heads already reviewed |
-| `pastes/` | images pasted into a terminal |
+| `pastes/` | images pasted into a terminal; the next paste deletes those older than a day |
 | `host.token` | secret the server uses to talk to the pty-host |
 | `server.pid` | the running server |
 | `server.out.log`, `server.err.log` | output of an autostarted server |

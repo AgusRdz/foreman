@@ -5,9 +5,10 @@ import { el } from './dom.js';
 import { createInbox } from './inbox.js';
 import { icon } from './icons.js';
 import { clipboardActionOf, shortcutOf } from './keys.js';
-import { cardTitle, itemKey, keyOnlyActions, kindOf, needsKey, nextWaiting, soundEvent, stateCounts } from './model.js';
+import { cardTitle, hasNews, itemKey, keyOnlyActions, kindOf, needsKey, nextWaiting, sinceLooked, soundEvent, stateCounts } from './model.js';
 import { busyButtons, openNewSession } from './new-session.js';
 import { openPalette } from './palette.js';
+import { createSeen } from './seen.js';
 import { listedSessions, renderSessions } from './sessions-list.js';
 import { createSettings } from './settings.js';
 import { playSound } from './sounds.js';
@@ -31,6 +32,7 @@ let socket = null;
 let config = { actions: [], roots: [], schedules: [] };
 let inboxSnapshot = { items: [], errors: {}, enabled: [], refreshedAt: null, refreshing: false };
 let autoReviewStatus = null;
+const seen = createSeen();
 const toaster = createToaster($('toasts'));
 
 function showError(message, buttons = []) {
@@ -76,7 +78,13 @@ function renderPills() {
 const term = new Terminal({
   cursorBlink: true, fontSize: 14, scrollback: 5000, allowProposedApi: true,
   theme: readTermTheme(),
+  // Links a program marks as such; the ones it only prints are found by the add-on.
+  linkHandler: { activate: (_ev, uri) => openLink(uri) },
 });
+const DEFAULT_FONT = term.options.fontFamily;
+function openLink(uri) {
+  if (/^https?:\/\//i.test(uri)) window.open(uri, '_blank', 'noopener,noreferrer');
+}
 const paintTerminal = () => { term.options.theme = readTermTheme(); };
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', paintTerminal);
 function setTheme(id) {
@@ -86,7 +94,24 @@ function setTheme(id) {
 const fit = new FitAddon.FitAddon();
 term.loadAddon(fit);
 term.loadAddon(new Unicode11Addon.Unicode11Addon());
+term.loadAddon(new WebLinksAddon.WebLinksAddon((_ev, uri) => openLink(uri)));
 term.unicode.activeVersion = '11';
+
+// Claude's fullscreen mode copies by printing the text in an OSC 52. The replay of old output must not copy again, and
+// a program asking to read the clipboard ("?") gets no answer.
+let replaying = false;
+term.parser.registerOscHandler(52, (data) => {
+  const text = data.slice(data.indexOf(';') + 1);
+  if (replaying || !document.hasFocus() || !/^[A-Za-z0-9+/]+=*$/.test(text) || text.length % 4 === 1) return true;
+  const bytes = Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+  navigator.clipboard.writeText(new TextDecoder().decode(bytes)).catch((err) => showError(`Could not copy: ${err.message}`));
+  return true;
+});
+
+function applyTerminal({ fontFamily, fontSize, lineHeight }) {
+  Object.assign(term.options, { fontFamily: fontFamily || DEFAULT_FONT, fontSize, lineHeight });
+  refit();
+}
 term.open($('terminal'));
 
 const send = (msg) => socket?.readyState === WebSocket.OPEN && socket.send(JSON.stringify(msg));
@@ -145,6 +170,8 @@ const detail = createDetail($('detail-card'), {
     await api('POST', `/api/sessions/${s.id}/dismiss`, {});
     if (selectedId === s.id) showInbox();
   }),
+  onPark: guard((s, reason) => api('POST', `/api/sessions/${s.id}/park`, { reason })),
+  onUnpark: guard((s) => api('POST', `/api/sessions/${s.id}/unpark`, {})),
   onRestart: guard(async (s) => {
     if (sessions.find((x) => x.id === s.id)?.state !== 'ended') {
       await api('POST', `/api/sessions/${s.id}/kill`, {});
@@ -173,7 +200,7 @@ const inbox = createInbox($('inbox-view'), {
 
 const settings = createSettings($('settings-view'), {
   folderDialog: $('folder-dialog'),
-  onSaved: (saved) => { config = saved; setTheme(saved.theme); renderAll(); },
+  onSaved: (saved) => { config = saved; setTheme(saved.theme); applyTerminal(saved.terminal); renderAll(); },
   onTheme: setTheme,
 });
 
@@ -191,18 +218,22 @@ function select(id) {
   layTabs();
   showView('session');
   term.reset();
+  if (isOutside(id)) return;
   send({ type: 'attach', id });
   send({ type: 'resize', id, cols: term.cols, rows: term.rows });
   focusTab();
 }
 
 const TABS = [['terminal', 'Terminal'], ['changes', 'Changes']];
+const isOutside = (id) => Boolean(sessions.find((s) => s.id === id)?.external);
 const tabOf = (id) => (onChanges.has(id) ? 'changes' : 'terminal');
 
 function layTabs() {
   const tab = tabOf(selectedId);
-  $('term-host').hidden = tab !== 'terminal';
-  $('changes-view').hidden = tab !== 'changes';
+  const outside = isOutside(selectedId);
+  $('detail-tabs').hidden = outside;
+  $('term-host').hidden = outside || tab !== 'terminal';
+  $('changes-view').hidden = outside || tab !== 'changes';
   $('detail-tabs').replaceChildren(...TABS.map(([id, label]) => el('button', {
     type: 'button', role: 'tab', class: `pill${id === tab ? ' on' : ''}`, 'aria-selected': String(id === tab), onclick: () => showTab(id),
   }, label)));
@@ -233,16 +264,18 @@ $('open-inbox').onclick = showInbox;
 $('open-settings').onclick = toggleSettings;
 
 function renderAll() {
+  seen.look(view === 'session' ? selectedId : null, sessions);
   renderPills();
   renderSessions({ kindsRoot: $('kinds'), cardsRoot: $('cards') }, {
-    sessions, actions: config.actions, tokens, selectedId: view === 'session' ? selectedId : null, kind, onKind: (id) => { kind = id; renderAll(); }, onSelect: select,
+    sessions, actions: config.actions, tokens, selectedId: view === 'session' ? selectedId : null, kind, hasNews: (s) => hasNews(s, seen.of(s.id)), onKind: (id) => { kind = id; renderAll(); }, onSelect: select,
   });
   const session = sessions.find((s) => s.id === selectedId);
-  if (view === 'session' && session) detail.render(session, config.actions, tokens);
+  if (view === 'session' && session) detail.render(session, config.actions, tokens, sinceLooked(session, seen.of(session.id)));
   inbox.update({ snapshot: inboxSnapshot, autoReview: autoReviewStatus, actions: config.actions, sessions });
 }
 
 setInterval(renderAll, 30_000);
+addEventListener('pagehide', () => seen.look(null, sessions));
 
 // ---- launching ---------------------------------------------------------------------------------------------------
 
@@ -290,10 +323,10 @@ function paletteItems() {
   const other = tabOf(selectedId) === 'changes' ? TABS[0] : TABS[1];
   const listed = listedSessions(sessions, kind).all;
   return [
-    ...(here ? [{ label: `Show ${other[0]}`, run: () => showTab(other[0]) }, ...detail.commands()].map((c) => ({ group: 'This session', ...c })) : []),
+    ...(here ? [...(isOutside(selectedId) ? [] : [{ label: `Show ${other[0]}`, run: () => showTab(other[0]) }]), ...detail.commands()].map((c) => ({ group: 'This session', ...c })) : []),
     ...[...listed, ...sessions.filter((s) => !listed.includes(s))].filter((s) => !here || s.id !== selectedId).map((s) => {
       const at = listed.indexOf(s);
-      return { group: 'Session', label: cardTitle(s, config.actions), detail: `${s.state} \u00b7 ${s.actualCwd ?? s.cwd}`, hint: at >= 0 && at < 9 && `Alt+${at + 1}`, run: () => select(s.id) };
+      return { group: 'Session', label: cardTitle(s, config.actions), detail: `${s.parked ? `parked: ${s.parked.reason}` : s.state} \u00b7 ${s.actualCwd ?? s.cwd}`, hint: at >= 0 && at < 9 && `Alt+${at + 1}`, run: () => select(s.id) };
     }),
     ...inboxSnapshot.items.map((item) => ({
       group: 'Inbox', typedOnly: true, label: `${itemKey(item)} ${item.title}`, detail: `${item.repo} \u00b7 ${item.kind === 'mine' ? 'mine' : 'review requested'}`,
@@ -357,6 +390,7 @@ function connect() {
     if (msg.type === 'sessions') {
       const before = sessions;
       sessions = msg.sessions;
+      seen.keepOnly(sessions);
       const heard = soundEvent(before, sessions);
       if (heard && config.notifications?.sound) playSound(config.notifications[`${heard}Sound`]);
       const was = before.find((s) => s.id === selectedId)?.state;
@@ -376,7 +410,10 @@ function connect() {
       toaster.show(msg);
     } else if (msg.id !== selectedId) {
       return;
-    } else if (msg.type === 'scrollback' || msg.type === 'data') {
+    } else if (msg.type === 'scrollback') {
+      replaying = true;
+      term.write(msg.data, () => { replaying = false; });
+    } else if (msg.type === 'data') {
       term.write(msg.data);
     } else if (msg.type === 'exit') {
       term.write(`\r\n\x1b[2m[session ended${msg.code == null ? '' : `, exit code ${msg.code}`}]\x1b[0m\r\n`);
@@ -397,5 +434,5 @@ startTokenMeter({
   },
   isVisible: () => document.visibilityState === 'visible',
 }).refresh();
-settings.load().then((loaded) => { config = loaded; setTheme(loaded.theme); renderAll(); }).catch((err) => showError(err.message));
+settings.load().then((loaded) => { config = loaded; setTheme(loaded.theme); applyTerminal(loaded.terminal); renderAll(); }).catch((err) => showError(err.message));
 renderAll();

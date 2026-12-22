@@ -79,7 +79,7 @@ test('PreToolUse while waiting keeps waiting, a new prompt ends it', () => {
 });
 
 test('Stop means idle and records lastAnsweredAt', () => {
-  assert.deepEqual(apply(s('working'), 'Stop'), { state: 'idle', waitingSince: null, lastAnsweredAt: iso(T0) });
+  assert.deepEqual(apply(s('working'), 'Stop'), { state: 'idle', waitingSince: null, background: 0, lastAnsweredAt: iso(T0) });
 });
 
 test('SessionEnd means ended and later events cannot revive the session', () => {
@@ -95,4 +95,12 @@ test('unknown events change nothing', () => {
 test('a pty exit ends a live session with its exit code and is a no-op on an ended one', () => {
   assert.deepEqual(applyExit(s('working'), 3, T0), { state: 'ended', waitingSince: null, endedAt: iso(T0), exitCode: 3 });
   assert.equal(applyExit(s('ended'), 0, T0), null);
+});
+
+test('a Stop that leaves background work running keeps working, with how many', () => {
+  assert.deepEqual(apply(s('working'), 'Stop', { background: 2 }), { state: 'working', waitingSince: null, background: 2 });
+});
+
+test('a message Claude Code submits by itself is not my last prompt', () => {
+  assert.deepEqual(apply(s('idle'), 'UserPromptSubmit', { prompt: '<task-notification>done</task-notification>' }), { state: 'working', waitingSince: null });
 });

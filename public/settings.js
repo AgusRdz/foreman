@@ -2,14 +2,14 @@ import { api } from './api.js';
 import { autoReviewSection } from './auto-review-settings.js';
 import { el } from './dom.js';
 import { openFolderChooser } from './folder-chooser.js';
-import { activeHours, check, field, panel, select, text } from './form.js';
+import { activeHours, check, field, number, panel, select, text } from './form.js';
 import { createHealthSection } from './health-settings.js';
 import { clonesUnder } from './model.js';
 import { createSchedulesSection } from './schedules-settings.js';
 import { SOUND_OPTIONS, playSound } from './sounds.js';
 import { THEMES } from './themes.js';
 
-const TABS = [['repositories', 'Repositories'], ['actions', 'Actions'], ['schedules', 'Schedules'], ['auto-review', 'Auto-review'], ['appearance', 'Appearance'], ['notifications', 'Notifications'], ['integrations', 'Integrations']];
+const TABS = [['repositories', 'Repositories'], ['actions', 'Actions'], ['schedules', 'Schedules'], ['auto-review', 'Auto-review'], ['sessions', 'Sessions'], ['appearance', 'Appearance'], ['notifications', 'Notifications'], ['integrations', 'Integrations']];
 const KINDS = [
   ['github-review', 'GitHub: review requested'], ['github-mine', 'GitHub: mine'],
   ['gitlab-review', 'GitLab: review requested'], ['gitlab-mine', 'GitLab: mine'],
@@ -128,6 +128,14 @@ export function createSettings(root, { folderDialog, onSaved, onTheme }) {
   const appearanceTab = () => panel('Appearance', null,
     field('Colors', select(THEMES, draft.theme, (v) => { draft.theme = v; onTheme(v); }), 'Applies at once; Save keeps it.'));
 
+  const sessionsTab = () => el('div', {},
+    panel('Terminal', 'Applies to every session when you save.',
+      field('Font', text(() => draft.terminal.fontFamily, (v) => { draft.terminal.fontFamily = v; }, { placeholder: '"JetBrains Mono", monospace' }), 'A font installed on this computer; empty for the default.'),
+      el('div', { class: 'row' },
+        field('Size (8 to 32)', number(() => draft.terminal.fontSize, (v) => { draft.terminal.fontSize = v; }, { min: 8, max: 32 })),
+        field('Line height (1 to 2)', number(() => draft.terminal.lineHeight, (v) => { draft.terminal.lineHeight = v; }, { min: 1, max: 2, step: 0.05 })))),
+    panel('Session list', null, check('Show sessions started outside foreman', () => draft.showExternalSessions, (on) => { draft.showExternalSessions = on; })));
+
   const soundField = (label, name) => el('div', { class: 'row add' },
     field(label, select(SOUND_OPTIONS, draft.notifications[name], (v) => { draft.notifications[name] = v; playSound(v); })),
     el('button', { type: 'button', class: 'btn', 'aria-label': `Play: ${label}`, onclick: () => playSound(draft.notifications[name]) }, 'Play'));
@@ -155,7 +163,7 @@ export function createSettings(root, { folderDialog, onSaved, onTheme }) {
 
   const body = {
     repositories: repositoriesTab, actions: actionsTab, schedules: () => schedules.render(draft, render),
-    'auto-review': () => autoReviewSection(draft, render), appearance: appearanceTab, notifications: notificationsTab, integrations: integrationsTab,
+    'auto-review': () => autoReviewSection(draft, render), sessions: sessionsTab, appearance: appearanceTab, notifications: notificationsTab, integrations: integrationsTab,
   };
 
   function render() {

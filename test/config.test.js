@@ -24,7 +24,7 @@ test('a full config round trips and unknown fields are dropped from the output',
   assert.deepEqual(validateConfig(input), {
     port: 7500, roots: [abs], actions: [action()],
     inbox: { github: { enabled: true }, gitlab: { enabled: true, host: 'git.example.org' }, pollMinutes: 10, activeHours: null },
-    schedules: [], autoReview: defaultConfig().autoReview, notifications: defaultConfig().notifications, theme: 'system',
+    schedules: [], autoReview: defaultConfig().autoReview, notifications: defaultConfig().notifications, terminal: { fontFamily: '', fontSize: 14, lineHeight: 1 }, showExternalSessions: true, theme: 'system',
   });
 });
 
@@ -56,6 +56,13 @@ test('the inbox may refresh only in some hours, checked like those of auto-revie
   const activeHours = { days: [5, 1], start: '08:00', end: '18:00' };
   assert.deepEqual(validateConfig({ inbox: { activeHours } }).inbox.activeHours, { ...activeHours, days: [1, 5] });
   bad({ inbox: { activeHours: { ...activeHours, start: '8' } } }, /inbox\.activeHours\.start/);
+});
+
+test('the terminal font, size and line height are checked', () => {
+  assert.deepEqual(validateConfig({ terminal: { fontFamily: ' "Fira Code" ', fontSize: 12, lineHeight: 1.25 } }).terminal, { fontFamily: '"Fira Code"', fontSize: 12, lineHeight: 1.25 });
+  bad({ terminal: { fontSize: 40 } }, /terminal\.fontSize/);
+  bad({ terminal: { lineHeight: 3 } }, /terminal\.lineHeight/);
+  bad({ terminal: { fontFamily: 7 } }, /terminal\.fontFamily/);
 });
 
 test('the theme is one of the known ones and defaults to following the system', () => {

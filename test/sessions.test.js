@@ -14,7 +14,7 @@ const ACTIONS = [
 ];
 const ITEM = { key: '42', url: 'https://example.com/octo/widgets/pull/42', repo: 'octo/widgets', title: 'T' };
 
-function setup({ onWaiting, claude = '/bin/claude', ptys = [], actions = ACTIONS } = {}) {
+function setup({ onWaiting, running, showExternalSessions = true, claude = '/bin/claude', ptys = [], actions = ACTIONS } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'foreman-sess-'));
   const calls = [];
   const host = {
@@ -28,13 +28,14 @@ function setup({ onWaiting, claude = '/bin/claude', ptys = [], actions = ACTIONS
   const manager = createSessionManager({
     registry: createRegistry(path.join(dir, 'sessions.json')),
     getHost: async () => host,
-    getConfig: () => ({ actions }),
+    getConfig: () => ({ actions, showExternalSessions }),
     port: 7430,
     env: { PATH: 'x' },
     resolveClaude: () => claude,
     newId: () => `id-${++n}`,
     now: () => now,
     onWaiting,
+    running,
     onChange: () => changes.push(manager.list().map((s) => `${s.id}:${s.state}`)),
   });
   return { dir, calls, host, manager, changes, tick: (ms) => { now += ms; } };
@@ -380,4 +381,62 @@ test('an action with its own folder opens there, whatever repository was asked f
   manager.exited('id-1', 0);
   await manager.launchScheduled({ action: 'note' });
   assert.equal(calls[1][1].cwd, notes);
+});
+
+test('a park ends with my next prompt or a new wait, not with the wait it was parked in or a message of Claude itself', async () => {
+  const { dir, manager } = setup();
+  const { id } = await manager.create({ cwd: dir });
+  const hook = (event, more) => manager.hook({ session: id, event, ...more });
+  const parked = () => manager.list()[0].parked?.reason;
+  const wait = { notificationType: 'permission_prompt' };
+  hook('Notification', wait);
+  assert.throws(() => manager.park(id, ' '), { status: 400 });
+  assert.throws(() => manager.park('ghost', 'x'), { status: 404 });
+  manager.park(id, ' QA ');
+  hook('Notification', wait);
+  hook('UserPromptSubmit', { prompt: '<task-notification>' });
+  assert.equal(parked(), 'QA');
+  hook('Notification', wait);
+  assert.equal(parked(), undefined);
+  manager.park(id, 'QA');
+  hook('UserPromptSubmit', { prompt: 'go on' });
+  assert.equal(parked(), undefined);
+  manager.park(id, 'QA');
+  manager.unpark(id);
+  assert.equal(parked(), undefined);
+  manager.park(id, 'QA');
+  manager.exited(id, 0);
+  assert.equal(parked(), undefined);
+  assert.throws(() => manager.park(id, 'x'), { status: 409 });
+});
+
+test('a session outside foreman is listed while it lives, can be parked but not killed, and is never stored', async () => {
+  let alive = null;
+  const { dir, manager } = setup({ running: async () => alive });
+  const hook = (session, event, more) => manager.hook({ session, event, external: true, cwd: dir, ...more });
+  assert.equal(hook('out', 'UserPromptSubmit', { prompt: 'hi' }), true);
+  const [s] = manager.list();
+  assert.deepEqual([s.id, s.external, s.state, s.lastPrompt, s.activity.prompts], ['out', true, 'working', 'hi', 1]);
+  manager.park('out', 'QA');
+  await assert.rejects(manager.kill('out'), { status: 404 });
+  assert.ok(!fs.existsSync(path.join(dir, 'sessions.json')));
+  await manager.pruneOutside();
+  assert.equal(manager.list().length, 1);
+  hook('out', 'SessionEnd');
+  assert.deepEqual(manager.list(), []);
+  hook('dead', 'Stop');
+  alive = new Set(['other']);
+  await manager.pruneOutside();
+  assert.deepEqual(manager.list(), []);
+  assert.equal(hook('../x', 'Stop'), false);
+});
+
+test('outside sessions can be turned off, and one foreman already knows is not listed twice', async () => {
+  const off = setup({ showExternalSessions: false });
+  off.manager.hook({ session: 'out', event: 'Stop', external: true, cwd: off.dir });
+  assert.deepEqual(off.manager.list(), []);
+  const { dir, manager } = setup();
+  const { id } = await manager.create({ cwd: dir });
+  manager.hook({ session: id, event: 'SessionEnd', external: true, cwd: dir });
+  assert.deepEqual(manager.list().map((s) => s.state), ['starting']);
 });

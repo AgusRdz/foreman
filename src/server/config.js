@@ -11,6 +11,8 @@ export const THEMES = ['system', 'light', 'dark', 'dusk', 'paper', 'moonlit', 'a
 
 export const SOUNDS = ['nudge', 'knock', 'lantern', 'question', 'soft-bell', 'settle', 'warm-chord', 'low-pair'];
 
+const FONT_MAX = 200;
+
 const SLUG = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const HOST = /^[a-z0-9][a-z0-9.-]*(:\d{1,5})?$/i;
 const PROMPT_MAX = 2000;
@@ -32,6 +34,8 @@ export const defaultConfig = () => ({
   },
   theme: 'system',
   notifications: { system: true, sound: true, waitingSound: 'nudge', doneSound: 'settle' },
+  terminal: { fontFamily: '', fontSize: 14, lineHeight: 1 },
+  showExternalSessions: true,
 });
 
 function list(value, name) {
@@ -170,6 +174,14 @@ function validateAutoReview(raw = {}, actions) {
   };
 }
 
+function validateTerminal(raw = {}) {
+  if (!isObject(raw)) throw fail('terminal must be an object');
+  const { fontFamily = '', fontSize = 14, lineHeight = 1 } = raw;
+  if (typeof fontFamily !== 'string' || fontFamily.length > FONT_MAX) throw fail(`terminal.fontFamily must be a list of fonts, up to ${FONT_MAX} characters`);
+  if (typeof lineHeight !== 'number' || !(lineHeight >= 1 && lineHeight <= 2)) throw fail('terminal.lineHeight must be a number from 1 to 2');
+  return { fontFamily: fontFamily.trim(), fontSize: whole(fontSize, 'terminal.fontSize', 14, 8, 32), lineHeight };
+}
+
 function validateNotifications(raw = {}) {
   if (!isObject(raw)) throw fail('notifications must be an object');
   const { waitingSound = 'nudge', doneSound = 'settle' } = raw;
@@ -196,6 +208,8 @@ export function validateConfig(input) {
     schedules: list(input.schedules, 'schedules').map((s, i) => validateSchedule(s, i, scheduleIds, actions)),
     autoReview: validateAutoReview(input.autoReview, actions),
     notifications: validateNotifications(input.notifications),
+    terminal: validateTerminal(input.terminal),
+    showExternalSessions: flag(input.showExternalSessions, 'showExternalSessions', true),
     theme: input.theme ?? 'system',
   };
 }

@@ -59,6 +59,7 @@ export function createInbox(root, { onRefresh, onLaunch, onShow, onSnooze }) {
           el('span', { class: 'tag' }, ageLabel(item.updatedAt)),
           item.draft && el('span', { class: 'tag' }, 'draft'),
           item.ci !== 'none' && el('span', { class: `tag ci-${item.ci}` }, `CI ${item.ci}`),
+          choicesOf(item).filter((c) => c.running?.parked).slice(0, 1).map((c) => el('span', { class: 'tag' }, `parked \u00b7 ${c.running.parked.reason}`)),
           reviewTags(item).map(([label, tone]) => el('span', { class: `tag ${tone}` }, label)),
           item.oldOrigin && el('span', { class: 'tag warn', title: `The project was renamed or moved. In ${item.clone} run: git remote set-url origin <new url>` }, 'origin uses old path'),
           !item.clone && el('span', { class: 'tag muted' }, 'no local clone'))),

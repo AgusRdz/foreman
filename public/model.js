@@ -39,8 +39,11 @@ function compactCount(n) {
 
 export const contextPercent = (t) => (t ? `${t.percent}%` : '');
 
+// Claude Code compacts the conversation near the end of the window, so the last stretch stands out.
+export const contextTone = (t) => (!t || t.percent < 80 ? '' : t.percent < 90 ? 'warn' : 'bad');
+
 export const contextLine = (t) => (t
-  ? `Context ${compactCount(t.context)} of ${compactCount(t.window)} (${t.percent}%) \u00b7 ${compactCount(t.output)} out${t.model ? ` \u00b7 ${t.model}` : ''}`
+  ? `Context ${compactCount(t.context)} of ${compactCount(t.window)} (${t.percent}%) \u00b7 ${compactCount(t.output)} out${t.subagentOutput ? `, ${compactCount(t.subagentOutput)} of it by subagents` : ''}${t.model ? ` \u00b7 ${t.model}` : ''}`
   : '');
 
 // What was served from the prompt cache is told apart from the tokens the model had to read or write fresh.
@@ -58,23 +61,25 @@ const labelOf = (actions, id) => actions.find((a) => a.id === id)?.label || id;
 
 export function cardTitle(s, actions) {
   if (s.name) return s.name;
+  if (s.external) return repoName(s);
   if (!s.action) return 'plain session';
   return `${s.key ? `#${s.key} \u00b7 ` : ''}${labelOf(actions, s.action)}`;
 }
 
 export const repoName = (s) => s.cwd.replace(/[\\/]+$/, '').split(/[\\/]/).pop();
 
-export const kindOf = (s) => s.action ?? 'plain';
+export const kindOf = (s) => (s.external ? 'outside' : s.action ?? 'plain');
 
 export function launchKinds(sessions, actions) {
   const counts = new Map();
   for (const s of sessions) counts.set(kindOf(s), (counts.get(kindOf(s)) ?? 0) + 1);
   const known = actions.map((a) => a.id).filter((id) => counts.has(id));
-  const unknown = [...counts.keys()].filter((id) => id !== 'plain' && !known.includes(id));
+  const unknown = [...counts.keys()].filter((id) => id !== 'plain' && id !== 'outside' && !known.includes(id));
   return [
     { id: 'all', label: 'All', count: sessions.length },
     ...(counts.has('plain') ? [{ id: 'plain', label: 'Plain session', count: counts.get('plain') }] : []),
     ...[...known, ...unknown].map((id) => ({ id, label: labelOf(actions, id), count: counts.get(id) })),
+    ...(counts.has('outside') ? [{ id: 'outside', label: 'Outside foreman', count: counts.get('outside') }] : []),
   ];
 }
 
@@ -83,7 +88,8 @@ export const filterSessions = (sessions, kind) => (kind === 'all' ? sessions : s
 // Live sessions keep the order they were opened in, so one keeps its place and its Alt+number while it runs.
 export function splitSessions(sessions) {
   const oldest = (a, b) => a.createdAt.localeCompare(b.createdAt);
-  return { live: sessions.filter(isLive).sort(oldest), ended: sessions.filter((s) => !isLive(s)).sort((a, b) => oldest(b, a)) };
+  const live = sessions.filter(isLive).sort(oldest);
+  return { live: live.filter((s) => !s.parked), parked: live.filter((s) => s.parked), ended: sessions.filter((s) => !isLive(s)).sort((a, b) => oldest(b, a)) };
 }
 
 // The waiting session after the selected one in list order, wrapping around; null when none waits.
@@ -97,9 +103,46 @@ export function nextWaiting(sessions, selectedId) {
 export const lastActivityAt = (s) => [s.createdAt, s.lastAnsweredAt, s.waitingSince, s.endedAt].filter(Boolean).sort().at(-1);
 
 export const stateCounts = (sessions) => ({
-  waiting: sessions.filter((s) => s.state === 'waiting').length,
-  working: sessions.filter((s) => s.state === 'working').length,
+  waiting: sessions.filter((s) => s.state === 'waiting' && !s.parked).length,
+  working: sessions.filter((s) => s.state === 'working' && !s.parked).length,
 });
+
+export const stateLabel = (s) => (s.state === 'working' && s.background ? `working \u00b7 ${s.background} in background` : s.state);
+
+const DAY_MS = 86_400_000;
+
+// Parked for more than two working days: Saturdays and Sundays do not count.
+export function isStale(at, now = Date.now()) {
+  let worked = 0;
+  for (let from = Date.parse(at); from < now;) {
+    const day = new Date(from);
+    const next = Math.min(now, new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).getTime());
+    if (day.getDay() % 6) worked += next - from;
+    from = next;
+  }
+  return worked > 2 * DAY_MS;
+}
+
+export const counters = ({ prompts = 0, edits = 0, commits = 0, tests = 0, subagents = 0 } = {}) => ({ prompts, edits, commits, tests, subagents });
+
+// Whether the session did anything after I last looked at it.
+export const hasNews = (session, seen) => JSON.stringify(counters(session.activity)) !== JSON.stringify(counters(seen ?? {}));
+
+// What the session did since I last looked at it, or since it started; title lists the edited files.
+export function sinceLooked(session, seen, now = Date.now()) {
+  const activity = session.activity ?? {};
+  const [is, was] = [counters(activity), counters(seen ?? {})];
+  const n = Object.fromEntries(Object.keys(is).map((k) => [k, is[k] - was[k]]));
+  const after = (at) => !seen || at > seen.at;
+  const files = (activity.files ?? []).filter((f) => after(f.at)).map((f) => f.path);
+  const some = (count, one) => count > 0 && `${count} ${one}${count === 1 ? '' : 's'}`;
+  const parts = [
+    some(n.prompts, 'prompt'), n.edits > 0 && `${some(n.edits, 'edit')} in ${some(files.length, 'file')}`, some(n.commits, 'commit'),
+    n.tests > 0 && `tests ${n.tests}\u00d7${activity.lastTest === 'unknown' ? '' : ` (last ${activity.lastTest})`}`,
+    some(n.subagents, 'subagent'), activity.skill && after(activity.skill.at) && `last skill ${activity.skill.name}`,
+  ].filter(Boolean);
+  return { text: `${seen ? `${ageLabel(seen.at, now)} since you last looked` : 'Since it started'} \u00b7 ${parts.join(' \u00b7 ') || 'nothing new'}`, title: files.join('\n') };
+}
 
 // ---- inbox -------------------------------------------------------------------------------------------------------
 

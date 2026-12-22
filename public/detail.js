@@ -1,26 +1,30 @@
 import { el } from './dom.js';
 import { ageLabel } from './keys.js';
-import { cardTitle, contextLine, isLive, tokenDetail } from './model.js';
+import { cardTitle, contextLine, contextTone, isLive, stateLabel, tokenDetail } from './model.js';
 
 // The header card above the terminal. While the name is being edited a redraw would throw the typing away, so redraws
 // wait until the edit ends.
-export function createDetail(root, { onRename, onRestart, onKill, onDismiss }) {
-  let editing = false;
+export function createDetail(root, { onRename, onRestart, onKill, onDismiss, onPark, onUnpark }) {
+  // 'name' or 'park' while its text is being typed.
+  let editing = null;
   let confirming = null;
   let last = null;
 
   const ask = (what) => () => { confirming = what; draw(); };
-  function rename() {
-    editing = true;
+  const edit = (what) => () => {
+    editing = what;
     draw();
     root.querySelector('.name-input').focus();
-  }
+  };
 
   // What the card's buttons do, for the palette too.
   function commands() {
     const s = last.session;
+    const park = isLive(s) ? [s.parked ? { label: 'Unpark', run: () => onUnpark(s) } : { label: 'Park', run: edit('park') }] : [];
+    if (s.external) return park;
     return [
-      { label: 'Rename', run: rename },
+      { label: 'Rename', run: edit('name') },
+      ...park,
       ...(isLive(s)
         ? [{ label: 'Restart', run: ask('restart') }, { label: 'Kill', run: ask('kill') }]
         : [{ label: 'Resume', run: () => onRestart(s) }, { label: 'Dismiss', run: () => onDismiss(s) }]),
@@ -28,19 +32,22 @@ export function createDetail(root, { onRename, onRestart, onKill, onDismiss }) {
   }
 
   function draw() {
-    const { session: s, actions, tokens } = last;
+    const { session: s, actions, tokens, since } = last;
     const live = isLive(s);
     const t = live ? tokens[s.id] : undefined;
     const name = cardTitle(s, actions);
 
     const finish = (save) => {
       const value = input?.value;
-      editing = false;
-      if (save) onRename(s, value);
+      const done = editing === 'park' ? onPark : onRename;
+      editing = null;
+      if (save) done(s, value);
       draw();
     };
     const input = editing && el('input', {
-      class: 'name-input', value: s.name ?? '', maxLength: 80, placeholder: name, 'aria-label': 'Session name',
+      class: 'name-input', ...(editing === 'park'
+        ? { maxLength: 200, placeholder: 'What is it waiting on?', 'aria-label': 'Reason to park' }
+        : { value: s.name ?? '', maxLength: 80, placeholder: name, 'aria-label': 'Session name' }),
       onkeydown: (ev) => {
         if (ev.key === 'Enter') finish(true);
         if (ev.key === 'Escape') finish(false);
@@ -53,21 +60,23 @@ export function createDetail(root, { onRename, onRestart, onKill, onDismiss }) {
     const buttons = {
       kill: () => ['Stop this session?', button('Kill', answer(onKill)), button('Cancel', answer())],
       restart: () => ['Stop it and resume the conversation?', button('Restart', answer(onRestart)), button('Cancel', answer())],
-    }[confirming]?.() ?? commands().filter((c) => c.label !== 'Rename').map((c) => button(c.label, c.run));
+    }[confirming]?.() ?? commands().map((c) => button(c.label, c.run));
 
     root.className = `card${s.state === 'waiting' ? ' waiting' : ''}`;
     root.replaceChildren(
       el('div', { class: 'head' },
         input || el('span', { class: 'name' }, name),
         el('span', { class: 'spacer' }),
-        el('span', { class: `state ${s.state}` }, el('span', { class: `dot ${s.state}` }), s.state),
+        el('span', { class: `state ${s.state}` }, el('span', { class: `dot ${s.state}` }), stateLabel(s)),
         editing
-          ? [el('button', { type: 'button', class: 'btn ghost sm', onclick: () => finish(true) }, 'Save'), el('button', { type: 'button', class: 'btn ghost sm', onclick: () => finish(false) }, 'Cancel')]
-          : el('button', { type: 'button', class: 'btn ghost sm', onclick: rename }, 'Rename'),
-        buttons),
+          ? [el('button', { type: 'button', class: 'btn ghost sm', onclick: () => finish(true) }, editing === 'park' ? 'Park' : 'Save'), el('button', { type: 'button', class: 'btn ghost sm', onclick: () => finish(false) }, 'Cancel')]
+          : buttons),
       ...[
         el('p', { class: 'sub mono' }, s.actualCwd ?? s.cwd),
-        t && el('p', { class: 'sub', title: tokenDetail(t) }, contextLine(t)),
+        s.external && el('p', { class: 'sub plain' }, 'Started outside foreman: its terminal is the one where you opened it.'),
+        t && el('p', { class: `sub ${contextTone(t)}`, title: tokenDetail(t) }, contextLine(t)),
+        el('p', { class: 'sub plain', title: since.title }, since.text),
+        s.parked && el('p', { class: 'sub plain' }, el('strong', {}, 'Parked: '), `${s.parked.reason} \u00b7 ${ageLabel(s.parked.at)}`),
         s.state === 'waiting' && el('p', { class: 'sub asks' }, el('strong', {}, 'Asks: '), `${s.asks ?? 'your answer in the terminal'} \u00b7 ${ageLabel(s.waitingSince)}`),
         s.lastPrompt && el('p', { class: 'sub last-prompt', title: s.lastPrompt }, el('strong', {}, 'Your last prompt: '), s.lastPrompt),
       ].filter(Boolean));
@@ -75,12 +84,12 @@ export function createDetail(root, { onRename, onRestart, onKill, onDismiss }) {
 
   return {
     commands,
-    render(session, actions, tokens) {
+    render(session, actions, tokens, since) {
       if (last?.session.id !== session.id) {
-        editing = false;
+        editing = null;
         confirming = null;
       }
-      last = { session, actions, tokens };
+      last = { session, actions, tokens, since };
       if (!editing) draw();
     },
   };

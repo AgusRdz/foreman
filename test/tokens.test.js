@@ -111,3 +111,12 @@ test('two reads at once count the same appended bytes once', async () => {
   assert.equal(a.s1.output, 10);
   assert.equal(b.s1.output, 10);
 });
+
+test('the totals include the subagents, which leave the context alone', async () => {
+  const { dir, meter, add } = setup();
+  add(assistant('m1', usage(10, 200, 5000)));
+  fs.mkdirSync(path.join(dir, 's', 'subagents'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 's', 'subagents', 'agent-1.jsonl'), assistant('a1', usage(1, 50, 90000)));
+  const { s1 } = await meter.read();
+  assert.deepEqual([s1.output, s1.subagentOutput, s1.input, s1.context], [250, 50, 11, 5010]);
+});

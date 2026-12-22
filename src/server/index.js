@@ -8,6 +8,7 @@ import { ensureToken, foremanHome, hostPipe, serverPort } from '../paths.js';
 import { createApp } from './app.js';
 import { createAutoReview } from './auto-review.js';
 import { createChanges } from './changes.js';
+import { runningSessions } from './claude-processes.js';
 import { createConfigStore } from './config.js';
 import { createDoctor } from './doctor.js';
 import { createFavorites } from './favorites.js';
@@ -33,8 +34,11 @@ const vendor = {
   '/vendor/xterm.js': path.join(nodeModules, '@xterm/xterm/lib/xterm.js'),
   '/vendor/xterm.css': path.join(nodeModules, '@xterm/xterm/css/xterm.css'),
   '/vendor/addon-fit.js': path.join(nodeModules, '@xterm/addon-fit/lib/addon-fit.js'),
+  '/vendor/addon-web-links.js': path.join(nodeModules, '@xterm/addon-web-links/lib/addon-web-links.js'),
   '/vendor/addon-unicode11.js': path.join(nodeModules, '@xterm/addon-unicode11/lib/addon-unicode11.js'),
 };
+
+const PRUNE_MS = 10_000;
 
 const home = foremanHome();
 const port = serverPort();
@@ -64,6 +68,7 @@ configStore.subscribe(() => {
   repos.invalidate();
   repos.list().then(() => app?.broadcastInbox());
   inbox.refresh();
+  app?.broadcastSessions();
 });
 const notifier = createNotifier({ port, isOn: () => currentConfig().notifications.system });
 const manager = createSessionManager({
@@ -77,6 +82,7 @@ const manager = createSessionManager({
   now: Date.now,
   onChange: () => app?.broadcastSessions(),
   onWaiting: notifier.waiting,
+  running: () => runningSessions(path.join(os.homedir(), '.claude', 'sessions')),
 });
 const changes = createChanges({ getSessions: () => manager.list() });
 const tokens = createTokenMeter({ getSessions: () => manager.list() });
@@ -130,6 +136,7 @@ app.server.listen(port, '127.0.0.1', () => {
   console.log(`foreman listening on http://127.0.0.1:${port}`);
   inbox.start().catch(report('inbox'));
   scheduler.start();
+  setInterval(() => manager.pruneOutside(), PRUNE_MS).unref();
   manager.reconcile().catch((err) => console.error(`foreman: could not reach the pty-host: ${err.message}`));
 });
 

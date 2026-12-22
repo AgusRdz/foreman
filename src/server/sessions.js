@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { applyActivity, isMyPrompt } from './activity.js';
 import { applyExit, applyHookEvent } from './state.js';
 import { stamp } from '../stamp.js';
 import { launchPlan } from './actions.js';
@@ -9,6 +10,8 @@ import { excludeWorktrees, freeWorktree, isCheckout } from './worktrees.js';
 const PROMPT_MAX = 2000;
 const TITLE_PROMPT_MAX = 60;
 const NAME_MAX = 80;
+const REASON_MAX = 200;
+const EXTERNAL_ID = /^[\w-]{1,64}$/;
 
 const fail = (status, message, more) => Object.assign(new Error(message), { status, ...more });
 
@@ -42,9 +45,12 @@ function cleanName(name) {
 const isLive = (s) => s.state !== 'ended';
 const samePath = (a, b) => (process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b);
 
-const withoutEnd = ({ endedAt, exitCode, waitingSince, ...rest }) => rest;
+const withoutEnd = ({ endedAt, exitCode, waitingSince, parked, background, ...rest }) => rest;
 
-export function createSessionManager({ registry, getHost, getConfig, port, env, resolveClaude, newId, now, onChange, onWaiting = () => {} }) {
+export function createSessionManager({ registry, getHost, getConfig, port, env, resolveClaude, newId, now, onChange, onWaiting = () => {}, running = async () => null }) {
+  // Sessions started outside foreman, known only by their hooks and only while they live.
+  const outside = new Map();
+  const find = (id) => registry.get(id) ?? outside.get(id);
   function titleOf(s) {
     if (s.name) return s.name;
     if (s.action) return `${s.action}${s.key ? ` #${s.key}` : ''}: ${s.repo}`;
@@ -54,8 +60,37 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
 
   function patch(id, fields) {
     if (!fields) return false;
-    registry.put({ ...registry.get(id), ...fields });
+    const next = { ...find(id), ...fields };
+    if (!isLive(next)) delete next.parked;
+    if (!next.external) registry.put(next);
+    else if (isLive(next)) outside.set(id, next);
+    else outside.delete(id);
     onChange();
+    return true;
+  }
+
+  // My next prompt, or a new wait, means the reason it was parked for is over.
+  function apply(event) {
+    const session = find(event.session);
+    if (!isLive(session)) return;
+    const fields = applyHookEvent(session, event, now());
+    const activity = applyActivity(session.activity, event, now());
+    const unpark = session.parked && (fields?.state === 'waiting' || (event.event === 'UserPromptSubmit' && isMyPrompt(event.prompt)));
+    if (fields || activity || unpark) patch(session.id, { ...fields, ...(activity && { activity }), ...(unpark && { parked: null }) });
+    if (fields?.state === 'waiting' && find(session.id)) onWaiting(view(find(session.id)));
+  }
+
+  // One foreman knows from its own launches is not listed twice when it is resumed in another terminal.
+  function hookOutside(event) {
+    const { session: id, cwd } = event;
+    if (!getConfig().showExternalSessions || registry.get(id)) return true;
+    if (!EXTERNAL_ID.test(id) || typeof cwd !== 'string' || !path.isAbsolute(cwd)) return false;
+    if (!outside.has(id)) {
+      if (event.event === 'SessionEnd') return true;
+      outside.set(id, { id, external: true, cwd, state: 'idle', createdAt: new Date(now()).toISOString() });
+      onChange();
+    }
+    apply(event);
     return true;
   }
 
@@ -113,7 +148,7 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
   }
 
   return {
-    list: () => registry.all().map(view),
+    list: () => [...registry.all(), ...(getConfig().showExternalSessions ? outside.values() : [])].map(view),
 
     async create({ cwd, prompt, name, worktree, cols, rows }) {
       const clean = cleanName(name);
@@ -184,12 +219,32 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
     },
 
     hook(event) {
-      const session = registry.get(event.session);
-      if (!session) return false;
-      const fields = applyHookEvent(session, event, now());
-      patch(session.id, fields);
-      if (fields?.state === 'waiting') onWaiting(view(registry.get(session.id)));
+      if (event.external === true) return hookOutside(event);
+      if (!registry.get(event.session)) return false;
+      apply(event);
       return true;
+    },
+
+    park(id, reason) {
+      const session = find(id);
+      if (!session) throw fail(404, 'unknown session');
+      if (!isLive(session)) throw fail(409, 'session has ended');
+      const text = typeof reason === 'string' ? reason.trim() : '';
+      if (!text || text.length > REASON_MAX) throw fail(400, `a reason is required, up to ${REASON_MAX} characters`);
+      patch(id, { parked: { reason: text, at: new Date(now()).toISOString() } });
+    },
+
+    unpark(id) {
+      if (!find(id)) throw fail(404, 'unknown session');
+      patch(id, { parked: null });
+    },
+
+    // A session outside foreman that was killed never says goodbye, so its process is looked for.
+    async pruneOutside() {
+      if (!outside.size) return;
+      const known = [...outside.keys()];
+      const alive = await running();
+      for (const id of alive ? known : []) if (!alive.has(id) && outside.delete(id)) onChange();
     },
 
     exited(id, code) {

@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { isMyPrompt } from './activity.js';
 
 // A tool finishing right after a permission prompt appears is a parallel sibling, not an answer; nobody approves this fast.
 const SIBLING_WINDOW_MS = 2000;
@@ -20,7 +21,7 @@ function locationOf(session, { cwd, transcriptPath }) {
 
 // Returns the fields to change, or null when the event changes nothing. idle_prompt is a reminder that a finished turn
 // is still unanswered, and Stop already made it idle.
-export function applyHookEvent(session, { event, notificationType, cwd, transcriptPath, prompt, message }, now) {
+export function applyHookEvent(session, { event, notificationType, cwd, transcriptPath, prompt, message, background }, now) {
   const { state } = session;
   if (state === 'ended') return null;
   switch (event) {
@@ -29,7 +30,7 @@ export function applyHookEvent(session, { event, notificationType, cwd, transcri
       return Object.keys(fields).length ? fields : null;
     }
     case 'UserPromptSubmit': {
-      const last = typeof prompt === 'string' && prompt !== session.lastPrompt ? { lastPrompt: prompt } : {};
+      const last = isMyPrompt(prompt) && prompt !== session.lastPrompt ? { lastPrompt: prompt } : {};
       const fields = { ...(state !== 'working' && toWorking), ...last };
       return Object.keys(fields).length ? fields : null;
     }
@@ -45,8 +46,10 @@ export function applyHookEvent(session, { event, notificationType, cwd, transcri
       const since = Date.parse(session.waitingSince);
       return Number.isNaN(since) || now - since >= SIBLING_WINDOW_MS ? toWorking : null;
     }
+    // A turn that left subagents or shells running goes on when they report back.
     case 'Stop':
-      return { state: 'idle', waitingSince: null, lastAnsweredAt: new Date(now).toISOString() };
+      if (background > 0) return { ...toWorking, background };
+      return { state: 'idle', waitingSince: null, background: 0, lastAnsweredAt: new Date(now).toISOString() };
     case 'SessionEnd':
       return { state: 'ended', waitingSince: null, endedAt: new Date(now).toISOString() };
     default:

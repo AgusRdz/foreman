@@ -465,3 +465,19 @@ test('the scripts the page loads for the token meter, the health block, the them
   assert.equal((await s.call('GET', '/favicon.svg')).headers.get('content-type'), 'image/svg+xml');
   s.stop();
 });
+
+test('pasting an image removes the pasted ones older than a day, and no other file', async () => {
+  const s = await start();
+  const dir = path.join(s.home, 'pastes');
+  fs.mkdirSync(dir);
+  const old = new Date(Date.now() - 25 * 3600_000);
+  for (const name of ['20260101-000000-000.png', 'mine.png']) {
+    fs.writeFileSync(path.join(dir, name), 'x');
+    fs.utimesSync(path.join(dir, name), old, old);
+  }
+  fs.writeFileSync(path.join(dir, '20260102-000000-000.png'), 'x');
+  await s.call('POST', '/api/paste-image', { headers: { 'content-type': 'image/png' }, body: 'img' });
+  const left = fs.readdirSync(dir);
+  assert.deepEqual([left.length, left.includes('mine.png'), left.includes('20260101-000000-000.png')], [3, true, false]);
+  s.stop();
+});

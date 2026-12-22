@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { launchPlan } from '../src/server/actions.js';
 import {
   actionsFor, autoReviewLine, cardTitle, clonesUnder, commandPreview, contextLine, contextPercent, filterRepos, filterSessions, inboxView, itemKey,
-  keyOnlyActions, kindOf, lastActivityAt, launchBlocker, launchKinds, needsKey, nextWaiting, plainActions, branchLine, diffLineKind, rankItems, reviewTags, soundEvent, repoName, reviewActions, sessionFor, splitSessions,
+  keyOnlyActions, kindOf, lastActivityAt, launchBlocker, launchKinds, needsKey, nextWaiting, plainActions, branchLine, diffLineKind, rankItems, reviewTags, soundEvent, contextTone, hasNews, isStale, sinceLooked, stateLabel, repoName, reviewActions, sessionFor, splitSessions,
   stateCounts, syncLabel, tokenDetail, usageLabel,
 } from '../public/model.js';
 
@@ -251,4 +251,47 @@ test('snoozed items leave the list and its counts, and come last when shown', ()
   assert.deepEqual([section.heading, section.items.map((i) => i.key), section.snoozed], ['Review requested \u00b7 1', ['2'], 1]);
   assert.deepEqual(view({ showSnoozed: true }).blocks[0].sections[0].items.map((i) => i.key), ['2', '1']);
   assert.equal(inboxView({ ...snapshot, items: [it('1', { snoozed: true })] }, {}).blocks[0].sections.length, 1);
+});
+
+test('the summary counts what happened after the last look, or since the start for a session never opened', () => {
+  const now = Date.parse('2026-01-01T01:00:00Z');
+  const at = (m) => `2026-01-01T00:${m}:00.000Z`;
+  const activity = { prompts: 3, edits: 4, files: [{ path: '/a', at: at(10) }, { path: '/b', at: at(50) }], commits: 1, tests: 2, lastTest: 'passed', subagents: 0, skill: { name: 'review', at: at(10) } };
+  assert.deepEqual(sinceLooked({ activity }, null, now), {
+    text: 'Since it started \u00b7 3 prompts \u00b7 4 edits in 2 files \u00b7 1 commit \u00b7 tests 2\u00d7 (last passed) \u00b7 last skill review', title: '/a\n/b',
+  });
+  const seen = { at: at(37), prompts: 3, edits: 3, commits: 1, tests: 2, subagents: 0 };
+  assert.deepEqual(sinceLooked({ activity }, seen, now), { text: '23m since you last looked \u00b7 1 edit in 1 file', title: '/b' });
+  assert.equal(hasNews({ activity }, seen), true);
+  assert.equal(sinceLooked({ activity }, { ...seen, edits: 4 }, now).text, '23m since you last looked \u00b7 nothing new');
+  assert.equal(hasNews({ activity }, { ...seen, edits: 4 }), false);
+  assert.equal(hasNews({}, null), false);
+});
+
+test('a parked session is listed apart, and neither counts nor is the next waiting one', () => {
+  const at = (id, day, state, parked) => sess(id, { state, parked, createdAt: `2026-01-0${day}T00:00:00Z` });
+  const list = [at('a', 1, 'waiting', { reason: 'QA' }), at('b', 2, 'waiting'), at('c', 3, 'working', { reason: 'x' })];
+  const { live, parked } = splitSessions(list);
+  assert.deepEqual([live.map((s) => s.id), parked.map((s) => s.id)], [['b'], ['a', 'c']]);
+  assert.deepEqual(stateCounts(list), { waiting: 1, working: 0 });
+  assert.equal(nextWaiting(list, 'b').id, 'b');
+});
+
+test('a park goes stale after two working days, weekends aside', () => {
+  const friday = new Date(2026, 0, 2, 17).toISOString();
+  assert.equal(isStale(friday, new Date(2026, 0, 5, 9).getTime()), false);
+  assert.equal(isStale(friday, new Date(2026, 0, 6, 18).getTime()), true);
+});
+
+test('the context warns from 80% and alarms from 90%, and subagents have their share of the output', () => {
+  assert.deepEqual([79, 80, 89, 90].map((percent) => contextTone({ percent })), ['', 'warn', 'warn', 'bad']);
+  assert.match(contextLine({ context: 1000, window: 1_000_000, percent: 0, output: 31000, subagentOutput: 4000 }), /31k out, 4k of it by subagents$/);
+  assert.equal(stateLabel({ state: 'working', background: 2 }), 'working \u00b7 2 in background');
+  assert.equal(stateLabel({ state: 'idle', background: 0 }), 'idle');
+});
+
+test('a session started outside foreman is named after its folder and has its own kind', () => {
+  const s = { id: 'x', external: true, cwd: '/w/api', state: 'idle' };
+  assert.equal(cardTitle(s, []), 'api');
+  assert.deepEqual(launchKinds([s], []).at(-1), { id: 'outside', label: 'Outside foreman', count: 1 });
 });

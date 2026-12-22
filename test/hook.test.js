@@ -102,3 +102,40 @@ test('a stopped server, bad input or a missing port still exit 0 and print nothi
     assert.equal(r.out, '');
   }
 });
+
+const tool = (event, toolName, input, env = { FOREMAN_SESSION: SESSION }) => {
+  const { session, event: _event, toolName: _tool, ...facts } = hookPayload({ hook_event_name: event, tool_name: toolName, tool_input: input, session_id: SESSION, cwd: path.resolve('/w') }, env);
+  return facts;
+};
+const bash = (command, event = 'PostToolUse', more = {}) => tool(event, 'Bash', { command, ...more });
+
+test('of a finished tool only a file path, a skill name, or that it was a commit or a test leaves the hook', () => {
+  assert.deepEqual(tool('PostToolUse', 'Edit', { file_path: '/w/a.js', old_string: 'secret', new_string: 'x' }), { edit: '/w/a.js' });
+  assert.deepEqual(tool('PostToolUse', 'NotebookEdit', { notebook_path: '/w/n.ipynb' }), { edit: '/w/n.ipynb' });
+  assert.deepEqual(tool('PostToolUse', 'Skill', { skill: 'review', args: 'secret' }), { skill: 'review' });
+  assert.deepEqual(tool('PostToolUseFailure', 'Edit', { file_path: '/w/a.js' }), {});
+  assert.deepEqual(tool('PreToolUse', 'Edit', { file_path: '/w/a.js' }), {});
+  assert.deepEqual(tool('PostToolUse', 'Read', { path: '/w/secret' }), {});
+  assert.deepEqual(bash('curl -H "token: secret" x'), {});
+});
+
+test('commits and test runs are told from the command, and a result only when it is the runner\'s own', () => {
+  assert.deepEqual(bash('git add . && git -c user.name=a commit -m "npm test"'), { commit: true });
+  assert.deepEqual(bash('git commit -m x', 'PostToolUseFailure'), {});
+  assert.deepEqual(bash('cd app && CI=1 npm test'), { test: 'passed' });
+  assert.deepEqual(bash('node --test', 'PostToolUseFailure'), { test: 'failed' });
+  for (const command of ['npm test | tail', 'npm test; echo done']) assert.deepEqual(bash(command), { test: 'unknown' }, command);
+  assert.deepEqual(bash('npm test', 'PostToolUse', { run_in_background: true }), { test: 'unknown' });
+  assert.deepEqual(bash('echo npm test'), {});
+});
+
+test('Stop carries how many subagents and shells still run, and nothing about them', () => {
+  const background_tasks = [{ type: 'shell', command: 'secret' }, { type: 'subagent' }, { type: 'monitor' }];
+  assert.deepEqual(hookPayload({ hook_event_name: 'Stop', background_tasks }, { FOREMAN_SESSION: SESSION }), { session: SESSION, event: 'Stop', background: 2 });
+});
+
+test('a session foreman did not start is marked as such, with its own id and folder', () => {
+  const raw = { hook_event_name: 'Stop', session_id: 'abc', cwd: path.resolve('/w') };
+  assert.deepEqual(hookPayload(raw, {}), { session: 'abc', event: 'Stop', external: true, cwd: path.resolve('/w') });
+  assert.equal(hookPayload({ ...raw, cwd: 'relative' }, {}), null);
+});
