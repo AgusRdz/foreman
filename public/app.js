@@ -19,6 +19,7 @@ import { startUsageMeter } from './usage.js';
 
 const $ = (id) => document.getElementById(id);
 const COLLAPSED_KEY = 'foreman.sidebar-collapsed';
+const REPAINT_MS = 150;
 const STOP_WAIT_MS = 5000;
 
 let sessions = [];
@@ -122,6 +123,12 @@ term.onResize(({ cols, rows }) => selectedId && send({ type: 'resize', id: selec
 function refit() {
   if ($('terminal').offsetWidth > 0) fit.fit();
 }
+// Claude only prints what changes, and the kept output of a long session no longer has the parts that never do. It draws
+// them again when its size changes, and misses a change that is undone at once.
+function repaint(id) {
+  send({ type: 'resize', id, cols: term.cols, rows: Math.max(1, term.rows - 1) });
+  setTimeout(() => { if (selectedId === id) send({ type: 'resize', id, cols: term.cols, rows: term.rows }); }, REPAINT_MS);
+}
 new ResizeObserver(refit).observe($('terminal'));
 
 // Ctrl+C copies a selection; Ctrl+V is left to the browser so the paste event can see an image.
@@ -220,7 +227,7 @@ function select(id) {
   term.reset();
   if (isOutside(id)) return;
   send({ type: 'attach', id });
-  send({ type: 'resize', id, cols: term.cols, rows: term.rows });
+  repaint(id);
   focusTab();
 }
 
