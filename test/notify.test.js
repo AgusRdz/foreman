@@ -6,7 +6,7 @@ const session = { id: 'abc', title: 'Fix "it"; $(rm)', asks: 'x'.repeat(300) };
 
 function setup({ on = true, platform = 'darwin', found = '/bin/tool' } = {}) {
   const runs = [];
-  const notifier = createNotifier({ port: 7430, isOn: () => on, platform, resolve: () => found, run: (...args) => runs.push(args) });
+  const notifier = createNotifier({ port: 7430, isOn: () => on, platform, wsl: false, resolve: () => found, run: (...args) => runs.push(args) });
   return { runs, notifier };
 }
 
@@ -35,4 +35,10 @@ test('turned off, or with no program to show it, nothing runs', () => {
     assert.deepEqual(runs, []);
   }
   assert.equal(notifyCommand({ title: 't', body: 'b', url: 'u' }, 'linux').name, 'notify-send');
+});
+
+test('under WSL the notification is a Windows one, and its variables are named so they cross over', () => {
+  const { name, env } = notifyCommand({ title: 't', body: 'b', url: 'u' }, 'linux', true);
+  assert.equal(name, 'powershell.exe');
+  assert.match(env.WSLENV, /FOREMAN_TOAST_TITLE:FOREMAN_TOAST_BODY:FOREMAN_TOAST_URL$/);
 });

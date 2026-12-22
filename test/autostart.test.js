@@ -3,13 +3,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { autostartFile, autostartInstalled, installAutostart, startupDir, uninstallAutostart, vbsScript } from '../src/autostart.js';
+import { installAgent, installWindows, launchAgent, serverCommand, startScript, uninstallAgent, uninstallWindows, wslServerCommand } from '../src/autostart.js';
 
-const SPEC = {
-  node: 'C:\\Program Files\\nodejs\\node.exe',
-  script: 'C:\\dev\\my repo\\src\\server\\index.js',
-  home: 'C:\\Users\\me\\.foreman',
-};
+const command = serverCommand({ node: 'C:\\Program Files\\nodejs\\node.exe', script: 'C:\\dev\\my repo\\src\\server\\index.js' });
+const LOGS = 'C:\\Users\\me\\.foreman';
+const url = 'http://127.0.0.1:7430/';
 
 const decode = (file) => {
   const bytes = fs.readFileSync(file);
@@ -18,42 +16,61 @@ const decode = (file) => {
 };
 const tmp = (name) => fs.mkdtempSync(path.join(os.tmpdir(), `foreman-${name}-`));
 
-test('the Startup folder is under the roaming profile, and unknown without one', () => {
-  assert.equal(startupDir({ APPDATA: 'C:\\Users\\me\\AppData\\Roaming' }), path.join('C:\\Users\\me\\AppData\\Roaming', 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup'));
-  assert.equal(startupDir({}), null);
-  assert.equal(autostartFile('D:\\startup'), path.join('D:\\startup', 'foreman.vbs'));
+function windows() {
+  const root = tmp('as');
+  const folders = Object.fromEntries(['startup', 'programs', 'desktop', 'local'].map((name) => {
+    fs.mkdirSync(path.join(root, name));
+    return [name, { win: `C:\\${name}`, dir: path.join(root, name) }];
+  }));
+  const icon = path.join(root, 'icon.ico');
+  fs.writeFileSync(icon, 'icon');
+  const made = [];
+  const shortcut = async (file, spec) => { made.push([file, spec]); fs.writeFileSync(path.join(root, file.split('\\')[1], 'foreman.lnk'), ''); };
+  const install = (more) => installWindows({ folders, command, logs: LOGS, url, icon, shortcut, ...more });
+  return { root, folders, made, install };
+}
+
+test('the script runs the server hidden, with its output appended to the logs, and quotes paths with spaces', () => {
+  const run = startScript(command, LOGS).split('\r\n')[1];
+  const line = /^shell\.Run "(.*)", 0, False$/.exec(run)[1].replaceAll('""', '"');
+  assert.equal(line, 'cmd /c ""C:\\Program Files\\nodejs\\node.exe" "C:\\dev\\my repo\\src\\server\\index.js" >>"C:\\Users\\me\\.foreman\\server.out.log" 2>>"C:\\Users\\me\\.foreman\\server.err.log""');
 });
 
-test('the script starts node on the server hidden, without waiting, with both logs appended in the foreman home', () => {
-  const text = vbsScript(SPEC);
-  const [, literal, window, wait] = /\.Run "(.*)", (\d), (\w+)\s*$/m.exec(text);
-  assert.deepEqual([window, wait], ['0', 'False']);
+test('on Windows it installs the startup script and a Start menu shortcut with the icon, and the desktop one only when asked', async () => {
+  const { folders, made, install } = windows();
+  const spec = { script: 'C:\\local\\foreman\\open.vbs', icon: 'C:\\local\\foreman\\foreman.ico' };
+  await install({ desktop: true });
+  assert.deepEqual(made, [['C:\\programs\\foreman.lnk', spec], ['C:\\desktop\\foreman.lnk', spec]]);
+  assert.equal(decode(path.join(folders.startup.dir, 'foreman.vbs')), startScript(command, LOGS));
+  assert.match(decode(path.join(folders.local.dir, 'foreman', 'open.vbs')), /shell\.Run "http:\/\/127\.0\.0\.1:7430\/"/);
+  assert.equal(fs.readFileSync(path.join(folders.local.dir, 'foreman', 'foreman.ico'), 'utf8'), 'icon');
+  await install();
+  assert.deepEqual(fs.readdirSync(folders.desktop.dir), []);
+});
+
+test('uninstall removes only foreman\'s files, and says so when there was nothing to remove', async () => {
+  const { folders, install } = windows();
+  fs.writeFileSync(path.join(folders.startup.dir, 'other.lnk'), 'keep');
+  await install({ desktop: true });
+  assert.equal(uninstallWindows({ folders }).length, 5);
+  assert.deepEqual(fs.readdirSync(folders.startup.dir), ['other.lnk']);
+  assert.deepEqual(uninstallWindows({ folders }), []);
+});
+
+test('from WSL Windows starts the server inside the distro, with the Linux folders of PATH and System32', () => {
   assert.equal(
-    literal.replaceAll('""', '"'),
-    'cmd /c ""C:\\Program Files\\nodejs\\node.exe" "C:\\dev\\my repo\\src\\server\\index.js" >>"C:\\Users\\me\\.foreman\\server.out.log" 2>>"C:\\Users\\me\\.foreman\\server.err.log""',
+    wslServerCommand({ node: '/home/me/node', script: '/home/me/foreman/src/server/index.js', distro: 'Ubuntu', path: '/home/me/bin:/mnt/c/Program Files/nodejs:/mnt/c/Windows/System32:/usr/bin' }),
+    '"wsl.exe" "-d" "Ubuntu" "--cd" "/" "--exec" "/usr/bin/env" "PATH=/home/me/bin:/mnt/c/Windows/System32:/usr/bin" "/home/me/node" "/home/me/foreman/src/server/index.js"',
   );
 });
 
-test('install writes one file into the folder, creates what is missing, and a second run changes nothing', () => {
-  const dir = path.join(tmp('as'), 'Startup');
-  const home = path.join(tmp('as-home'), 'state');
-  const first = installAutostart({ dir, ...SPEC, home });
-  assert.deepEqual([first.changed, first.file], [true, path.join(dir, 'foreman.vbs')]);
-  assert.equal(decode(first.file), vbsScript({ ...SPEC, home }));
-  assert.equal(fs.existsSync(home), true);
-  assert.equal(autostartInstalled(dir), true);
-  assert.equal(installAutostart({ dir, ...SPEC, home }).changed, false);
-  assert.equal(installAutostart({ dir, ...SPEC, home, script: 'C:\\elsewhere\\index.js' }).changed, true);
-  assert.match(decode(first.file), /elsewhere/);
-});
-
-test('uninstall removes only foreman\'s file, and says so when there was nothing to remove', () => {
-  const dir = tmp('as-un');
-  fs.writeFileSync(path.join(dir, 'other.lnk'), 'keep');
-  installAutostart({ dir, ...SPEC, home: tmp('as-un-home') });
-  assert.equal(uninstallAutostart({ dir }).removed, true);
-  assert.deepEqual(fs.readdirSync(dir), ['other.lnk']);
-  assert.equal(autostartInstalled(dir), false);
-  assert.equal(uninstallAutostart({ dir }).removed, false);
-  assert.equal(uninstallAutostart({ dir: path.join(dir, 'nope') }).removed, false);
+test('on macOS it is one launch agent, with this shell\'s PATH, and uninstall removes it', () => {
+  const dir = path.join(tmp('as-mac'), 'LaunchAgents');
+  const spec = { node: '/opt/node', script: '/dev/a & b/index.js', home: tmp('as-home'), path: '/opt/bin:/usr/bin' };
+  const [file] = installAgent({ dir, ...spec });
+  assert.equal(fs.readFileSync(file, 'utf8'), launchAgent(spec));
+  assert.match(launchAgent(spec), /<string>\/dev\/a &amp; b\/index\.js<\/string>/);
+  assert.match(launchAgent(spec), /<key>PATH<\/key><string>\/opt\/bin:\/usr\/bin<\/string>/);
+  assert.deepEqual(uninstallAgent({ dir }), [file]);
+  assert.deepEqual(uninstallAgent({ dir }), []);
 });

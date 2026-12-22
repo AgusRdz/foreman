@@ -3,14 +3,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { startupDir } from '../autostart.js';
+import { autostartState } from '../autostart.js';
 import { ensureToken, foremanHome, hostPipe, serverPort } from '../paths.js';
 import { createApp } from './app.js';
 import { createAutoReview } from './auto-review.js';
 import { createChanges } from './changes.js';
 import { runningSessions } from './claude-processes.js';
 import { createConfigStore } from './config.js';
-import { createDoctor } from './doctor.js';
+import { createDoctor, hooksFacts } from './doctor.js';
 import { createFavorites } from './favorites.js';
 import { createHostLink } from './host-link.js';
 import { createRunner } from './inbox/exec.js';
@@ -86,16 +86,18 @@ const manager = createSessionManager({
 });
 const changes = createChanges({ getSessions: () => manager.list() });
 const tokens = createTokenMeter({ getSessions: () => manager.list() });
+const settingsFile = path.join(os.homedir(), '.claude', 'settings.json');
+const hookScript = path.join(root, 'hook', 'foreman-hook.js');
 const doctor = createDoctor({
   run: createRunner({ batchViaShell: true, timeoutMs: 15_000 }),
   resolve: resolveExecutable,
   nodeVersion: process.versions.node,
   port,
-  settingsFile: path.join(os.homedir(), '.claude', 'settings.json'),
-  hookScript: path.join(root, 'hook', 'foreman-hook.js'),
+  settingsFile,
+  hookScript,
   getConfig: currentConfig,
   self: true,
-  startupDir: process.platform === 'win32' ? startupDir() : null,
+  autostart: autostartState,
 });
 const usage = createUsageReader({ run: createRunner({ batchViaShell: true }), now: Date.now });
 const scheduler = createScheduler({
@@ -124,7 +126,7 @@ const link = createHostLink({
   onExit: (id, code) => manager.exited(id, code),
   onGone: (id) => manager.exited(id, null),
 });
-app = createApp({ manager, changes, favorites: createFavorites(path.join(home, 'favorite-repos.json')), configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, openHost: link.open, publicDir: path.join(root, 'public'), vendor, home });
+app = createApp({ manager, changes, favorites: createFavorites(path.join(home, 'favorite-repos.json')), configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks: () => hooksFacts(settingsFile, hookScript), openHost: link.open, publicDir: path.join(root, 'public'), vendor, home });
 
 app.server.on('error', (err) => {
   console.error(err.code === 'EADDRINUSE' ? `foreman: port ${port} is already in use (set FOREMAN_PORT)` : `foreman: ${err.message}`);

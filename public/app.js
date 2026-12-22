@@ -12,8 +12,9 @@ import { createSeen } from './seen.js';
 import { listedSessions, renderSessions } from './sessions-list.js';
 import { createSettings } from './settings.js';
 import { playSound } from './sounds.js';
-import { applyTheme, readTermTheme } from './themes.js';
+import { applyTheme, pickTheme, readTermTheme } from './themes.js';
 import { createToaster } from './toast.js';
+import { startTour } from './tour.js';
 import { startTokenMeter } from './tokens.js';
 import { startUsageMeter } from './usage.js';
 
@@ -87,10 +88,21 @@ function openLink(uri) {
   if (/^https?:\/\//i.test(uri)) window.open(uri, '_blank', 'noopener,noreferrer');
 }
 const paintTerminal = () => { term.options.theme = readTermTheme(); };
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change', paintTerminal);
-function setTheme(id) {
-  applyTheme(id);
+const prefersDark = matchMedia('(prefers-color-scheme: dark)');
+let theme = { mode: 'system', light: 'light', dark: 'dark' };
+let ownThemes = [];
+function setTheme(next) {
+  theme = next;
+  applyTheme(pickTheme(theme, ownThemes, prefersDark.matches));
   paintTerminal();
+}
+prefersDark.addEventListener('change', () => setTheme(theme));
+// The colors of a changed file only arrive with a new copy of the stylesheet.
+$('own-themes').onload = () => setTheme(theme);
+function setOwnThemes(themes) {
+  ownThemes = themes;
+  $('own-themes').href = `/themes.css?${Date.now()}`;
+  setTheme(theme);
 }
 const fit = new FitAddon.FitAddon();
 term.loadAddon(fit);
@@ -209,6 +221,9 @@ const settings = createSettings($('settings-view'), {
   folderDialog: $('folder-dialog'),
   onSaved: (saved) => { config = saved; setTheme(saved.theme); applyTerminal(saved.terminal); renderAll(); },
   onTheme: setTheme,
+  onThemesChanged: setOwnThemes,
+  hasSession: (id) => sessions.some((s) => s.id === id),
+  onSession: (id) => select(id),
 });
 
 function showView(name) {
@@ -220,7 +235,23 @@ function showView(name) {
   renderAll();
 }
 
+// True when Settings can be left; with unsaved changes it asks first, and go runs again if they are dropped.
+function leaving(go) {
+  if (view !== 'settings' || !settings.isDirty()) return true;
+  const dialog = $('leave-dialog');
+  dialog.replaceChildren(el('div', { class: 'modal' },
+    el('h3', { id: 'leave-title' }, 'Leave and discard your changes?'),
+    el('p', {}, 'Settings has unsaved changes.'),
+    el('footer', {},
+      el('button', { type: 'button', class: 'btn', autofocus: true, onclick: () => dialog.close() }, 'Stay'),
+      el('button', { type: 'button', class: 'btn primary', onclick: () => { dialog.close(); settings.discard(); go(); } }, 'Discard and leave'))));
+  dialog.showModal();
+  return false;
+}
+addEventListener('beforeunload', (ev) => { if (settings.isDirty()) ev.preventDefault(); });
+
 function select(id) {
+  if (!leaving(() => select(id))) return;
   selectedId = id;
   layTabs();
   showView('session');
@@ -261,11 +292,14 @@ function showTab(tab) {
 const changes = createChanges($('changes-view'), { onClose: () => showTab('terminal') });
 
 function showInbox() {
+  if (!leaving(showInbox)) return;
   selectedId = null;
   showView('inbox');
 }
 
-const toggleSettings = () => showView(view === 'settings' ? (selectedId ? 'session' : 'inbox') : 'settings');
+function toggleSettings() {
+  if (leaving(toggleSettings)) showView(view === 'settings' ? (selectedId ? 'session' : 'inbox') : 'settings');
+}
 
 $('open-inbox').onclick = showInbox;
 $('open-settings').onclick = toggleSettings;
@@ -316,6 +350,33 @@ const openNew = guard(async (action) => {
 });
 $('new-session').onclick = () => openNew();
 
+// ---- setup -------------------------------------------------------------------------------------------------------
+
+const TOUR_KEY = 'foreman.toured';
+let hooksMissing = false;
+
+async function checkHooks() {
+  const { missing = [], elsewhere = [], error } = await api('GET', '/api/hooks');
+  hooksMissing = Boolean(error) || missing.length > 0;
+  $('hooks-warning').hidden = !hooksMissing && !elsewhere.length;
+  $('hooks-warning').textContent = hooksMissing ? 'Hooks not installed' : 'Hooks point at another foreman';
+}
+$('hooks-warning').onclick = () => { showView('settings'); settings.showTab('integrations'); };
+addEventListener('focus', () => checkHooks().catch(() => {}));
+
+function showTour() {
+  localStorage.setItem(TOUR_KEY, '1');
+  startTour($('tour-dialog'), [
+    ...(hooksMissing ? [{ target: '#hooks-warning', title: 'First, the hooks', text: 'Foreman learns what each session does from Claude Code hooks. Run "npm run install-hooks" in the foreman folder; this warning goes away when they are in place.' }] : []),
+    ...(config.roots.length ? [] : [{ target: '#open-settings', title: 'Your repositories', text: 'In Settings, Repositories, add the folder where you keep your clones. New session and the Inbox use it.' }]),
+    { target: '#new-session', title: 'New session', text: 'Starts Claude Code in a repository, on its own or with one of your actions (Alt+N).' },
+    { target: '.sessions', title: 'Sessions', text: 'Every session with its state. Alt+1 to Alt+9 open one by its place, and Alt+J goes to the next one waiting for you.' },
+    { target: '#open-inbox', title: 'Inbox', text: 'Your pull and merge requests, with buttons that start an action on them. Turn GitHub or GitLab on in Settings, Integrations.' },
+    { target: '#open-settings', title: 'Settings', text: 'Actions, schedules, notifications, themes and the health checklist (Alt+,).' },
+    { target: '#brand', title: 'Everything else', text: 'Alt+K finds any session, item or command from a few letters, this tour included.' },
+  ]);
+}
+
 // ---- palette -----------------------------------------------------------------------------------------------------
 
 function goToWaiting() {
@@ -342,7 +403,7 @@ function paletteItems() {
     ...keyOnlyActions(config.actions).map((a) => ({ group: 'Launch', label: a.label || a.id, run: () => openNew(a) })),
     ...[
       ['New session', 'Alt+N', () => openNew()], ['Open the inbox', 'Alt+I', showInbox], ['Go to the next waiting session', 'Alt+J', goToWaiting],
-      ['Open settings', 'Alt+,', () => showView('settings')], ['Collapse or expand the sidebar', 'Alt+S', () => $('sidebar-toggle').click()],
+      ['Open settings', 'Alt+,', () => showView('settings')], ['Show the tour', null, showTour], ['Collapse or expand the sidebar', 'Alt+S', () => $('sidebar-toggle').click()],
     ].map(([label, hint, run]) => ({ group: 'Command', label, hint, run })),
     ...config.schedules.map((s) => ({
       group: 'Command', label: `Run schedule: ${s.label}`, detail: s.enabled ? '' : 'disabled', run: guard(() => api('POST', `/api/schedules/${s.id}/run`, {})),
@@ -441,5 +502,8 @@ startTokenMeter({
   },
   isVisible: () => document.visibilityState === 'visible',
 }).refresh();
-settings.load().then((loaded) => { config = loaded; setTheme(loaded.theme); applyTerminal(loaded.terminal); renderAll(); }).catch((err) => showError(err.message));
+const linked = location.hash.startsWith('#session=');
+Promise.all([settings.load(), checkHooks().catch(() => {})]).then(([loaded]) => { config = loaded; setTheme(loaded.theme); applyTerminal(loaded.terminal); renderAll();
+  if (!linked && !localStorage.getItem(TOUR_KEY)) showTour();
+}).catch((err) => showError(err.message));
 renderAll();

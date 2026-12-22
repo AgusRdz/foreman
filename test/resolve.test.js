@@ -37,3 +37,11 @@ test('on unix the bare name is looked up in each PATH directory', () => {
 test('a missing command resolves to null', () => {
   assert.equal(resolveExecutable('claude', { env: winEnv, platform: 'win32', exists: () => false }), null);
 });
+
+test('under WSL the Windows folders of PATH are skipped, except for a Windows program', () => {
+  const exists = files('/mnt/c/npm/claude', '/usr/bin/claude', '/mnt/c/ps/powershell.exe');
+  const find = (name, wsl) => resolveExecutable(name, { env: { PATH: '/mnt/c/npm:/mnt/c/ps:/usr/bin' }, platform: 'linux', wsl, exists });
+  assert.equal(find('claude', true), '/usr/bin/claude');
+  assert.equal(find('powershell.exe', true), '/mnt/c/ps/powershell.exe');
+  assert.equal(find('claude', false), '/mnt/c/npm/claude');
+});

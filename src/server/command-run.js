@@ -1,7 +1,6 @@
 import { execFile, spawn as nodeSpawn } from 'node:child_process';
 import { withoutApiKeys } from './launch.js';
 
-export const COMMAND_TIMEOUT_MS = 30 * 60_000;
 export const OUTPUT_MAX_BYTES = 256 * 1024;
 
 // The shell would leave its children running, so the whole tree goes: taskkill on Windows, the process group elsewhere.

@@ -7,7 +7,7 @@ import { createHealthSection } from './health-settings.js';
 import { clonesUnder } from './model.js';
 import { createSchedulesSection } from './schedules-settings.js';
 import { SOUND_OPTIONS, playSound } from './sounds.js';
-import { THEMES } from './themes.js';
+import { DARK, LIGHT } from './themes.js';
 
 const TABS = [['repositories', 'Repositories'], ['actions', 'Actions'], ['schedules', 'Schedules'], ['auto-review', 'Auto-review'], ['sessions', 'Sessions'], ['appearance', 'Appearance'], ['notifications', 'Notifications'], ['integrations', 'Integrations']];
 const KINDS = [
@@ -19,7 +19,7 @@ const PLACEHOLDER_HELP = '{key} PR/MR number, {url} its link, {repo} owner/name 
 const newAction = () => ({ id: '', label: '', prompt: '', appliesTo: [], isolated: true });
 const table = (headers, rows) => el('table', { class: 'grid' }, el('thead', {}, el('tr', {}, headers.map((h) => el('th', {}, h)))), el('tbody', {}, rows));
 
-export function createSettings(root, { folderDialog, onSaved, onTheme }) {
+export function createSettings(root, { folderDialog, hasSession, onSaved, onSession, onTheme, onThemesChanged }) {
   let draft = null;
   let version = null;
   let status = null;
@@ -28,13 +28,35 @@ export function createSettings(root, { folderDialog, onSaved, onTheme }) {
   let savedRoots = [];
   let repos = [];
   let newRoot = '';
+  let saved = '';
+  let own = { folder: '', themes: [] };
+  const saveButton = el('button', { type: 'submit', class: 'btn primary' }, 'Save');
+  const discardButton = el('button', { type: 'button', class: 'btn', onclick: discard }, 'Discard');
+  const barStatus = el('span', {});
+  const bar = el('div', { class: 'row savebar' }, saveButton, discardButton, barStatus);
 
   const say = (text, kind = 'ok', reload = false) => { status = { text, kind, reload }; render(); };
+  const isDirty = () => draft !== null && JSON.stringify(draft) !== saved;
+  async function readThemes() {
+    own = await api('GET', '/api/themes');
+    onThemesChanged(own.themes);
+    render();
+  }
+
+  function discard() {
+    draft = JSON.parse(saved);
+    editingAction = null;
+    status = null;
+    onTheme(draft.theme);
+    render();
+  }
+
   const refreshRepos = async () => { repos = await api('GET', '/api/repos'); render(); };
 
   async function load() {
     const { version: v, problem, ...config } = await api('GET', '/api/config');
     draft = structuredClone(config);
+    saved = JSON.stringify(draft);
     savedRoots = [...config.roots];
     version = v;
     status = problem ? { text: problem, kind: 'error' } : null;
@@ -42,17 +64,19 @@ export function createSettings(root, { folderDialog, onSaved, onTheme }) {
     schedules.refresh().catch((err) => say(err.message, 'error'));
     health.refresh();
     refreshRepos().catch((err) => say(err.message, 'error'));
+    readThemes().catch((err) => say(err.message, 'error'));
     return config;
   }
 
   async function save() {
     try {
-      const { version: v, ...saved } = await api('PUT', '/api/config', { ...draft, version });
-      draft = structuredClone(saved);
-      savedRoots = [...saved.roots];
+      const { version: v, ...config } = await api('PUT', '/api/config', { ...draft, version });
+      draft = structuredClone(config);
+      saved = JSON.stringify(draft);
+      savedRoots = [...config.roots];
       version = v;
       say('Saved.');
-      onSaved(saved);
+      onSaved(config);
       schedules.refresh().catch((err) => say(err.message, 'error'));
       refreshRepos().catch((err) => say(err.message, 'error'));
     } catch (err) {
@@ -61,7 +85,7 @@ export function createSettings(root, { folderDialog, onSaved, onTheme }) {
     }
   }
 
-  const schedules = createSchedulesSection({ say });
+  const schedules = createSchedulesSection({ say, hasSession, onSession });
   const health = createHealthSection();
 
   function addRoot(path) {
@@ -125,8 +149,23 @@ export function createSettings(root, { folderDialog, onSaved, onTheme }) {
       : [el('tr', {}, el('td', { colSpan: 5, class: 'muted' }, 'No action yet.'))]),
     el('button', { type: 'button', class: 'btn', onclick: () => { draft.actions.push(newAction()); editingAction = draft.actions.length - 1; render(); } }, 'Add action'));
 
-  const appearanceTab = () => panel('Appearance', null,
-    field('Colors', select(THEMES, draft.theme, (v) => { draft.theme = v; onTheme(v); }), 'Applies at once; Save keeps it.'));
+  function appearanceTab() {
+    const set = (name) => (v) => { draft.theme[name] = v; onTheme(draft.theme); };
+    const choices = (builtIn, scheme) => {
+      const all = [...builtIn, ...own.themes.filter((t) => t.scheme === scheme).map((t) => [t.id, `${t.id} (yours)`])];
+      const picked = draft.theme[scheme];
+      return all.some(([id]) => id === picked) ? all : [...all, [picked, `${picked} (not found: the plain one is used)`]];
+    };
+    return panel('Appearance', 'Applies at once; Save keeps it.',
+      field('Mode', select([['system', 'Follow the system'], ['light', 'Light'], ['dark', 'Dark']], draft.theme.mode, set('mode'))),
+      el('div', { class: 'row' },
+        field('Light theme', select(choices(LIGHT, 'light'), draft.theme.light, set('light'))),
+        field('Dark theme', select(choices(DARK, 'dark'), draft.theme.dark, set('dark')))),
+      el('p', { class: 'muted' }, 'Your own themes go in ', el('code', {}, own.folder), ', one file each. Start from the ',
+        el('a', { href: '/theme-template.css', download: 'my-theme.css' }, 'template'), '.'),
+      own.themes.filter((t) => t.problem).map((t) => el('p', { class: 'status-error' }, `${t.id}.css is not offered: ${t.problem}.`)),
+      el('button', { type: 'button', class: 'btn', onclick: () => readThemes().catch((err) => say(err.message, 'error')) }, 'Look for new themes'));
+  }
 
   const sessionsTab = () => el('div', {},
     panel('Terminal', 'Applies to every session when you save.',
@@ -174,11 +213,23 @@ export function createSettings(root, { folderDialog, onSaved, onTheme }) {
       }, label))),
       el('form', { class: 'page', onsubmit: (ev) => { ev.preventDefault(); save(); } },
         body[tab](),
-        el('div', { class: 'row savebar' },
-          el('button', { type: 'submit', class: 'btn primary' }, 'Save'),
-          status && el('span', { class: status.kind === 'error' ? 'status-error' : 'muted', role: status.kind === 'error' ? 'alert' : 'status' }, status.text),
-          status?.reload && el('button', { type: 'button', class: 'btn', onclick: () => load().then(onSaved).catch((err) => say(err.message, 'error')) }, 'Reload'))));
+        bar));
+    drawBar();
   }
 
-  return { load, refreshSchedules: schedules.refresh };
+  // The buttons stay the same nodes: a click on Save also commits the text box being left, and replacing the button then
+  // would lose the click.
+  function drawBar() {
+    const dirty = isDirty();
+    saveButton.disabled = !dirty;
+    discardButton.disabled = !dirty;
+    barStatus.replaceChildren(...[
+      dirty && status?.kind !== 'error' ? el('span', { class: 'muted', role: 'status' }, 'Unsaved changes') : status && el('span', { class: status.kind === 'error' ? 'status-error' : 'muted', role: status.kind === 'error' ? 'alert' : 'status' }, status.text),
+      status?.reload && el('button', { type: 'button', class: 'btn', onclick: () => load().then(onSaved).catch((err) => say(err.message, 'error')) }, 'Reload'),
+    ].filter(Boolean));
+  }
+
+  for (const event of ['input', 'change', 'click']) root.addEventListener(event, () => { if (draft) drawBar(); });
+
+  return { load, isDirty, discard, showTab(id) { tab = id; render(); }, refreshSchedules: schedules.refresh };
 }

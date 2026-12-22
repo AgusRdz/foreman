@@ -17,7 +17,7 @@ It runs on your machine only, on `127.0.0.1`, under your own `claude`, `gh` and 
 - [Claude Code](https://docs.claude.com/en/docs/claude-code) (`claude` on `PATH`)
 - Optional: [GitHub CLI](https://cli.github.com/) (`gh`) and [GitLab CLI](https://gitlab.com/gitlab-org/cli) (`glab`),
   logged in, for the Inbox
-- Windows, macOS or Linux. Autostart is Windows only.
+- Windows, macOS, Linux or [WSL](#wsl). [Autostart](#autostart) covers all but plain Linux.
 
 ## Install and run
 
@@ -131,16 +131,17 @@ changed elsewhere asks you to reload first.
   until the repository has no other live session. With a **Folder** the action always opens there, also from the inbox (even
   with no local clone) and from schedules. The arrows set the order, which is the order of the buttons.
 - **Schedules**: start an action, or run a shell command, on a five-field cron schedule while foreman runs, with an
-  optional time zone. The form previews the next runs. A schedule can catch up one run missed in the last 12 hours when
+  optional time zone. The form says the time in words and previews the next runs. A command is stopped after 30 minutes, or
+  the limit you set, and **Open session** goes to the session an action last started. A schedule can catch up one run missed in the last 12 hours when
   foreman starts. Each run keeps a log; the last 20 are kept.
 - **Auto-review**: starts a chosen review action on each pull request waiting for your review that has a local clone, is not
   a draft, and whose CI has finished (it waits up to 90 minutes for a running CI). Limits: how many reviews run at once,
   how many rounds per pull request, whether to review again when the author pushes after your review, pause above a 5-hour or
   7-day usage percentage, and optional active hours by weekday. A head already reviewed is written to
   `~/.foreman/auto-review.json` and never launched twice.
-- **Appearance**: System (follows the OS), Light, Dark, Dusk, Paper, four themes from
-  [Harmonia](https://github.com/AgusRdz/harmonia-terminal) (Moonlit, Aurora, Noir and the light Daybreak), or Custom, [your own
-  colors](#custom-theme). It applies at once, terminal included; Save keeps it.
+- **Appearance**: light, dark or following the system, with one theme for each side: Light, Paper or Harmonia Daybreak; Dark,
+  Dusk or Harmonia Moonlit, Aurora or Noir (from [Harmonia](https://github.com/AgusRdz/harmonia-terminal)); or [your
+  own](#custom-themes). It applies at once, terminal included; Save keeps it.
 - **Sessions**: the terminal's font, size and line height, and whether sessions started outside foreman are listed.
 - **Notifications**: a system notification when a session waits for you, shown even with no page open, and a sound in the page
   when a session waits for you or finishes a turn, with a choice of sound for each. On Windows a click on the notification
@@ -150,35 +151,56 @@ changed elsewhere asks you to reload first.
   starts from a refresh (items with a local clone get the action buttons); the Health checklist, the same as `npm run doctor`, plus whether
   autostart is installed and the command to change it; and the server port, which takes effect after a restart.
 
-## Custom theme
+Nothing changes until **Save**; **Discard** goes back to what is saved, and leaving with unsaved changes asks first.
 
-1. Copy the template, [`public/theme-template.css`](public/theme-template.css), to `~/.foreman/theme.css`. From the foreman
-   folder:
+A warning in the header says when the Claude Code hooks are missing or belong to another foreman. The tour of the first visit
+can be run again from the command palette (`Alt+K`, **Show the tour**).
+
+## Custom themes
+
+1. Copy the template, [`public/theme-template.css`](public/theme-template.css), to `~/.foreman/themes/<name>.css`. The name
+   takes lowercase letters, digits and dashes, and cannot be that of a built-in theme. From the foreman folder:
 
    ```sh
-   cp public/theme-template.css ~/.foreman/theme.css
+   mkdir -p ~/.foreman/themes && cp public/theme-template.css ~/.foreman/themes/my-theme.css
    ```
 
 2. Change the colors in the copy. Each line says what it colors: the page, the session states, the terminal and its 16 ANSI
-   colors. Keep the `:root[data-theme="custom"]` line as it is, and set `color-scheme` to `light` for a light theme.
-3. Reload the page, pick **Custom** under Settings, Appearance, and press Save.
+   colors. `color-scheme` says whether it is offered as a light or as a dark theme.
+3. Under Settings, Appearance, press **Look for new themes**, pick it and press Save.
 
-After each later edit, reload the page. Without a `theme.css`, Custom shows the template as it is, which is Harmonia Moonlit. An
+Make as many as you like. After a later edit, reload the page. A file that cannot be used is listed there with the reason. An
 ANSI color you delete goes back to the terminal's default, and any other goes back to the Light or Dark theme.
 
 For readable text, aim for a contrast of 4.5:1 or more: `--text`, `--muted` and `--accent` on `--bg`, `--panel` and `--selected`;
 `--on-accent` on `--accent`; `--on-pill` on each state color; and `--term-fg` on `--term-bg` and `--term-selection`.
 
-## Autostart on Windows
+## Autostart
 
 ```sh
-npm run install-autostart     # adds foreman.vbs to your Startup folder
+npm run install-autostart     # starts the server at logon, from the next one on
 npm run uninstall-autostart   # removes it
 ```
 
-At logon the script starts `node src/server/index.js` hidden and appends its output to `~/.foreman/server.out.log` and
-`server.err.log` (they are not rotated). Both commands are safe to repeat, and uninstall removes only foreman's file. On
-other systems they print "not supported" and do nothing.
+- **macOS**: one launch agent, `~/Library/LaunchAgents/foreman.server.plist`.
+- **Windows**: `foreman.vbs` in your Startup folder, which starts the server hidden, and **foreman** in the Start menu, with
+  its icon, which starts the server if it is not running and opens the page. `npm run install-autostart -- --desktop` adds
+  the same shortcut to the desktop; installing again without the flag removes it.
+- **WSL**: the same as Windows; Windows starts the server inside the distro.
+- **Linux**: not supported.
+
+Output is appended to `server.out.log` and `server.err.log` in `~/.foreman`, or in `%LOCALAPPDATA%\foreman` from WSL (they are
+not rotated). What is installed holds the paths of the checkout and of `node`, the port, and on macOS and WSL your shell's
+`PATH`, so install again after changing any of them. Uninstall removes only foreman's files.
+
+## WSL
+
+Install Node.js, `claude`, and `gh` or `glab` inside the distro, clone foreman in the Linux file system (not under `/mnt/c`),
+and run `npm install`, `npm run install-hooks` and `npm start` there. Open `http://localhost:7430` in the Windows browser.
+
+- Programs are looked up only in the Linux folders of `PATH`, so one installed only on Windows counts as missing.
+- Notifications are Windows ones, sent through `powershell.exe`, which needs WSL interop (on by default).
+- A foreman on Windows and one in WSL are separate and want the same port: stop one before starting the other.
 
 ## Doctor
 
@@ -223,6 +245,7 @@ Everything is under `~/.foreman` (or `FOREMAN_HOME`):
 | `snoozed.json`, `project-ids.json` | snoozed review requests, and the ids that find renamed projects |
 | `schedules.json`, `schedule-runs/` | schedule history and run logs |
 | `auto-review.json` | pull request heads already reviewed |
+| `themes/` | your own themes |
 | `pastes/` | images pasted into a terminal; the next paste deletes those older than a day |
 | `host.token` | secret the server uses to talk to the pty-host |
 | `server.pid` | the running server |

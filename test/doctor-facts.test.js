@@ -9,7 +9,7 @@ import { createDoctor, probePort } from '../src/server/doctor.js';
 
 const SCRIPT = '/opt/foreman/hook/foreman-hook.js';
 
-function setup({ run, found = ['claude', 'gh', 'glab'], inbox = { github: { enabled: true }, gitlab: { enabled: true } }, settings, probe = async () => 'free', self = false, startup } = {}) {
+function setup({ run, found = ['claude', 'gh', 'glab'], inbox = { github: { enabled: true }, gitlab: { enabled: true } }, settings, probe = async () => 'free', self = false, autostart } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'foreman-doc-'));
   const settingsFile = path.join(dir, 'settings.json');
   if (settings !== undefined) fs.writeFileSync(settingsFile, typeof settings === 'string' ? settings : JSON.stringify(settings));
@@ -18,7 +18,7 @@ function setup({ run, found = ['claude', 'gh', 'glab'], inbox = { github: { enab
     run: run ?? (async (name, args) => { calls.push([name, ...args]); return name === 'claude' ? '2.1.77 (Claude Code)\n' : 'Logged in to example.org account octocat (keyring)\n'; }),
     resolve: (name) => (found.includes(name) ? `/bin/${name}` : null),
     nodeVersion: '22.4.1', port: 7431, settingsFile, hookScript: SCRIPT, getConfig: () => ({ inbox }),
-    probePort: (port) => { calls.push(['probe', port]); return probe(port); }, self, startupDir: startup,
+    probePort: (port) => { calls.push(['probe', port]); return probe(port); }, self, autostart,
   });
   return { dir, calls, doctor };
 }
@@ -76,12 +76,9 @@ test('the port is probed, except from inside the server, which is answering by d
   assert.deepEqual([port.ok, port.detail, inside.calls.some(([n]) => n === 'probe')], [true, 'answered by foreman', false]);
 });
 
-test('autostart is reported as unsupported without a Startup folder, and as installed or not with one', async () => {
-  assert.deepEqual((await setup({ settings: ours }).doctor.check()).autostart, { supported: false, installed: false });
-  const startup = fs.mkdtempSync(path.join(os.tmpdir(), 'foreman-doc-start-'));
-  assert.deepEqual((await setup({ settings: ours, startup }).doctor.check()).autostart, { supported: true, installed: false });
-  fs.writeFileSync(path.join(startup, 'foreman.vbs'), 'x');
-  assert.equal((await setup({ settings: ours, startup }).doctor.check()).autostart.installed, true);
+test('the report carries the state of autostart', async () => {
+  const state = { supported: true, installed: true };
+  assert.deepEqual((await setup({ settings: ours, autostart: async () => state }).doctor.check()).autostart, state);
 });
 
 test('probePort tells foreman, another program and a free port apart', async () => {

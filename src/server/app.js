@@ -4,11 +4,12 @@ import path from 'node:path';
 import { WebSocketServer } from 'ws';
 import { stamp } from '../stamp.js';
 import { listFolders } from './folders.js';
+import { readThemes } from './themes.js';
 import { checkRequest, readBody } from './security.js';
 import { nextRuns } from './schedules.js';
 
 const PUBLIC_FILES = new Set([
-  'index.html', 'favicon.svg', 'style.css', 'app.js', 'api.js', 'dom.js', 'form.js', 'icons.js', 'keys.js', 'model.js', 'themes.js', 'toast.js', 'tokens.js', 'usage.js',
+  'index.html', 'favicon.svg', 'style.css', 'app.js', 'api.js', 'dom.js', 'form.js', 'icons.js', 'keys.js', 'model.js', 'themes.js', 'toast.js', 'tour.js', 'theme-template.css', 'tokens.js', 'usage.js',
   'sessions-list.js', 'detail.js', 'changes.js', 'seen.js', 'palette.js', 'sounds.js', 'inbox.js', 'new-session.js', 'folder-chooser.js', 'settings.js', 'schedules-settings.js', 'auto-review-settings.js', 'health-settings.js',
 ]);
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
@@ -38,9 +39,10 @@ function sendFile(res, file) {
   });
 }
 
-export function createApp({ manager, changes, favorites, configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, openHost, publicDir, vendor, home, bodyLimit = 64 * 1024, imageLimit = 15 * 1024 * 1024 }) {
+export function createApp({ manager, changes, favorites, configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks, openHost, publicDir, vendor, home, bodyLimit = 64 * 1024, imageLimit = 15 * 1024 * 1024 }) {
   const server = http.createServer();
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4 * INPUT_MAX });
+  const themesDir = path.join(home, 'themes');
   const portOf = () => server.address().port;
 
   async function jsonBody(req) {
@@ -93,14 +95,16 @@ export function createApp({ manager, changes, favorites, configStore, repos, inb
       if (pathname === '/api/usage') return sendJson(res, 200, await usage.read());
       if (pathname === '/api/tokens') return sendJson(res, 200, await tokens.read());
       if (pathname === '/api/doctor') return sendJson(res, 200, await doctor.check());
+      if (pathname === '/api/hooks') return sendJson(res, 200, hooks());
+      if (pathname === '/api/themes') return sendJson(res, 200, { folder: themesDir, themes: readThemes(themesDir).map(({ css, ...theme }) => theme) });
       if (pathname === '/api/auto-review') return sendJson(res, 200, autoReview.status());
       const changed = SESSION_CHANGES.exec(pathname);
       if (changed) return sendJson(res, 200, changed[2] === 'changes' ? await changes.list(changed[1]) : await changes.diff(changed[1], url.searchParams.get('file')));
       const runs = SCHEDULE_RUNS.exec(pathname);
       if (runs) return sendRuns(res, runs[1], runs[2]);
-      if (pathname === '/theme.css') {
-        const custom = path.join(home, 'theme.css');
-        return sendFile(res, fs.existsSync(custom) ? custom : path.join(publicDir, 'theme-template.css'));
+      if (pathname === '/themes.css') {
+        res.writeHead(200, { 'content-type': TYPES['.css'], 'cache-control': 'no-cache' });
+        return res.end(readThemes(themesDir).map((t) => t.css ?? '').join(''));
       }
       const name = pathname === '/' ? 'index.html' : pathname.slice(1);
       if (PUBLIC_FILES.has(name)) return sendFile(res, path.join(publicDir, name));

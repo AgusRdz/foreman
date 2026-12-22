@@ -235,14 +235,22 @@ test('GET /api/folders lists the visible subfolders of a folder with its parent,
   s.stop();
 });
 
-test('GET /theme.css is the template until the foreman home has a theme.css of its own', async () => {
+test('GET /themes.css carries the usable themes under their names, and /api/themes says why another is not offered', async () => {
   const s = await start();
-  fs.writeFileSync(path.join(publicDir, 'theme-template.css'), '/* template */');
-  const get = async () => (await s.call('GET', '/theme.css')).text();
-  assert.equal(await get(), '/* template */');
-  fs.writeFileSync(path.join(s.home, 'theme.css'), '/* mine */');
-  assert.equal(await get(), '/* mine */');
+  const dir = path.join(s.home, 'themes');
+  const css = async () => (await s.call('GET', '/themes.css')).text();
+  const before = await css();
+  fs.mkdirSync(dir);
+  fs.writeFileSync(path.join(dir, 'sea.css'), '/* :root { x } */ :root { color-scheme: dark; --bg: #012; }');
+  fs.writeFileSync(path.join(dir, 'plain.css'), ':root { --bg: #012; }');
+  fs.writeFileSync(path.join(dir, 'paper.css'), ':root { color-scheme: light; }');
+  const after = await css();
+  const listed = await (await s.call('GET', '/api/themes')).json();
   s.stop();
+  assert.equal(before, '');
+  assert.equal(after, ':root[data-theme="sea"] { color-scheme: dark; --bg: #012; }\n');
+  assert.equal(listed.folder, dir);
+  assert.deepEqual(listed.themes.map((t) => [t.id, t.scheme ?? t.problem.slice(0, 20)]), [['paper', 'its name is that of '], ['plain', 'it needs "color-sche'], ['sea', 'dark']]);
 });
 
 test('GET /api/config returns the config with its version, and a problem when the file was unusable', async () => {

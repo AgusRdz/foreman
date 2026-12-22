@@ -1,7 +1,8 @@
 import { api } from './api.js';
 import { el } from './dom.js';
-import { check, field, panel, select, text } from './form.js';
-import { plainActions } from './model.js';
+import { check, field, number, panel, select, text } from './form.js';
+import { ageLabel } from './keys.js';
+import { cronWords, plainActions } from './model.js';
 
 const PREVIEW_DELAY_MS = 300;
 
@@ -10,20 +11,21 @@ const when = (iso) => new Date(iso).toLocaleString();
 
 // What the server knows about saved schedules (next run, last result, running) is drawn in place, so a run finishing
 // while you type does not redraw the form.
-export function createSchedulesSection({ say }) {
+export function createSchedulesSection({ say, hasSession, onSession }) {
   let info = {};
   let footers = [];
 
   function drawFooter(s, node) {
     const saved = info[s.id];
     if (!saved) return node.replaceChildren(el('span', { class: 'muted' }, 'Save to run it now or see its history.'));
-    const last = saved.last ? `Last run ${when(saved.last.at)}: ${saved.last.result}` : 'Never run';
+    const last = saved.last ? `Last run ${ageLabel(saved.last.at)} ago: ${saved.last.result}` : 'Never run';
     const next = saved.nextRun ? ` \u00b7 next ${when(saved.nextRun)}` : '';
     return node.replaceChildren(
-      el('span', { class: 'muted' }, `${last}${next}`),
+      el('span', { class: 'muted', title: saved.last ? when(saved.last.at) : '' }, `${last}${next}`),
       el('button', {
         type: 'button', disabled: saved.running, onclick: () => api('POST', `/api/schedules/${s.id}/run`).catch((err) => say(err.message, 'error')),
-      }, saved.running ? 'Running\u2026' : 'Run now'));
+      }, saved.running ? 'Running\u2026' : 'Run now'),
+      ...(hasSession(saved.last?.session) ? [el('button', { type: 'button', onclick: () => onSession(saved.last.session) }, 'Open session')] : []));
   }
 
   async function refresh() {
@@ -44,7 +46,9 @@ export function createSchedulesSection({ say }) {
     const footer = el('div', { class: 'row' });
     const logs = el('div', {});
     let timer = null;
+    const words = el('small', {});
     const showPreview = () => {
+      words.textContent = cronWords(s.cron) ?? '';
       clearTimeout(timer);
       timer = setTimeout(async () => {
         try {
@@ -64,10 +68,11 @@ export function createSchedulesSection({ say }) {
     const runFields = s.run.type === 'action'
       ? el('div', { class: 'row' },
         field('Action', select([['', 'Choose an action'], ...plainActions(draft.actions).map((a) => [a.id, a.label || a.id])], s.run.action, (v) => { s.run.action = v; render(); }), 'Only prompts without {key}, {url}, {repo} or {title}.'),
-        !draft.actions.find((a) => a.id === s.run.action)?.cwd && field('Repository folder', text(() => s.run.repo, (v) => { s.run.repo = v; }, { placeholder: 'C:\\path\\to\\repo' })))
+        !draft.actions.find((a) => a.id === s.run.action)?.cwd && field('Repository folder', text(() => s.run.repo, (v) => { s.run.repo = v; }, { placeholder: '~/projects/app' })))
       : el('div', { class: 'row' },
         field('Command (runs in your shell)', text(() => s.run.command, (v) => { s.run.command = v; }, { placeholder: 'npm run report' })),
-        field('Working folder', text(() => s.run.cwd, (v) => { s.run.cwd = v; }, { placeholder: 'C:\\path\\to\\folder' })));
+        field('Working folder', text(() => s.run.cwd, (v) => { s.run.cwd = v; }, { placeholder: '~/projects/notes' })),
+        field('Stop after (minutes)', number(() => s.run.timeoutMinutes, (v) => { s.run.timeoutMinutes = v ?? undefined; }, { min: 1, max: 1440, placeholder: '30' })));
 
     return el('div', { class: 'card' },
       el('div', { class: 'row' },
@@ -75,7 +80,7 @@ export function createSchedulesSection({ say }) {
         field('Label', text(() => s.label, (v) => { s.label = v; }, { placeholder: 'Morning digest' })),
         el('button', { type: 'button', onclick: () => { draft.schedules.splice(i, 1); render(); } }, 'Delete')),
       el('div', { class: 'row' },
-        field('Cron: minute hour day month weekday', text(() => s.cron, (v) => { s.cron = v; showPreview(); }, { placeholder: '0 9 * * 1-5' }), preview),
+        field('Cron: minute hour day month weekday', text(() => s.cron, (v) => { s.cron = v; showPreview(); }, { placeholder: '0 9 * * 1-5' }), [words, preview]),
         field('Time zone (empty for this computer)', text(() => s.timezone, (v) => { s.timezone = v; showPreview(); }, { placeholder: 'Europe/Madrid' }))),
       field('Runs', select([['action', 'An action'], ['command', 'A command']], s.run.type, (v) => {
         s.run = v === 'action' ? { type: 'action', action: '', repo: '' } : { type: 'command', command: '', cwd: '' };

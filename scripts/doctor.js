@@ -8,7 +8,6 @@ import { createConfigStore } from '../src/server/config.js';
 import { createDoctor } from '../src/server/doctor.js';
 import { createRunner } from '../src/server/inbox/exec.js';
 import { resolveExecutable } from '../src/server/resolve.js';
-import { startupDir } from '../src/autostart.js';
 
 const home = foremanHome();
 const doctor = createDoctor({
@@ -19,7 +18,6 @@ const doctor = createDoctor({
   settingsFile: path.join(os.homedir(), '.claude', 'settings.json'),
   hookScript: fileURLToPath(new URL('../hook/foreman-hook.js', import.meta.url)),
   getConfig: () => createConfigStore(path.join(home, 'config.json')).read().config,
-  startupDir: process.platform === 'win32' ? startupDir() : null,
 });
 
 const { checks } = await doctor.check();

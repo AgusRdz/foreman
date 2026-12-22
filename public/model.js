@@ -296,3 +296,54 @@ export function soundEvent(before, after) {
   if (known.some((s) => s.state === 'waiting' && s.waitingSince !== old.get(s.id).waitingSince)) return 'waiting';
   return known.some((s) => s.state === 'idle' && old.get(s.id).state === 'working') ? 'done' : null;
 }
+
+// ---- schedules ---------------------------------------------------------------------------------------------------
+
+const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const MONTH_NAMES = [null, 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+const listOf = (parts) => (parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`);
+const pad = (n) => String(n).padStart(2, '0');
+const STEP = /^\*\/(\d+)$/;
+const PLAIN = /^\d+(?:,\d+)*$/;
+
+// "1-3,5" with each number named, or null when it holds anything else. Three-letter names count as their number.
+function namedList(field, names) {
+  const numbers = field.toLowerCase().replace(/[a-z]{3}/g, (w) => names.findIndex((n) => n?.toLowerCase().startsWith(w)));
+  const parts = numbers.split(',').map((part) => {
+    const range = /^(\d+)(?:-(\d+))?$/.exec(part);
+    if (!range || !names[range[1]] || (range[2] && !names[range[2]])) return null;
+    return range[2] ? `${names[range[1]]} to ${names[range[2]]}` : names[range[1]];
+  });
+  return parts.includes(null) ? null : listOf(parts);
+}
+
+function timeWords(minute, hour) {
+  const step = STEP.exec(minute)?.[1];
+  const hours = STEP.exec(hour)?.[1];
+  if (PLAIN.test(minute) && PLAIN.test(hour)) return `at ${listOf(hour.split(',').flatMap((h) => minute.split(',').map((m) => `${pad(h)}:${pad(m)}`)))}`;
+  if (/^\d+$/.test(minute) && hour === '*') return `every hour at minute ${minute}`;
+  if (/^\d+$/.test(minute) && hours) return `every ${hours} hours at minute ${minute}`;
+  const often = minute === '*' || step === '1' ? 'every minute' : step && `every ${step} minutes`;
+  if (!often) return null;
+  if (hour === '*') return often;
+  const span = /^(\d+)-(\d+)$/.exec(hour);
+  return span ? `${often} from ${pad(span[1])}:00 to ${pad(span[2])}:59` : null;
+}
+
+// A five-field cron expression in words, or null when it uses something that has no short wording.
+export function cronWords(cron) {
+  const fields = cron.trim().split(/\s+/);
+  if (fields.length !== 5) return null;
+  const [minute, hour, day, month, weekday] = fields;
+  const time = timeWords(minute, hour);
+  const weekdays = weekday === '*' ? '' : namedList(weekday, DAY_NAMES);
+  const months = month === '*' ? '' : namedList(month, MONTH_NAMES);
+  const days = day === '*' ? '' : namedList(day, Array.from({ length: 32 }, (_, i) => (i ? String(i) : null)));
+  if ([time, weekdays, months, days].includes(null)) return null;
+  // Cron runs on either when both days are given.
+  const on = [days && `on day ${days} of the month`, weekdays && `on ${weekdays}`].filter(Boolean).join(' or ');
+  const when = on || (time.startsWith('at') ? 'every day' : '');
+  const text = [time, when, months && `in ${months}`].filter(Boolean).join(', ');
+  return text[0].toUpperCase() + text.slice(1);
+}

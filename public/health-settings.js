@@ -7,7 +7,7 @@ const AUTOSTART_COMMAND = { true: 'npm run uninstall-autostart', false: 'npm run
 const mark = (c) => el('span', { class: c.ok ? 'check-ok' : c.required ? 'check-fail' : 'check-warn', 'aria-hidden': 'true' }, c.ok ? '\u2713' : '\u2717');
 
 function autostartLine({ supported, installed }) {
-  if (!supported) return el('p', { class: 'muted' }, 'Autostart at logon is only available on Windows.');
+  if (!supported) return el('p', { class: 'muted' }, 'Autostart at logon is not available on this system.');
   return el('p', { class: 'muted' },
     `Autostart at logon: ${installed ? 'installed' : 'not installed'}. ${installed ? 'Remove' : 'Install'} it with `,
     el('code', {}, AUTOSTART_COMMAND[installed]), ' in the foreman folder.');

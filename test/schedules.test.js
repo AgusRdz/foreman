@@ -25,7 +25,7 @@ test('the next runs are the following occurrences in the given timezone, as ISO 
 
 const T0 = Date.parse('2026-12-21T09:30:00Z');
 const schedule = (over = {}) => ({ id: 'morning', label: 'Morning', cron: '0 9 * * *', timezone: 'UTC', enabled: true, catchUp: false, run: { type: 'action', action: 'digest', repo: '/code/widgets' }, ...over });
-const command = (over = {}) => schedule({ id: 'sync', label: 'Sync', run: { type: 'command', command: 'npm run sync', cwd: '/code/widgets' }, ...over });
+const command = (over = {}) => schedule({ id: 'sync', label: 'Sync', run: { type: 'command', command: 'npm run sync', cwd: '/code/widgets', timeoutMinutes: 45 }, ...over });
 
 function setup({ schedules = [schedule()], history } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'foreman-sched-'));
@@ -55,7 +55,7 @@ test('a firing action schedule launches the action in its repo and records the s
   scheduler.start();
   await state.fires[0]();
   assert.deepEqual(state.launches, [{ action: 'digest', repo: '/code/widgets' }]);
-  assert.deepEqual(scheduler.list()[0].last, { at: new Date(T0).toISOString(), result: 'launched s1' });
+  assert.deepEqual(scheduler.list()[0].last, { at: new Date(T0).toISOString(), result: 'started a session', session: 's1' });
   assert.equal(state.toasts.length, 0);
 });
 
@@ -72,7 +72,7 @@ test('a command schedule writes its output to a log file and records the exit co
   const { scheduler, state, dir } = setup({ schedules: [command()] });
   scheduler.start();
   await state.fires[0]();
-  assert.deepEqual(state.commands, [{ command: 'npm run sync', cwd: '/code/widgets' }]);
+  assert.deepEqual(state.commands, [{ command: 'npm run sync', cwd: '/code/widgets', timeoutMs: 45 * 60_000 }]);
   assert.equal(scheduler.list()[0].last.result, 'exit 0');
   const [log] = scheduler.logs('sync');
   assert.match(log.file, /^\d{8}-\d{6}-\d{3}\.log$/);
@@ -89,7 +89,7 @@ test('a non-zero exit, a timeout and a command that could not start are all reco
   assert.equal(scheduler.list()[0].last.result, 'exit 2');
   state.commandResult = { code: null, output: 'slow', timedOut: true, truncated: false };
   await state.fires[0]();
-  assert.equal(scheduler.list()[0].last.result, 'error timed out after 30 min');
+  assert.equal(scheduler.list()[0].last.result, 'error timed out after 45 min');
   state.commandResult = new Error('spawn failed');
   await state.fires[0]();
   assert.equal(scheduler.list()[0].last.result, 'error spawn failed');
@@ -154,7 +154,7 @@ test('the last run survives a restart', async () => {
   await state.fires[0]();
   const again = build();
   again.start();
-  assert.deepEqual(again.list()[0].last, { at: new Date(T0).toISOString(), result: 'launched s1' });
+  assert.deepEqual(again.list()[0].last, { at: new Date(T0).toISOString(), result: 'started a session', session: 's1' });
 });
 
 const ago = (ms) => new Date(T0 - ms).toISOString();

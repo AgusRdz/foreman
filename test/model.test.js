@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { launchPlan } from '../src/server/actions.js';
 import {
   actionsFor, autoReviewLine, cardTitle, clonesUnder, commandPreview, contextLine, contextPercent, filterRepos, filterSessions, inboxView, itemKey,
-  keyOnlyActions, kindOf, lastActivityAt, launchBlocker, launchKinds, needsKey, nextWaiting, plainActions, branchLine, diffLineKind, rankItems, reviewTags, soundEvent, contextTone, hasNews, isStale, sinceLooked, stateLabel, repoName, reviewActions, sessionFor, splitSessions,
+  keyOnlyActions, kindOf, lastActivityAt, launchBlocker, launchKinds, needsKey, nextWaiting, plainActions, branchLine, diffLineKind, rankItems, reviewTags, soundEvent, contextTone, hasNews, isStale, sinceLooked, stateLabel, cronWords, repoName, reviewActions, sessionFor, splitSessions,
   stateCounts, syncLabel, tokenDetail, usageLabel,
 } from '../public/model.js';
 
@@ -294,4 +294,14 @@ test('a session started outside foreman is named after its folder and has its ow
   const s = { id: 'x', external: true, cwd: '/w/api', state: 'idle' };
   assert.equal(cardTitle(s, []), 'api');
   assert.deepEqual(launchKinds([s], []).at(-1), { id: 'outside', label: 'Outside foreman', count: 1 });
+});
+
+test('a cron reads in words, and one with no short wording gives none', () => {
+  const words = {
+    '1 16 * * 1-5': 'At 16:01, on Monday to Friday', '0 9 * * *': 'At 09:00, every day', '0,30 9,14 * * mon,wed': 'At 09:00, 09:30, 14:00 and 14:30, on Monday and Wednesday',
+    '*/15 9-17 * * *': 'Every 15 minutes from 09:00 to 17:59', '5 * * * *': 'Every hour at minute 5', '0 */2 * * 0': 'Every 2 hours at minute 0, on Sunday', '* * * * *': 'Every minute',
+    '0 8 1,15 jan *': 'At 08:00, on day 1 and 15 of the month, in January', '0 8 1 * 1': 'At 08:00, on day 1 of the month or on Monday',
+    '0 9 * * 1#2': null, '1-5 9 * * *': null, 'x': null,
+  };
+  for (const [cron, text] of Object.entries(words)) assert.equal(cronWords(cron), text, cron);
 });

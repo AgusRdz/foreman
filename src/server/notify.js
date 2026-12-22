@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { isWsl } from '../wsl.js';
 import { resolveExecutable } from './resolve.js';
 
 const TITLE_MAX = 80;
@@ -17,13 +18,14 @@ $app = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powersh
 [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($app).Show((New-Object Windows.UI.Notifications.ToastNotification $xml))
 `;
 
-export function notifyCommand({ title, body, url }, platform) {
+// Under WSL the notification is a Windows one, and only the variables WSLENV names cross over.
+export function notifyCommand({ title, body, url }, platform, wsl = false) {
   if (platform === 'darwin') return { name: 'osascript', args: [...MAC, '--', title, body] };
-  if (platform === 'win32') {
+  if (platform === 'win32' || wsl) {
     return {
-      name: 'powershell',
+      name: wsl ? 'powershell.exe' : 'powershell',
       args: ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(WINDOWS, 'utf16le').toString('base64')],
-      env: { FOREMAN_TOAST_TITLE: title, FOREMAN_TOAST_BODY: body, FOREMAN_TOAST_URL: url },
+      env: { FOREMAN_TOAST_TITLE: title, FOREMAN_TOAST_BODY: body, FOREMAN_TOAST_URL: url, ...(wsl && { WSLENV: [process.env.WSLENV, 'FOREMAN_TOAST_TITLE', 'FOREMAN_TOAST_BODY', 'FOREMAN_TOAST_URL'].filter(Boolean).join(':') }) },
     };
   }
   return { name: 'notify-send', args: ['--', title, body] };
@@ -31,7 +33,7 @@ export function notifyCommand({ title, body, url }, platform) {
 
 // The server raises these, not the page, so one shows with no page open. A system that cannot show one is left quiet:
 // the session list still says who waits.
-export function createNotifier({ port, isOn, platform = process.platform, resolve = resolveExecutable, run = execFile }) {
+export function createNotifier({ port, isOn, platform = process.platform, wsl = isWsl(), resolve = resolveExecutable, run = execFile }) {
   return {
     waiting(session) {
       if (!isOn()) return;
@@ -39,7 +41,7 @@ export function createNotifier({ port, isOn, platform = process.platform, resolv
         title: `${session.title.slice(0, TITLE_MAX)} needs you`,
         body: (session.asks ?? 'It waits for your answer in the terminal.').slice(0, BODY_MAX),
         url: `http://127.0.0.1:${port}/#session=${session.id}`,
-      }, platform);
+      }, platform, wsl);
       const file = resolve(name);
       if (file) run(file, args, { windowsHide: true, timeout: 15_000, env: { ...process.env, ...env } }, () => {});
     },

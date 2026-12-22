@@ -4,10 +4,9 @@ import path from 'node:path';
 import { expandHome } from '../paths.js';
 import { isReviewAction, placeholdersOf } from './actions.js';
 import { cronProblem } from './schedules.js';
+import { DARK_THEMES, LIGHT_THEMES, THEME_NAME } from './themes.js';
 
 export const KINDS = ['github-review', 'github-mine', 'gitlab-review', 'gitlab-mine'];
-
-export const THEMES = ['system', 'light', 'dark', 'dusk', 'paper', 'moonlit', 'aurora', 'noir', 'daybreak', 'custom'];
 
 export const SOUNDS = ['nudge', 'knock', 'lantern', 'question', 'soft-bell', 'settle', 'warm-chord', 'low-pair'];
 
@@ -32,7 +31,7 @@ export const defaultConfig = () => ({
   autoReview: {
     enabled: false, action: null, maxParallel: 2, maxRoundsPerPr: 3, rereviewOnPush: false, usageMax5h: null, usageMax7d: null, activeHours: null,
   },
-  theme: 'system',
+  theme: { mode: 'system', light: 'light', dark: 'dark' },
   notifications: { system: true, sound: true, waitingSound: 'nudge', doneSound: 'settle' },
   terminal: { fontFamily: '', fontSize: 14, lineHeight: 1 },
   showExternalSessions: true,
@@ -126,7 +125,7 @@ function validateRun(raw, at, actions) {
   }
   if (raw.type === 'command') {
     if (typeof raw.command !== 'string' || !raw.command.trim() || raw.command.length > COMMAND_MAX) throw fail(`${at}.run.command is required, up to ${COMMAND_MAX} characters`);
-    return { type: 'command', command: raw.command.trim(), cwd: absolute(raw.cwd, `${at}.run.cwd`) };
+    return { type: 'command', command: raw.command.trim(), cwd: absolute(raw.cwd, `${at}.run.cwd`), timeoutMinutes: whole(raw.timeoutMinutes, `${at}.run.timeoutMinutes`, 30, 1, 1440) };
   }
   throw fail(`${at}.run.type must be "action" or "command"`);
 }
@@ -174,6 +173,20 @@ function validateAutoReview(raw = {}, actions) {
   };
 }
 
+// Before there was one theme for light and one for dark, theme was a single name; that still reads.
+function validateTheme(raw = {}) {
+  if (typeof raw === 'string') {
+    if (LIGHT_THEMES.includes(raw)) return { mode: 'light', light: raw, dark: 'dark' };
+    if (DARK_THEMES.includes(raw)) return { mode: 'dark', light: 'light', dark: raw };
+    return { mode: 'system', light: 'light', dark: 'dark' };
+  }
+  if (!isObject(raw)) throw fail('theme must be an object');
+  const { mode = 'system', light = 'light', dark = 'dark' } = raw;
+  if (!['system', 'light', 'dark'].includes(mode)) throw fail('theme.mode must be system, light or dark');
+  for (const [side, name] of Object.entries({ light, dark })) if (typeof name !== 'string' || !THEME_NAME.test(name)) throw fail(`theme.${side} must be the name of a theme`);
+  return { mode, light, dark };
+}
+
 function validateTerminal(raw = {}) {
   if (!isObject(raw)) throw fail('terminal must be an object');
   const { fontFamily = '', fontSize = 14, lineHeight = 1 } = raw;
@@ -199,7 +212,6 @@ export function validateConfig(input) {
   const seen = new Set();
   const actions = list(input.actions, 'actions').map((a, i) => validateAction(a, i, seen));
   const scheduleIds = new Set();
-  if (input.theme !== undefined && !THEMES.includes(input.theme)) throw fail(`theme must be one of ${THEMES.join(', ')}`);
   return {
     ...(port !== undefined && { port }),
     roots: validateRoots(input.roots),
@@ -210,7 +222,7 @@ export function validateConfig(input) {
     notifications: validateNotifications(input.notifications),
     terminal: validateTerminal(input.terminal),
     showExternalSessions: flag(input.showExternalSessions, 'showExternalSessions', true),
-    theme: input.theme ?? 'system',
+    theme: validateTheme(input.theme),
   };
 }
 

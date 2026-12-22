@@ -1,6 +1,5 @@
 import fs from 'node:fs';
 import http from 'node:http';
-import { autostartInstalled } from '../autostart.js';
 import { evaluate } from '../doctor.js';
 import { hookStatus } from '../hook-settings.js';
 
@@ -28,7 +27,7 @@ export const probePort = (port) => new Promise((resolve) => {
   req.on('error', (err) => resolve(err.code === 'ECONNREFUSED' ? 'free' : 'busy'));
 });
 
-function hooksFacts(settingsFile, hookScript) {
+export function hooksFacts(settingsFile, hookScript) {
   let text;
   try {
     text = fs.readFileSync(settingsFile, 'utf8');
@@ -43,7 +42,7 @@ function hooksFacts(settingsFile, hookScript) {
 }
 
 // Reads the machine, read-only, and hands the checklist back. Nothing a CLI prints is kept: only whether it ran.
-export function createDoctor({ run, resolve, nodeVersion, port, settingsFile, hookScript, getConfig, probePort: probe = probePort, self = false, startupDir = null }) {
+export function createDoctor({ run, resolve, nodeVersion, port, settingsFile, hookScript, getConfig, probePort: probe = probePort, self = false, autostart = async () => null }) {
   async function cli(name, args) {
     if (!resolve(name)) return null;
     try {
@@ -68,7 +67,7 @@ export function createDoctor({ run, resolve, nodeVersion, port, settingsFile, ho
         hooks: hooksFacts(settingsFile, hookScript),
         port: { number: port, state: portState },
       });
-      return { checks, autostart: { supported: Boolean(startupDir), installed: Boolean(startupDir) && autostartInstalled(startupDir) } };
+      return { checks, autostart: await autostart() };
     },
   };
 }

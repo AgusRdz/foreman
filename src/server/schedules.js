@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Cron } from 'croner';
 import { stamp } from '../stamp.js';
-import { COMMAND_TIMEOUT_MS, OUTPUT_MAX_BYTES, runShell } from './command-run.js';
+import { OUTPUT_MAX_BYTES, runShell } from './command-run.js';
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const LOG_NAME = /^\d{8}-\d{6}-\d{3}\.log$/;
@@ -36,7 +36,7 @@ export function nextRuns(cron, timezone, count, from) {
 const defaultJob = (cron, options, fn) => new Cron(cron, options, fn);
 
 export function createScheduler({
-  getConfig, launch, runCommand = ({ command, cwd }) => runShell({ command, cwd, timeoutMs: COMMAND_TIMEOUT_MS, maxBytes: OUTPUT_MAX_BYTES }),
+  getConfig, launch, runCommand = ({ command, cwd, timeoutMs }) => runShell({ command, cwd, timeoutMs, maxBytes: OUTPUT_MAX_BYTES }),
   historyFile, logsDir, now, toast, onChange, createJob = defaultJob,
 }) {
   const jobs = new Map();
@@ -79,11 +79,11 @@ export function createScheduler({
   async function execute({ id, run }) {
     if (run.type === 'action') {
       const session = await launch({ action: run.action, repo: run.repo });
-      return { result: `launched ${session.id}` };
+      return { result: 'started a session', session: session.id };
     }
-    const out = await runCommand({ command: run.command, cwd: run.cwd });
+    const out = await runCommand({ command: run.command, cwd: run.cwd, timeoutMs: run.timeoutMinutes * 60_000 });
     writeLog(id, out);
-    if (out.timedOut) return { result: `error timed out after ${COMMAND_TIMEOUT_MS / 60_000} min`, failure: `timed out after ${COMMAND_TIMEOUT_MS / 60_000} min` };
+    if (out.timedOut) return { result: `error timed out after ${run.timeoutMinutes} min`, failure: `timed out after ${run.timeoutMinutes} min` };
     return { result: `exit ${out.code}`, ...(out.code !== 0 && { failure: `exit ${out.code}` }) };
   }
 
@@ -98,7 +98,7 @@ export function createScheduler({
       outcome = { result: `error ${err.message}`, failure: err.message };
     }
     try {
-      history[schedule.id] = { ...history[schedule.id], lastRun: { at, result: outcome.result } };
+      history[schedule.id] = { ...history[schedule.id], lastRun: { at, result: outcome.result, ...(outcome.session && { session: outcome.session }) } };
       save();
     } finally {
       running.delete(schedule.id);

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { SOUND_OPTIONS } from '../public/sounds.js';
-import { SOUNDS, THEMES, createConfigStore, defaultConfig, validateConfig } from '../src/server/config.js';
+import { SOUNDS, createConfigStore, defaultConfig, validateConfig } from '../src/server/config.js';
 
 const abs = path.resolve(os.tmpdir(), 'projects');
 const action = (over = {}) => ({ id: 'review', label: 'Review', prompt: 'Review {url}', appliesTo: ['github-review'], isolated: true, ...over });
@@ -24,7 +24,7 @@ test('a full config round trips and unknown fields are dropped from the output',
   assert.deepEqual(validateConfig(input), {
     port: 7500, roots: [abs], actions: [action()],
     inbox: { github: { enabled: true }, gitlab: { enabled: true, host: 'git.example.org' }, pollMinutes: 10, activeHours: null },
-    schedules: [], autoReview: defaultConfig().autoReview, notifications: defaultConfig().notifications, terminal: { fontFamily: '', fontSize: 14, lineHeight: 1 }, showExternalSessions: true, theme: 'system',
+    schedules: [], autoReview: defaultConfig().autoReview, notifications: defaultConfig().notifications, terminal: { fontFamily: '', fontSize: 14, lineHeight: 1 }, showExternalSessions: true, theme: { mode: 'system', light: 'light', dark: 'dark' },
   });
 });
 
@@ -65,11 +65,15 @@ test('the terminal font, size and line height are checked', () => {
   bad({ terminal: { fontFamily: 7 } }, /terminal\.fontFamily/);
 });
 
-test('the theme is one of the known ones and defaults to following the system', () => {
-  assert.equal(defaultConfig().theme, 'system');
-  assert.equal(validateConfig({}).theme, 'system');
-  for (const theme of THEMES) assert.equal(validateConfig({ theme }).theme, theme);
-  bad({ theme: 'neon' }, /theme must be one of system, light, dark, dusk, paper/);
+test('there is a theme for light and one for dark, and the single name of older configs still reads', () => {
+  const both = { mode: 'system', light: 'light', dark: 'dark' };
+  assert.deepEqual(defaultConfig().theme, both);
+  assert.deepEqual(validateConfig({ theme: { mode: 'dark', dark: 'my-sea' } }).theme, { ...both, mode: 'dark', dark: 'my-sea' });
+  assert.deepEqual(validateConfig({ theme: 'system' }).theme, both);
+  assert.deepEqual(validateConfig({ theme: 'moonlit' }).theme, { ...both, mode: 'dark', dark: 'moonlit' });
+  assert.deepEqual(validateConfig({ theme: 'paper' }).theme, { ...both, mode: 'light', light: 'paper' });
+  bad({ theme: { mode: 'neon' } }, /theme\.mode/);
+  bad({ theme: { dark: '../x' } }, /theme\.dark/);
   bad({ theme: 3 }, /theme/);
 });
 
@@ -181,7 +185,8 @@ test('a schedule round trips with defaults filled in and an optional timezone ke
   const { enabled, catchUp, ...bare } = sched();
   assert.deepEqual(validateConfig({ actions: [plain()], schedules: [bare] }).schedules, [sched({ enabled: true, catchUp: false })]);
   const command = sched({ run: { type: 'command', command: 'npm run sync', cwd: abs, extra: 1 } });
-  assert.deepEqual(validateConfig({ schedules: [command] }).schedules[0].run, { type: 'command', command: 'npm run sync', cwd: abs });
+  assert.deepEqual(validateConfig({ schedules: [command] }).schedules[0].run, { type: 'command', command: 'npm run sync', cwd: abs, timeoutMinutes: 30 });
+  bad({ schedules: [sched({ run: { ...command.run, timeoutMinutes: 0 } })] }, /run\.timeoutMinutes/);
 });
 
 test('every schedule field is checked with a message that names it', () => {

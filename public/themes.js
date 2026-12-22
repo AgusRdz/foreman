@@ -1,12 +1,15 @@
-export const THEMES = [
-  ['system', 'System (follows the OS)'], ['light', 'Light'], ['dark', 'Dark'], ['dusk', 'Dusk'], ['paper', 'Paper'],
-  ['moonlit', 'Harmonia Moonlit'], ['aurora', 'Harmonia Aurora'], ['noir', 'Harmonia Noir'], ['daybreak', 'Harmonia Daybreak'],
-  ['custom', 'Custom (~/.foreman/theme.css)'],
-];
+export const LIGHT = [['light', 'Light'], ['paper', 'Paper'], ['daybreak', 'Harmonia Daybreak']];
+export const DARK = [['dark', 'Dark'], ['dusk', 'Dusk'], ['moonlit', 'Harmonia Moonlit'], ['aurora', 'Harmonia Aurora'], ['noir', 'Harmonia Noir']];
+
+// The theme to show now. One that is gone, broken or of the other kind falls back to the plain light or dark one.
+export function pickTheme({ mode, light, dark }, own, prefersDark) {
+  const scheme = mode === 'system' ? (prefersDark ? 'dark' : 'light') : mode;
+  const [name, builtIn] = scheme === 'dark' ? [dark, DARK] : [light, LIGHT];
+  return builtIn.some(([id]) => id === name) || own.some((t) => t.id === name && t.scheme === scheme) ? name : scheme;
+}
 
 const ANSI = ['black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white'];
 
-// "system" leaves the stylesheet's own light-dark() palette in charge.
 export const applyTheme = (id, root = document.documentElement) => { root.dataset.theme = id; };
 
 // The terminal takes its colors from the same variables as the page. A probe element is read instead of the variables

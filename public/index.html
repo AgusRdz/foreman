@@ -7,7 +7,7 @@
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="stylesheet" href="/vendor/xterm.css">
   <link rel="stylesheet" href="/style.css">
-  <link rel="stylesheet" href="/theme.css">
+  <link rel="stylesheet" href="/themes.css" id="own-themes">
 </head>
 <body>
   <header class="top">
@@ -15,6 +15,7 @@
     <span class="brand" id="brand"><span id="brand-mark"></span>foreman</span>
     <span class="pill warn" id="pill-waiting" hidden></span>
     <span class="pill accent" id="pill-working" hidden></span>
+    <button type="button" class="pill warn" id="hooks-warning" title="Foreman cannot see what sessions do. Open Settings to fix it." hidden></button>
     <span class="spacer"></span>
     <span id="usage" class="muted" title="Claude usage: 5-hour session and week"></span>
     <button type="button" id="open-inbox" class="btn icon" title="Inbox (Alt+I)" aria-label="Inbox"></button>
@@ -42,6 +43,8 @@
 
   <div id="toasts" aria-live="polite"></div>
   <dialog id="new-dialog" aria-labelledby="new-title"></dialog>
+  <dialog id="leave-dialog" aria-labelledby="leave-title"></dialog>
+  <dialog id="tour-dialog" aria-labelledby="tour-title"></dialog>
   <dialog id="palette-dialog" aria-label="Command palette"></dialog>
   <dialog id="folder-dialog" aria-labelledby="folder-title"></dialog>
 

@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { THEMES as CONFIG_THEMES } from '../src/server/config.js';
-import { THEMES } from '../public/themes.js';
+import { DARK_THEMES, LIGHT_THEMES } from '../src/server/themes.js';
+import { DARK, LIGHT, pickTheme } from '../public/themes.js';
 
 const read = (name) => fs.readFileSync(new URL(`../public/${name}`, import.meta.url), 'utf8');
 const css = read('style.css');
-const template = read('theme-template.css');
+const template = read('theme-template.css').replace(':root {', ':root[data-theme="custom"] {');
 
 const PALETTE_BLOCK = /:root(?:\[data-theme="(\w+)"\])?\s*\{([^}]*)\}/g;
 const palettes = [...`${css}${template}`.matchAll(PALETTE_BLOCK)].map(([, theme, body]) => ({ theme: theme ?? 'base', body }));
@@ -43,9 +43,20 @@ const VARIANTS = [
 const WITH_ANSI = ['moonlit', 'aurora', 'noir', 'daybreak', 'custom'];
 const ANSI = ['black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white'];
 
-test('every theme the settings accept has a palette in the stylesheet, and the page offers the same list', () => {
-  assert.deepEqual(THEMES.map(([id]) => id), CONFIG_THEMES);
-  for (const id of CONFIG_THEMES.filter((t) => t !== 'system')) assert.ok(palettes.some((p) => p.theme === id), id);
+test('every built-in theme has a palette of its side in the stylesheet, and the page offers the same lists', () => {
+  assert.deepEqual([LIGHT, DARK].map((list) => list.map(([id]) => id)), [LIGHT_THEMES, DARK_THEMES]);
+  for (const [scheme, ids] of [['light', LIGHT_THEMES], ['dark', DARK_THEMES]]) {
+    for (const id of ids) assert.match(palettes.find((p) => p.theme === id).body, new RegExp(`color-scheme: ${scheme};`), id);
+  }
+});
+
+test('the theme shown is the one of the side in use, and a missing one or one of the other side gives way to the plain one', () => {
+  const theme = { mode: 'system', light: 'paper', dark: 'sea' };
+  const own = [{ id: 'sea', scheme: 'dark' }];
+  assert.equal(pickTheme(theme, own, false), 'paper');
+  assert.equal(pickTheme(theme, own, true), 'sea');
+  assert.equal(pickTheme(theme, [], true), 'dark');
+  assert.equal(pickTheme({ ...theme, mode: 'light', light: 'sea' }, own, true), 'light');
 });
 
 test('a theme with its own palette defines every color of the base one', () => {

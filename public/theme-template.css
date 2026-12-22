@@ -1,7 +1,7 @@
-/* Custom theme template. Copy this file to ~/.foreman/theme.css, change the colors there and reload the page.
-   Pick "Custom" under Settings, Appearance. Keep the selector on the next line as it is. */
-:root[data-theme="custom"] {
-  color-scheme: dark; /* dark or light: scrollbars and form controls, and what a color you delete falls back to */
+/* Theme template. Copy this file to ~/.foreman/themes/<name>.css (lowercase letters, digits and dashes), change the
+   colors there, reload the page and pick it under Settings, Appearance. */
+:root {
+  color-scheme: dark; /* dark or light: which list the theme appears in, scrollbars and form controls, and what a color you delete falls back to */
 
   /* Page */
   --bg: #1a1b26; /* page background */
