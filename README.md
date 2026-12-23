@@ -303,9 +303,17 @@ with `FOREMAN_HOME` and `FOREMAN_PORT` gives you a second, separate foreman.
 
 ## Development
 
+Node can stay off the host: the `Makefile` runs it in the `dev` container from `docker-compose.yml`, which keeps its
+own Linux `node_modules` in a volume and installs them on first use.
+
 ```sh
-npm install
-npm test
+make test               # npm test in the container
+make npm CMD="install"  # any npm command; make npx CMD="..." for npx
+make shell              # a shell in the container
 ```
+
+`make npm` refuses the scripts that run foreman (`start`, `stop`, `install-hooks`, `doctor` and the autostart ones):
+foreman starts `claude` and receives its hooks, so it has to run on the host. With Node on the host, `npm install` and
+`npm test` work as well.
 
 Tests use `node --test` and synthetic fixtures only; the frontend is plain modules with no build step.
