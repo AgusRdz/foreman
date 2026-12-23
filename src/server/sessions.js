@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { applyActivity, isMyPrompt } from './activity.js';
 import { applyExit, applyHookEvent } from './state.js';
@@ -45,6 +46,36 @@ function cleanName(name) {
 // A transcript is written by claude, not typed here, so it is made one line and cut instead of refused.
 const transcriptTitle = (text) => (typeof text === 'string' ? text.replace(/[\s\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, NAME_MAX) : '');
 
+// The repository a session works in, which groups it with the others there. A session started here runs where it was
+// told. One started outside may be in a worktree of claude's or a folder deeper in the repository, so it is walked up to
+// the nearest checkout, short of the home folder, which may hold a repository of dotfiles. realpath gives one spelling to
+// one folder, on Windows its real case.
+const WORKTREE_TAIL = /[\\/]\.claude[\\/]worktrees[\\/][^\\/]+(?:[\\/].*)?$/;
+const workspaces = new Map();
+
+const realPath = (dir) => {
+  try {
+    return fs.realpathSync.native(dir);
+  } catch {
+    return dir;
+  }
+};
+
+function checkoutAbove(cwd) {
+  const start = cwd.replace(WORKTREE_TAIL, '');
+  const home = path.resolve(os.homedir());
+  for (let dir = start; dir !== home && path.dirname(dir) !== dir; dir = path.dirname(dir)) {
+    if (fs.existsSync(path.join(dir, '.git'))) return dir;
+  }
+  return start;
+}
+
+function workspaceOf(s) {
+  const key = `${s.external ? 'outside' : 'own'}:${s.cwd}`;
+  if (!workspaces.has(key)) workspaces.set(key, realPath(s.external ? checkoutAbove(s.cwd) : s.cwd));
+  return workspaces.get(key);
+}
+
 const isLive = (s) => s.state !== 'ended';
 const samePath = (a, b) => (process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b);
 
@@ -60,7 +91,7 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
     if (s.aiTitle) return s.aiTitle;
     return s.prompt ? `${path.basename(s.cwd)}: ${s.prompt.slice(0, TITLE_PROMPT_MAX)}` : path.basename(s.cwd);
   }
-  const view = (s) => ({ ...s, title: titleOf(s) });
+  const view = (s) => ({ ...s, title: titleOf(s), workspace: workspaceOf(s) });
 
   function patch(id, fields) {
     if (!fields) return false;

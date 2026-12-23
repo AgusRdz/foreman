@@ -186,6 +186,25 @@ test('the title claude gave stands in for a plain session without a name, but no
   assert.equal(manager.list().find((s) => s.id === plain.id).title, 'Mine');
 });
 
+test('a session works in its own folder, and one from outside in the checkout above it or the repository of its worktree', async () => {
+  const { dir, manager } = setup();
+  const repo = path.join(dir, 'repo');
+  const plainFolder = path.join(dir, 'notes', 'deep');
+  fs.mkdirSync(path.join(repo, '.git'), { recursive: true });
+  fs.mkdirSync(path.join(repo, 'pkg', 'src'), { recursive: true });
+  fs.mkdirSync(path.join(repo, '.claude', 'worktrees', 'fix', 'pkg'), { recursive: true });
+  fs.writeFileSync(path.join(repo, '.claude', 'worktrees', 'fix', '.git'), 'gitdir: elsewhere\n');
+  fs.mkdirSync(plainFolder, { recursive: true });
+  const own = await manager.create({ cwd: path.join(repo, 'pkg') });
+  const outside = (id, cwd) => manager.hook({ session: id, event: 'Stop', external: true, cwd });
+  outside('inner', path.join(repo, 'pkg', 'src'));
+  outside('tree', path.join(repo, '.claude', 'worktrees', 'fix', 'pkg'));
+  outside('loose', plainFolder);
+  const real = (p) => fs.realpathSync.native(p);
+  const where = Object.fromEntries(manager.list().map((s) => [s.id, s.workspace]));
+  assert.deepEqual(where, { [own.id]: real(path.join(repo, 'pkg')), inner: real(repo), tree: real(repo), loose: real(plainFolder) });
+});
+
 test('a session outside foreman can be renamed and named by /rename while it lives', async () => {
   const { dir, manager } = setup();
   manager.hook({ session: 'out', event: 'Stop', external: true, cwd: dir });

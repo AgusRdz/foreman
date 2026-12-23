@@ -338,8 +338,12 @@ async function launchItem(body) {
 const openNew = guard(async (action) => {
   const repos = await api('GET', '/api/repos?refresh=1');
   openNewSession($('new-dialog'), {
-    repos, roots: config.roots, actions: config.actions, action,
+    repos, roots: config.roots, actions: config.actions, sessions, action,
     onShow: select,
+    onResume: guard(async (id) => {
+      await api('POST', `/api/sessions/${id}/resume`, terminalSize());
+      select(id);
+    }),
     onFavorite: (path, favorite) => api('POST', '/api/repos/favorite', { path, favorite }),
     async onLaunch({ path, action, key, name, worktree }) {
       const created = action

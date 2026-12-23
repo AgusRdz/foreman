@@ -1,6 +1,6 @@
 import { el } from './dom.js';
 import { ageLabel } from './keys.js';
-import { cardTitle, contextPercent, contextTone, filterSessions, isStale, lastActivityAt, launchKinds, repoName, splitSessions, stateLabel, tokenDetail } from './model.js';
+import { cardTitle, contextPercent, contextTone, filterSessions, groupByWorkspace, groupState, isStale, lastActivityAt, launchKinds, repoName, splitSessions, stateLabel, tokenDetail } from './model.js';
 
 const SHORTCUTS = 9;
 
@@ -13,6 +13,21 @@ export function listedSessions(sessions, kind) {
 // The card whose name is being typed. Redraws wait until it is done, or they would throw the typing away.
 let editing = null;
 let latest = null;
+
+// The repositories whose group is folded, by folder, kept in this browser.
+const FOLDED_KEY = 'foreman.folded-groups';
+let foldedSet = null;
+function foldedGroups() {
+  if (!foldedSet) {
+    try {
+      foldedSet = new Set(JSON.parse(localStorage.getItem(FOLDED_KEY) ?? '[]'));
+    } catch {
+      foldedSet = new Set();
+    }
+  }
+  return foldedSet;
+}
+const saveFolded = () => localStorage.setItem(FOLDED_KEY, JSON.stringify([...foldedGroups()]));
 
 function nameInput(s, title) {
   const finish = (save) => {
@@ -35,11 +50,11 @@ function nameInput(s, title) {
   return input;
 }
 
-function card(s, { position, actions, tokens, selected, news, onSelect }) {
+function card(s, { position, actions, tokens, selected, news, onSelect, extra }) {
   const title = cardTitle(s, actions);
   const percent = contextPercent(tokens[s.id]);
   return el('div', {
-    class: `session ${s.state}${selected ? ' selected' : ''}`, tabIndex: 0, role: 'button', title: `${s.cwd}\nF2 to rename`, 'data-id': s.id,
+    class: `session ${s.state}${selected ? ' selected' : ''}${extra}`, tabIndex: 0, role: 'button', title: `${s.cwd}\nF2 to rename`, 'data-id': s.id,
     onclick: () => onSelect(s.id),
     onkeydown: (ev) => {
       if (ev.target !== ev.currentTarget) return;
@@ -80,10 +95,28 @@ function draw() {
   const kinds = launchKinds(sessions, actions);
   kindsRoot.replaceChildren(...kinds.map((k) => el('button', { type: 'button', class: `pill${k.id === kind ? ' on' : ''}`, onclick: () => onKind(k.id) }, `${k.label} ${k.count}`)));
   const { live, parked, ended, all } = listedSessions(sessions, kind);
-  const draw = (s) => card(s, { position: all.indexOf(s), actions, tokens, selected: s.id === selectedId, news: s.id !== selectedId && hasNews(s), onSelect });
+  const news = (s) => s.id !== selectedId && hasNews(s);
+  const drawCard = (s, extra = '') => card(s, { position: all.indexOf(s), actions, tokens, selected: s.id === selectedId, news: news(s), onSelect, extra });
+  // A repository with one live session needs no heading. A folded one still opens for the session selected in it.
+  const drawGroup = ([folder, group]) => {
+    if (group.length < 2) return group.map((s) => drawCard(s));
+    const folded = foldedGroups();
+    const open = !folded.has(folder) || group.some((s) => s.id === selectedId);
+    return [
+      el('button', {
+        type: 'button', class: 'group-head', title: folder, 'aria-expanded': String(open),
+        onclick: () => { if (!folded.delete(folder)) folded.add(folder); saveFolded(); draw(); },
+      },
+      el('span', { class: 'caret' }, open ? '\u25be' : '\u25b8'),
+      el('span', { class: `dot ${groupState(group)}` }),
+      el('span', { class: 'name' }, repoName({ cwd: folder }), !open && group.some(news) && el('span', { class: 'news', title: 'Something new since you last looked' })),
+      el('span', { class: 'count' }, String(group.length))),
+      ...group.map((s) => drawCard(s, open ? ' in-group' : ' in-group folded')),
+    ];
+  };
   cardsRoot.replaceChildren(
     ...(all.length ? [] : [el('div', { class: 'empty' }, sessions.length ? 'No session of this kind.' : 'No sessions yet. Start one from the Inbox or with +.')]),
-    ...live.map(draw),
-    ...(parked.length ? [el('div', { class: 'divider' }, 'Parked'), ...parked.map(draw)] : []),
-    ...(ended.length ? [el('div', { class: 'divider' }, 'Ended'), ...ended.map(draw)] : []));
+    ...[...groupByWorkspace(live)].flatMap(drawGroup),
+    ...(parked.length ? [el('div', { class: 'divider' }, 'Parked'), ...parked.map((s) => drawCard(s))] : []),
+    ...(ended.length ? [el('div', { class: 'divider' }, 'Ended'), ...ended.map((s) => drawCard(s))] : []));
 }

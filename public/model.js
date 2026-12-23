@@ -86,12 +86,46 @@ export function launchKinds(sessions, actions) {
 
 export const filterSessions = (sessions, kind) => (kind === 'all' ? sessions : sessions.filter((s) => kindOf(s) === kind));
 
-// Live sessions keep the order they were opened in, so one keeps its place and its Alt+number while it runs.
+export const workspaceOf = (s) => s.workspace ?? s.cwd;
+
+// The live sessions of one repository, in their order, keyed by its folder. A repository is placed where its oldest one is.
+export function groupByWorkspace(live) {
+  const groups = new Map();
+  for (const s of live) groups.set(workspaceOf(s), [...(groups.get(workspaceOf(s)) ?? []), s]);
+  return groups;
+}
+
+// Live sessions keep the order they were opened in, so one keeps its place and its Alt+number while it runs, except that
+// the ones in the same repository sit together.
 export function splitSessions(sessions) {
   const oldest = (a, b) => a.createdAt.localeCompare(b.createdAt);
   const live = sessions.filter(isLive).sort(oldest);
-  return { live: live.filter((s) => !s.parked), parked: live.filter((s) => s.parked), ended: sessions.filter((s) => !isLive(s)).sort((a, b) => oldest(b, a)) };
+  return {
+    live: [...groupByWorkspace(live.filter((s) => !s.parked)).values()].flat(),
+    parked: live.filter((s) => s.parked),
+    ended: sessions.filter((s) => !isLive(s)).sort((a, b) => oldest(b, a)),
+  };
 }
+
+const ENDED_OFFERED = 3;
+
+// What New session offers instead of another session in a repository: the live ones there, and the last ones that
+// ended, which can be resumed. One started outside foreman cannot be resumed from here.
+export function sessionsHere(sessions, path) {
+  const here = sessions.filter((s) => path && (s.cwd === path || workspaceOf(s) === path));
+  return {
+    live: here.filter(isLive),
+    ended: here.filter((s) => !isLive(s) && !s.external).sort((a, b) => (b.endedAt ?? '').localeCompare(a.endedAt ?? '')).slice(0, ENDED_OFFERED),
+  };
+}
+
+// The server lets one session without a worktree hold a checkout for an action that is not isolated.
+export const holdsCheckout = (sessions, path) => sessions.some((s) => isLive(s) && !s.external && !s.worktree && s.cwd === path);
+
+const URGENCY = ['waiting', 'working', 'starting', 'idle'];
+
+// The state a folded group shows: the one most in need of me.
+export const groupState = (group) => URGENCY.find((state) => group.some((s) => s.state === state)) ?? 'idle';
 
 // The waiting session after the selected one in list order, wrapping around; null when none waits.
 export function nextWaiting(sessions, selectedId) {

@@ -139,6 +139,18 @@ body.sidebar-collapsed .work { grid-template-columns: 56px minmax(0, 1fr); }
 .session .ctx { margin-left: auto; font-variant-numeric: tabular-nums; }
 .session.ended .name { color: var(--muted); font-weight: 400; }
 .session .rail-pos { display: none; }
+.group-head {
+  display: flex; align-items: center; gap: 8px; width: 100%; margin: 4px 0 6px; padding: 4px 6px;
+  background: transparent; border-color: transparent; color: var(--muted); font-size: 12px; text-align: left;
+}
+.group-head .caret { width: 10px; }
+.group-head .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 700; color: var(--text); }
+.group-head .count { font-variant-numeric: tabular-nums; }
+.session.in-group { margin-left: 12px; }
+.session.folded { display: none; }
+body.sidebar-collapsed .group-head { display: none; }
+body.sidebar-collapsed .session.in-group { margin-left: 0; }
+body.sidebar-collapsed .session.folded { display: grid; }
 .sessions .empty { padding: 8px 4px; color: var(--muted); }
 .sessions .divider { margin: 14px 2px 8px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 body.sidebar-collapsed .sessions { padding: 14px 6px; }
@@ -264,6 +276,9 @@ dialog::backdrop { background: var(--scrim); }
 .star { padding: 4px 10px; border: 0; background: transparent; color: var(--muted); }
 .star.on { color: var(--waiting); }
 .repo-row:hover { background: var(--selected); }
+.here { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.here-row { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.here-row .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .repo-row.chosen { background: var(--selected); border-left-color: var(--accent); }
 .repo-row .name { flex: none; }
 .repo-row .path { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: 12px; }

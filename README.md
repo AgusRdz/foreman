@@ -60,6 +60,12 @@ context window is; hover the percentage for the tokens read or written fresh, wr
 above the list filter by how the session was started (plain, or by an action). Live sessions come first, in the order they
 were opened, so a session keeps its place and its `Alt` number; ended ones follow under "Ended".
 
+Live sessions in the same repository sit together, where the oldest of them is, under a heading with the repository's
+name, how many there are, and the dot of the one that most needs you (waiting, then working). Its worktrees count as the
+repository, and so does a folder inside it for a session started outside foreman. Click the heading to fold the group;
+this browser remembers it, and a folded group still opens for the session selected in it. A repository with one live
+session has no heading. `Alt+1` to `Alt+9` and `Alt+J` follow this order, folded or not.
+
 Selecting a card shows its name with **Rename** (saved as the session's name, up to 80 characters), **Restart** (stops
 and resumes it) and **Kill**, which both ask first, or **Resume** and **Dismiss** (forgets it) for an ended one, then
 the folder it runs in, the context line (`Context 131.8k of 1M (13%) · 2.5k out · model`), what the session asks while
@@ -111,9 +117,13 @@ several repositories live), then Plain session or an action that needs no inbox 
 repository adds it to **Favorites**, the tab the dialog then opens on. In the filter box, up and down move, `Enter` chooses,
 and left and right switch tabs while it is empty.
 
+When the chosen repository already has sessions, **Already here** lists the live ones with **Open** and the last three that
+ended with **Resume**, so you can go back to one instead of starting another.
+
 **In a new worktree** gives the session its own checkout, `.claude/worktrees/<name>` in the repository, so it can run next
-to another one. An action that is not isolated needs the repository to itself; when a session is already there, foreman
-offers to show it or to start in a worktree. A worktree stays on disk after its session ends; `git worktree remove` deletes
+to another one. An action that is not isolated needs the repository to itself: when a session already holds the checkout,
+the box is ticked for you (you can untick it), and if the launch is still refused, foreman offers to show that session or
+to start in a worktree. A worktree stays on disk after its session ends; `git worktree remove` deletes
 it. The first time, foreman adds `.claude/worktrees/` to the repository's `.git/info/exclude`, so the main checkout does not
 list it as untracked. That is the only thing foreman itself writes in a repository.
 

@@ -4,7 +4,7 @@ import { launchPlan } from '../src/server/actions.js';
 import {
   actionsFor, autoReviewLine, cardTitle, clonesUnder, commandPreview, contextLine, contextPercent, filterRepos, filterSessions, inboxView, itemKey,
   keyOnlyActions, kindOf, lastActivityAt, launchBlocker, launchKinds, needsKey, nextWaiting, plainActions, branchLine, diffLineKind, rankItems, reviewTags, soundEvent, contextTone, hasNews, isStale, sinceLooked, stateLabel, cronWords, repoName, reviewActions, sessionFor, splitSessions,
-  stateCounts, syncLabel, tokenDetail, usageLabel,
+  stateCounts, syncLabel, tokenDetail, usageLabel, groupByWorkspace, groupState, sessionsHere, holdsCheckout,
 } from '../public/model.js';
 
 const act = (id, prompt, appliesTo = []) => ({ id, label: id, prompt, appliesTo, isolated: false });
@@ -95,6 +95,41 @@ test('live sessions come first in the order they were opened, and ended ones fol
   const { live, ended } = splitSessions(list);
   assert.deepEqual(live.map((s) => s.id), ['old-live', 'new-live']);
   assert.deepEqual(ended.map((s) => s.id), ['ended', 'ended-old']);
+});
+
+test('live sessions of one repository sit together where its oldest one is, and Alt+J follows that order', () => {
+  const at = (id, day, workspace, state = 'idle') => sess(id, { state, workspace, createdAt: `2026-01-0${day}T00:00:00Z` });
+  const list = [at('a1', 1, '/r/a'), at('b1', 2, '/r/b', 'waiting'), at('a2', 3, '/r/a', 'waiting'), at('c', 4, '/r/c'), at('b2', 5, '/r/b')];
+  assert.deepEqual(splitSessions(list).live.map((s) => s.id), ['a1', 'a2', 'b1', 'b2', 'c']);
+  assert.equal(nextWaiting(list, 'a2').id, 'b1');
+  assert.deepEqual([...groupByWorkspace(splitSessions(list).live).keys()], ['/r/a', '/r/b', '/r/c']);
+  assert.deepEqual([...groupByWorkspace([sess('x', { cwd: '/r/x' })]).keys()], ['/r/x']);
+});
+
+test('a folded group shows the state most in need of me', () => {
+  const of = (...states) => groupState(states.map((state, i) => sess(String(i), { state })));
+  assert.equal(of('idle', 'working', 'waiting'), 'waiting');
+  assert.equal(of('idle', 'starting', 'working'), 'working');
+  assert.equal(of('idle', 'starting'), 'starting');
+  assert.equal(of('idle', 'idle'), 'idle');
+});
+
+test('New session offers the live sessions of a repository and its last three ended ones, and knows when the checkout is taken', () => {
+  const here = '/r/a';
+  const list = [
+    sess('live', { cwd: here }), sess('inner', { cwd: '/r/a/pkg', workspace: here, external: true, state: 'working' }),
+    sess('wt', { cwd: here, worktree: 'w1', state: 'working' }), sess('elsewhere', { cwd: '/r/b' }),
+    ...[1, 2, 3, 4].map((d) => sess(`e${d}`, { cwd: here, state: 'ended', endedAt: `2026-01-0${d}T00:00:00Z` })),
+    sess('gone-outside', { cwd: here, state: 'ended', external: true, endedAt: '2026-01-09T00:00:00Z' }),
+  ];
+  const { live, ended } = sessionsHere(list, here);
+  assert.deepEqual(live.map((s) => s.id), ['live', 'inner', 'wt']);
+  assert.deepEqual(ended.map((s) => s.id), ['e4', 'e3', 'e2']);
+  assert.deepEqual(sessionsHere(list, ''), { live: [], ended: [] });
+  assert.equal(holdsCheckout(list, here), true);
+  assert.equal(holdsCheckout(list.filter((s) => s.id !== 'live'), here), false);
+  assert.equal(holdsCheckout(list, '/r/b'), true);
+  assert.equal(holdsCheckout(list, '/r/c'), false);
 });
 
 test('the next waiting session is the one after the selected in list order, wrapping around, and none when nobody waits', () => {
