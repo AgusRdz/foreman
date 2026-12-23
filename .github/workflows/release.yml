@@ -1,0 +1,68 @@
+# Builds the single executable on each platform, for that platform, and publishes them with their SHA-256 sums when a
+# v* tag is pushed. Run by hand, it only builds, and leaves the archives as artifacts of the run.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-14, arch: arm64 }
+          # Intel Macs: an x64 Node under Rosetta on Apple silicon, so the build and node-pty take their x64 parts.
+          - { runner: macos-14, arch: x64 }
+          - { runner: ubuntu-22.04, arch: x64 }
+          - { runner: ubuntu-22.04-arm, arch: arm64 }
+          - { runner: windows-2022, arch: x64 }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          architecture: ${{ matrix.arch }}
+      - name: The tag is the version in package.json
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+      - run: npm ci
+      - name: Tests
+        if: runner.os == 'Linux'
+        run: npm test
+      - run: npm run build
+      - name: The executable runs and knows its version
+        shell: bash
+        run: |
+          exe=$(ls -d dist/foreman-*/)foreman
+          [ -f "$exe.exe" ] && exe="$exe.exe"
+          test "$("$exe" version)" = "$(node -p "require('./package.json').version")"
+          "$exe" --help
+      - uses: actions/upload-artifact@v4
+        with:
+          name: foreman-${{ runner.os }}-${{ matrix.arch }}
+          path: dist/*.tar.gz*
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: One SHA256SUMS for every archive
+        run: cd dist && cat -- *.sha256 > SHA256SUMS && rm -- *.sha256 && cat SHA256SUMS
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes

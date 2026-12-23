@@ -13,21 +13,40 @@ It runs on your machine only, on `127.0.0.1`, under your own `claude`, `gh` and 
 
 ## Requirements
 
-- Node.js 22 or newer
 - [Claude Code](https://docs.claude.com/en/docs/claude-code) (`claude` on `PATH`)
 - Optional: [GitHub CLI](https://cli.github.com/) (`gh`) and [GitLab CLI](https://gitlab.com/gitlab-org/cli) (`glab`),
   logged in, for the Inbox
 - Windows, macOS, Linux or [WSL](#wsl). [Autostart](#autostart) covers all but plain Linux.
+- Node.js 22 or newer only to run it from a checkout: the release has Node built in.
+
+foreman runs on the same machine as `claude`, not in a container: it starts each session and receives its hooks.
 
 ## Install and run
 
+On macOS or Linux, this installs the latest release in `~/.foreman/bin` after checking its SHA-256:
+
 ```sh
-npm install
-npm run install-hooks   # adds foreman's hooks to ~/.claude/settings.json (backup: settings.json.bak)
-npm start               # http://127.0.0.1:7430 by default
-npm run doctor          # checks that everything above is in place
-npm run stop            # stops the server; add -- --all to stop the pty-host and end its sessions too
+curl -fsSL https://raw.githubusercontent.com/AgusRdz/foreman/main/scripts/install.sh | sh
 ```
+
+On Windows, download `foreman-win32-x64.tar.gz` and `SHA256SUMS` from the
+[latest release](https://github.com/AgusRdz/foreman/releases/latest), check the hash with
+`Get-FileHash foreman-win32-x64.tar.gz`, and unpack it in `%USERPROFILE%\.foreman\bin` with
+`tar -xzf foreman-win32-x64.tar.gz -C "$env:USERPROFILE\.foreman\bin" --strip-components=1`.
+
+Then, with `~/.foreman/bin` on your `PATH` or by its full path:
+
+```sh
+foreman install-hooks   # adds foreman's hooks to ~/.claude/settings.json (backup: settings.json.bak)
+foreman start           # http://127.0.0.1:7430 by default
+foreman doctor          # checks that everything above is in place
+foreman stop            # stops the server; --all also stops the pty-host and ends its sessions
+foreman update          # installs the latest release, checking its SHA-256; --check only tells
+```
+
+`foreman help` lists every command. From a checkout with Node, the same commands are npm scripts: `npm install`, then
+`npm run install-hooks`, `npm start`, `npm run doctor`, and so on (`npm run stop -- --all`). A checkout updates with
+`git pull` and `npm install`, not `foreman update`.
 
 Open the address in a browser. The session list is always on the left; the area beside it shows the **Inbox** (your pull
 and merge requests, and what is shown when no session is selected), the selected **session**, or **Settings**. The header
@@ -52,7 +71,7 @@ buttons.
 
 The port is `FOREMAN_PORT` if set, else `port` (1024-65535) in `~/.foreman/config.json`, else 7430.
 
-Sessions run in a separate pty-host process, so they survive a server restart and `npm run stop`.
+Sessions run in a separate pty-host process, so they survive a server restart, `foreman stop` and `foreman update`.
 
 ## Sessions
 
@@ -181,7 +200,7 @@ changed elsewhere asks you to reload first.
   opens that session; macOS shows it as coming from Script Editor and a click does not open foreman. Linux needs `notify-send`.
 - **Integrations**: turns GitHub (`gh`) and GitLab (`glab`, with an optional self-hosted host name) on and sets how often to
   poll, and optionally only during some hours and while the screen is unlocked, which also holds back auto-review, since it
-  starts from a refresh (items with a local clone get the action buttons); the Health checklist, the same as `npm run doctor`, plus whether
+  starts from a refresh (items with a local clone get the action buttons); the Health checklist, the same as `foreman doctor`, plus whether
   autostart is installed and the command to change it; and the server port, which takes effect after a restart.
 
 Nothing changes until **Save**; **Discard** goes back to what is saved, and leaving with unsaved changes asks first.
@@ -211,25 +230,25 @@ For readable text, aim for a contrast of 4.5:1 or more: `--text`, `--muted` and 
 ## Autostart
 
 ```sh
-npm run install-autostart     # starts the server at logon, from the next one on
-npm run uninstall-autostart   # removes it
+foreman install-autostart     # starts the server at logon, from the next one on
+foreman uninstall-autostart   # removes it
 ```
 
 - **macOS**: one launch agent, `~/Library/LaunchAgents/foreman.server.plist`.
 - **Windows**: `foreman.vbs` in your Startup folder, which starts the server hidden, and **foreman** in the Start menu, with
-  its icon, which starts the server if it is not running and opens the page. `npm run install-autostart -- --desktop` adds
+  its icon, which starts the server if it is not running and opens the page. `foreman install-autostart --desktop` adds
   the same shortcut to the desktop; installing again without the flag removes it.
 - **WSL**: the same as Windows; Windows starts the server inside the distro.
 - **Linux**: not supported.
 
 Output is appended to `server.out.log` and `server.err.log` in `~/.foreman`, or in `%LOCALAPPDATA%\foreman` from WSL (they are
-not rotated). What is installed holds the paths of the checkout and of `node`, the port, and on macOS and WSL your shell's
+not rotated). What is installed holds the path of the foreman executable (or of the checkout and `node`), the port, and on macOS and WSL your shell's
 `PATH`, so install again after changing any of them. Uninstall removes only foreman's files.
 
 ## WSL
 
-Install Node.js, `claude`, and `gh` or `glab` inside the distro, clone foreman in the Linux file system (not under `/mnt/c`),
-and run `npm install`, `npm run install-hooks` and `npm start` there. Open `http://localhost:7430` in the Windows browser.
+Install `claude`, and `gh` or `glab`, inside the distro, then foreman with the install script above, in the distro too, and
+run `foreman install-hooks` and `foreman start` there. A checkout goes in the Linux file system (not under `/mnt/c`). Open `http://localhost:7430` in the Windows browser.
 
 - Programs are looked up only in the Linux folders of `PATH`, so one installed only on Windows counts as missing.
 - Notifications are Windows ones, sent through `powershell.exe`, which needs WSL interop (on by default).
@@ -237,18 +256,18 @@ and run `npm install`, `npm run install-hooks` and `npm start` there. Open `http
 
 ## Doctor
 
-`npm run doctor` prints a checklist and exits 1 when a required check fails:
+`foreman doctor` prints a checklist and exits 1 when a required check fails:
 
-- Node.js 22 or newer, and `claude` on `PATH` with its version
+- Node.js 22 or newer (built into the release), and `claude` on `PATH` with its version
 - `gh` and `glab` installed and logged in (required only for an inbox you turned on; it never prints account names or tokens)
-- foreman's hooks in `~/.claude/settings.json`, pointing at this checkout (read-only; fix with `npm run install-hooks`)
+- foreman's hooks in `~/.claude/settings.json`, pointing at this copy of foreman (read-only; fix with `foreman install-hooks`)
 - the port free, or answered by foreman
 
 ## Other Claude Code hooks
 
-`npm run install-hooks` adds one foreman entry for each of eight events (session start and end, prompt submit, tool use,
+`foreman install-hooks` adds one foreman entry for each of eight events (session start and end, prompt submit, tool use,
 notification, stop) to `~/.claude/settings.json`. It leaves every other hook and setting as it was, keeps a `.bak` copy, and
-running it again, or from a moved checkout, replaces only foreman's own entries. Tool-use hooks run in the background so they
+running it again, from a moved checkout or from the release after a checkout, replaces only foreman's own entries. Tool-use hooks run in the background so they
 never slow a tool call.
 
 The hook runs for every `claude` on this computer, exits 0 and prints nothing whatever happens, and a stopped server is the
@@ -283,19 +302,20 @@ Everything is under `~/.foreman` (or `FOREMAN_HOME`):
 | `host.token` | secret the server uses to talk to the pty-host |
 | `server.pid` | the running server |
 | `server.out.log`, `server.err.log` | output of an autostarted server |
+| `bin/` | the release installed by the install script: the executable, node-pty, the page; replaced by `foreman update` |
 
 The pty-host listens on a named pipe (a socket file on other systems); set `FOREMAN_PIPE` to use another one, which together
 with `FOREMAN_HOME` and `FOREMAN_PORT` gives you a second, separate foreman.
 
 ## Troubleshooting
 
-- **Run `npm run doctor` first.** It names what is missing and how to fix it.
+- **Run `foreman doctor` first.** It names what is missing and how to fix it.
 - **Port already in use.** Another program, or another foreman, holds it. Set `FOREMAN_PORT` or `port` in `config.json`.
 - **The usage meter says "usage unavailable".** Foreman asks `claude -p "/usage"`. From Git Bash, a bare `/usage` argument
   is rewritten into a Windows path before `claude` sees it, so try that command from PowerShell, `cmd` or Node instead.
   Foreman itself starts `claude` without a shell and is not affected.
-- **A session never leaves "starting", or no `ctx` meter appears.** The hooks are missing or point at another checkout:
-  run `npm run install-hooks`, then start a new session.
+- **A session never leaves "starting", or no `ctx` meter appears.** The hooks are missing or point at another copy of
+  foreman: run `foreman install-hooks`, then start a new session.
 - **No system notification appears.** On macOS allow notifications for Script Editor in System Settings, Notifications, and
   check that no Focus mode is on.
 - **No sound plays.** The browser holds sound back until you click or type in the page once after loading it.
@@ -318,3 +338,9 @@ foreman starts `claude` and receives its hooks, so it has to run on the host. Wi
 `npm test` work as well.
 
 Tests use `node --test` and synthetic fixtures only; the frontend is plain modules with no build step.
+
+A release is a `v*` tag that matches the version in `package.json`: set the version, commit, then `git tag v0.2.0`
+and `git push origin v0.2.0`. The release workflow builds each platform natively (macOS arm64, and x64 with an x64
+Node under Rosetta; Linux x64 and arm64; Windows x64), runs the tests and a smoke test of each executable, and
+publishes the archives with one `SHA256SUMS`. Started by hand from the Actions tab, it only builds, and keeps the
+archives as artifacts of the run.
