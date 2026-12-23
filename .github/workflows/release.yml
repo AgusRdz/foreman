@@ -19,10 +19,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # One macOS machine builds both: arm64 natively, then x64 with an x64 Node under Rosetta. macOS machines wait
+          # longest in the queue, and a label with a version stops working when GitHub retires that image.
           - { runner: macos-latest, arch: arm64 }
-          # Intel Macs: an x64 Node under Rosetta on Apple silicon, so the build and node-pty take their x64 parts. A macOS
-          # label with a version stops working when GitHub retires that image, so the latest one is used.
-          - { runner: macos-latest, arch: x64 }
           - { runner: ubuntu-22.04, arch: x64 }
           - { runner: ubuntu-22.04-arm, arch: arm64 }
           - { runner: windows-2022, arch: x64 }
@@ -44,11 +43,34 @@ jobs:
         if: runner.os == 'Linux'
         run: npm test
       - run: npm run build
+      # The folder the build just made is named after the Node that ran it.
       - name: The executable runs and knows its version
         shell: bash
         run: |
-          exe=$(ls -d dist/foreman-*/)foreman
+          dir="dist/$(node -p "'foreman-' + process.platform + '-' + process.arch")"
+          exe="$dir/foreman"
           [ -f "$exe.exe" ] && exe="$exe.exe"
+          test "$("$exe" version)" = "$(node -p "require('./package.json').version")"
+          "$exe" --help
+      - name: x64 Node, under Rosetta
+        if: runner.os == 'macOS'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: 22
+          architecture: x64
+      # Again for x64, so esbuild and node-pty take their x64 parts; dist/ keeps the arm64 build.
+      - name: npm ci (x64)
+        if: runner.os == 'macOS'
+        run: npm ci
+      - name: npm run build (x64)
+        if: runner.os == 'macOS'
+        run: npm run build
+      - name: The x64 executable runs and knows its version
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          dir="dist/$(node -p "'foreman-' + process.platform + '-' + process.arch")"
+          exe="$dir/foreman"
           test "$("$exe" version)" = "$(node -p "require('./package.json').version")"
           "$exe" --help
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
