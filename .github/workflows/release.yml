@@ -19,9 +19,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # One macOS machine builds both: arm64 natively, then x64 with an x64 Node under Rosetta. macOS machines wait
-          # longest in the queue, and a label with a version stops working when GitHub retires that image.
-          - { runner: macos-latest, arch: arm64 }
+          # One macOS machine builds both: arm64 natively, then x64 with an x64 Node under Rosetta, since macOS machines
+          # wait longest in the queue. macos-15 rather than macos-latest: the newest image is the most in demand. When
+          # GitHub retires it, the job fails at once saying the label is not supported, and the label moves on.
+          - { runner: macos-15, arch: arm64 }
           - { runner: ubuntu-22.04, arch: x64 }
           - { runner: ubuntu-22.04-arm, arch: arm64 }
           - { runner: windows-2022, arch: x64 }
