@@ -38,6 +38,7 @@ buttons.
 | - | - |
 | `Alt+1` to `Alt+9` | select the session listed in that position |
 | `Alt+I` / `Alt+,` | Inbox / Settings |
+| `Alt+M` | the desktop: up to four sessions side by side |
 | `Alt+N` | New session |
 | `Alt+K` | the command palette |
 | `Alt+J` | select the next session waiting for you |
@@ -106,6 +107,14 @@ the default one, the commits ahead (up to 50), and every changed file, committed
 Click a file for its diff. It is read-only, never fetches, and reads again when you open it, when the session finishes a
 turn, or with the refresh button. Keys: `j`/`k` or the arrows move, `Enter` opens a diff, `Esc` goes back to the files and
 then to the terminal, `r` refreshes. It also says when another live session works in the same folder.
+
+The **desktop** (`Alt+M` or the grid button in the header) shows up to four sessions side by side, each in its own
+terminal: one fills it, two sit next to each other, three or four make two rows. **Add to desktop** on a session's card
+puts it there, and the × on its tile takes it off. Only the tile you clicked takes the keyboard, and it has an accent
+border; a tile waiting for you has an amber one. On the desktop, `Alt+1` to `Alt+9`, `Alt+J` and a click on a card focus
+the session's tile when it has one, and open the session on its own otherwise. **Open** on a tile does that too. A session
+shows in one place at a time and its terminal takes the size of where it is, so it narrows in a tile and widens again on
+its own. Sessions started outside foreman cannot go on it. This browser keeps which sessions are on the desktop.
 
 `Alt+K` opens the **command palette**: type a few letters to find a session, an inbox item, an action to launch, a schedule
 to run or a command, then the arrows and `Enter`. With a session open it also offers what its card does. Initials work too:

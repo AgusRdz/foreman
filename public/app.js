@@ -1,5 +1,6 @@
 import { api } from './api.js';
 import { createChanges } from './changes.js';
+import { createDesk, DESK_MAX } from './desk.js';
 import { createDetail } from './detail.js';
 import { el } from './dom.js';
 import { createInbox } from './inbox.js';
@@ -58,6 +59,7 @@ $('brand-mark').append(icon('brand', 26));
 $('open-inbox').append(icon('inbox'));
 $('open-settings').append(icon('settings'));
 $('new-session').append(icon('plus'));
+$('open-desk').append(icon('layout-grid'));
 
 function setCollapsed(collapsed) {
   document.body.classList.toggle('sidebar-collapsed', collapsed);
@@ -87,6 +89,7 @@ const term = createTerminal($('terminal'), {
 function refit() {
   term.refit();
 }
+const desk = createDesk($('desk-view'), { send, onOpen: (id) => select(id), onFocus: () => renderAll(), onError: showError });
 
 const prefersDark = matchMedia('(prefers-color-scheme: dark)');
 let theme = { mode: 'system', light: 'light', dark: 'dark' };
@@ -95,6 +98,7 @@ function setTheme(next) {
   theme = next;
   applyTheme(pickTheme(theme, ownThemes, prefersDark.matches));
   term.paint();
+  desk.paint();
 }
 prefersDark.addEventListener('change', () => setTheme(theme));
 // The colors of a changed file only arrive with a new copy of the stylesheet.
@@ -105,7 +109,10 @@ function setOwnThemes(themes) {
   setTheme(theme);
 }
 
-const applyTerminal = (font) => term.setFont(font);
+function applyTerminal(font) {
+  term.setFont(font);
+  desk.setFont(font);
+}
 
 // The pane has no size while its view is hidden, so the view is laid out invisibly for the moment of measuring.
 function terminalSize() {
@@ -126,6 +133,12 @@ function terminalSize() {
 const rename = guard((s, name) => api('POST', `/api/sessions/${s.id}/rename`, { name }));
 const detail = createDetail($('detail-card'), {
   onRename: rename,
+  isOnDesk: (id) => desk.has(id),
+  onDesk: (s) => {
+    if (desk.has(s.id)) desk.remove(s.id);
+    else if (!desk.add(s.id)) return showError(`The desktop holds ${DESK_MAX} sessions. Take one off it first.`);
+    renderAll();
+  },
   onKill: guard((s) => api('POST', `/api/sessions/${s.id}/kill`, {})),
   onDismiss: guard(async (s) => {
     await api('POST', `/api/sessions/${s.id}/dismiss`, {});
@@ -169,10 +182,19 @@ const settings = createSettings($('settings-view'), {
 });
 
 function showView(name) {
+  const was = view;
   view = name;
   $('inbox-view').hidden = name !== 'inbox';
   $('detail-view').hidden = name !== 'session';
+  $('desk-view').hidden = name !== 'desk';
   $('settings-view').hidden = name !== 'settings';
+  // A session is shown in one place at a time: the desktop lets its terminals go, and the single view its own.
+  if (was === 'desk' && name !== 'desk') desk.hide();
+  if (name === 'desk' && was !== 'desk') {
+    if (term.id) send({ type: 'detach', id: term.id });
+    term.show(null);
+    desk.show();
+  }
   if (name === 'session') refit();
   renderAll();
 }
@@ -252,10 +274,11 @@ function renderAll() {
   seen.look(view === 'session' ? selectedId : null, sessions);
   renderPills();
   renderSessions({ kindsRoot: $('kinds'), cardsRoot: $('cards') }, {
-    sessions, actions: config.actions, tokens, selectedId: view === 'session' ? selectedId : null, kind, hasNews: (s) => hasNews(s, seen.of(s.id)), onKind: (id) => { kind = id; renderAll(); }, onSelect: select, onRename: rename,
+    sessions, actions: config.actions, tokens, selectedId: { session: selectedId, desk: desk.focused }[view] ?? null, kind, hasNews: (s) => hasNews(s, seen.of(s.id)), onKind: (id) => { kind = id; renderAll(); }, onSelect: pick, onRename: rename,
   });
   const session = sessions.find((s) => s.id === selectedId);
   if (view === 'session' && session) detail.render(session, config.actions, tokens, sinceLooked(session, seen.of(session.id)));
+  desk.render(sessions, config.actions);
   inbox.update({ snapshot: inboxSnapshot, autoReview: autoReviewStatus, actions: config.actions, sessions });
 }
 
@@ -320,6 +343,7 @@ function showTour() {
     { target: '#new-session', title: 'New session', text: 'Starts Claude Code in a repository, on its own or with one of your actions (Alt+N).' },
     { target: '.sessions', title: 'Sessions', text: 'Every session with its state. Alt+1 to Alt+9 open one by its place, and Alt+J goes to the next one waiting for you.' },
     { target: '#open-inbox', title: 'Inbox', text: 'Your pull and merge requests, with buttons that start an action on them. Turn GitHub or GitLab on in Settings, Integrations.' },
+    { target: '#open-desk', title: 'Desktop', text: 'Up to four sessions side by side, each in its own terminal. Add one with Add to desktop on its card (Alt+M).' },
     { target: '#open-settings', title: 'Settings', text: 'Actions, schedules, notifications, themes and the health checklist (Alt+,).' },
     { target: '#brand', title: 'Everything else', text: 'Alt+K finds any session, item or command from a few letters, this tour included.' },
   ]);
@@ -328,11 +352,22 @@ function showTour() {
 // ---- palette -----------------------------------------------------------------------------------------------------
 
 function goToWaiting() {
-  const target = nextWaiting(sessions, selectedId);
+  const target = nextWaiting(sessions, view === 'desk' ? desk.focused : selectedId);
   if (!target) return;
   if (kind !== 'all' && kindOf(target) !== kind) kind = 'all';
-  select(target.id);
+  pick(target.id);
 }
+
+// On the desktop, a session it shows is focused there; any other opens on its own.
+function pick(id) {
+  if (view === 'desk' && desk.has(id)) desk.focus(id);
+  else select(id);
+}
+
+function showDesk() {
+  if (leaving(showDesk)) showView('desk');
+}
+$('open-desk').onclick = showDesk;
 
 function paletteItems() {
   const here = view === 'session' && sessions.some((s) => s.id === selectedId);
@@ -342,7 +377,7 @@ function paletteItems() {
     ...(here ? [...(isOutside(selectedId) ? [] : [{ label: `Show ${other[0]}`, run: () => showTab(other[0]) }]), ...detail.commands()].map((c) => ({ group: 'This session', ...c })) : []),
     ...[...listed, ...sessions.filter((s) => !listed.includes(s))].filter((s) => !here || s.id !== selectedId).map((s) => {
       const at = listed.indexOf(s);
-      return { group: 'Session', label: cardTitle(s, config.actions), detail: `${s.parked ? `parked: ${s.parked.reason}` : s.state} \u00b7 ${s.actualCwd ?? s.cwd}`, hint: at >= 0 && at < 9 && `Alt+${at + 1}`, run: () => select(s.id) };
+      return { group: 'Session', label: cardTitle(s, config.actions), detail: `${s.parked ? `parked: ${s.parked.reason}` : s.state} \u00b7 ${s.actualCwd ?? s.cwd}`, hint: at >= 0 && at < 9 && `Alt+${at + 1}`, run: () => pick(s.id) };
     }),
     ...inboxSnapshot.items.map((item) => ({
       group: 'Inbox', typedOnly: true, label: `${itemKey(item)} ${item.title}`, detail: `${item.repo} \u00b7 ${item.kind === 'mine' ? 'mine' : 'review requested'}`,
@@ -350,7 +385,7 @@ function paletteItems() {
     })),
     ...keyOnlyActions(config.actions).map((a) => ({ group: 'Launch', label: a.label || a.id, run: () => openNew(a) })),
     ...[
-      ['New session', 'Alt+N', () => openNew()], ['Open the inbox', 'Alt+I', showInbox], ['Go to the next waiting session', 'Alt+J', goToWaiting],
+      ['New session', 'Alt+N', () => openNew()], ['Open the inbox', 'Alt+I', showInbox], ['Open the desktop', 'Alt+M', showDesk], ['Go to the next waiting session', 'Alt+J', goToWaiting],
       ['Open settings', 'Alt+,', () => showView('settings')], ['Show the tour', null, showTour], ['Collapse or expand the sidebar', 'Alt+S', () => $('sidebar-toggle').click()],
     ].map(([label, hint, run]) => ({ group: 'Command', label, hint, run })),
     ...config.schedules.map((s) => ({
@@ -375,10 +410,11 @@ document.addEventListener('keydown', (ev) => {
     else if (shortcut.action === 'settings') toggleSettings();
     else if (shortcut.action === 'new') openNew();
     else if (shortcut.action === 'next-waiting') goToWaiting();
+    else if (shortcut.action === 'desk') showDesk();
     else if (shortcut.action === 'palette') openPalette($('palette-dialog'), paletteItems());
     else {
       const target = listedSessions(sessions, kind).all[shortcut.index];
-      if (target) select(target.id);
+      if (target) pick(target.id);
     }
   } else if (view === 'inbox' && !typing(ev.target) && inbox.key(ev)) {
     ev.preventDefault();
@@ -400,13 +436,17 @@ addEventListener('hashchange', openFromLink);
 
 function connect() {
   socket = new WebSocket(`ws://${location.host}/ws`);
-  socket.onopen = () => { if (selectedId) select(selectedId); };
+  socket.onopen = () => {
+    if (view === 'desk') desk.show();
+    else if (selectedId) select(selectedId);
+  };
   socket.onmessage = (ev) => {
     const msg = JSON.parse(ev.data);
     if (msg.type === 'sessions') {
       const before = sessions;
       sessions = msg.sessions;
       seen.keepOnly(sessions);
+      desk.keepOnly(sessions);
       const heard = soundEvent(before, sessions);
       if (heard && config.notifications?.sound) playSound(config.notifications[`${heard}Sound`]);
       const was = before.find((s) => s.id === selectedId)?.state;
@@ -424,6 +464,8 @@ function connect() {
       settings.refreshSchedules().catch((err) => showError(err.message));
     } else if (msg.type === 'toast') {
       toaster.show(msg);
+    } else if (msg.id && view === 'desk') {
+      desk.receive(msg);
     } else if (msg.id && msg.id === term.id) {
       term.receive(msg);
     }

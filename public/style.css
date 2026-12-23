@@ -207,6 +207,20 @@ body.sidebar-collapsed .session.selected .rail-pos { color: var(--text); }
 .sub.warn, .ctx.warn { color: var(--waiting); } .sub.bad, .session .ctx.bad { color: var(--bad); }
 .news { display: inline-block; width: 6px; height: 6px; margin-left: 6px; vertical-align: middle; border-radius: 50%; background: var(--accent); }
 .card .asks { color: var(--waiting); word-break: normal; }
+.desk { display: flex; flex-direction: column; padding: 14px; }
+.desk-grid { flex: 1; min-height: 0; display: grid; gap: 10px; grid-template-columns: 1fr; grid-template-rows: 1fr; }
+.desk-grid.n2 { grid-template-columns: 1fr 1fr; }
+.desk-grid.n3, .desk-grid.n4 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+.desk-grid.n0 { display: none; }
+.desk-empty { color: var(--muted); }
+.tile { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+.tile.waiting { border-color: var(--waiting); }
+.tile.focused { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.tile-head { display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 10px; font-size: 12px; border-bottom: 1px solid var(--line); }
+.tile-head .name { font-weight: 700; font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile-head .state { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile-host { flex: 1; min-height: 0; position: relative; margin: 6px; background: var(--term-bg); border-radius: 6px; }
+.tile-term { position: absolute; inset: 4px; }
 #term-host { flex: 1; min-height: 0; position: relative; padding: 6px; background: var(--term-bg); border: 1px solid var(--line); border-radius: 10px; }
 #terminal { position: absolute; inset: 6px; }
 

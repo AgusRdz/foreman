@@ -43,7 +43,8 @@ export function createTerminal(host, { onInput, onResize, onError }) {
   function refit() {
     if (host.offsetWidth > 0) fit.fit();
   }
-  new ResizeObserver(refit).observe(host);
+  const observer = new ResizeObserver(refit);
+  observer.observe(host);
 
   // Ctrl+C copies a selection; Ctrl+V is left to the browser so the paste event can see an image.
   term.attachCustomKeyEventHandler((ev) => {
@@ -111,6 +112,11 @@ export function createTerminal(host, { onInput, onResize, onError }) {
     setFont({ fontFamily, fontSize, lineHeight }) {
       Object.assign(term.options, { fontFamily: fontFamily || defaultFont, fontSize, lineHeight });
       refit();
+    },
+    dispose() {
+      shown = null;
+      observer.disconnect();
+      term.dispose();
     },
   };
 }

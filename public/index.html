@@ -18,6 +18,7 @@
     <button type="button" class="pill warn" id="hooks-warning" title="Foreman cannot see what sessions do. Open Settings to fix it." hidden></button>
     <span class="spacer"></span>
     <span id="usage" class="muted" title="Claude usage: 5-hour session and week"></span>
+    <button type="button" id="open-desk" class="btn icon" title="Desktop (Alt+M)" aria-label="Desktop"></button>
     <button type="button" id="open-inbox" class="btn icon" title="Inbox (Alt+I)" aria-label="Inbox"></button>
     <button type="button" id="open-settings" class="btn icon" title="Settings (Alt+,)" aria-label="Settings"></button>
     <button type="button" id="new-session" class="btn icon primary" title="New session (Alt+N)" aria-label="New session"></button>
@@ -37,6 +38,7 @@
         <div id="term-host"><div id="terminal"></div></div>
         <div id="changes-view" class="changes" tabindex="-1" aria-label="Changes" hidden></div>
       </div>
+      <div id="desk-view" class="desk" hidden></div>
       <div id="settings-view" class="settings" hidden></div>
     </section>
   </main>
