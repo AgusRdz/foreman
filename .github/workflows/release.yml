@@ -19,9 +19,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { runner: macos-14, arch: arm64 }
-          # Intel Macs: an x64 Node under Rosetta on Apple silicon, so the build and node-pty take their x64 parts.
-          - { runner: macos-14, arch: x64 }
+          - { runner: macos-latest, arch: arm64 }
+          # Intel Macs: an x64 Node under Rosetta on Apple silicon, so the build and node-pty take their x64 parts. A macOS
+          # label with a version stops working when GitHub retires that image, so the latest one is used.
+          - { runner: macos-latest, arch: x64 }
           - { runner: ubuntu-22.04, arch: x64 }
           - { runner: ubuntu-22.04-arm, arch: arm64 }
           - { runner: windows-2022, arch: x64 }
