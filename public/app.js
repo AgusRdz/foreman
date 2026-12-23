@@ -4,7 +4,7 @@ import { createDetail } from './detail.js';
 import { el } from './dom.js';
 import { createInbox } from './inbox.js';
 import { icon } from './icons.js';
-import { clipboardActionOf, shortcutOf } from './keys.js';
+import { shortcutOf } from './keys.js';
 import { cardTitle, hasNews, itemKey, keyOnlyActions, kindOf, needsKey, nextWaiting, sinceLooked, soundEvent, stateCounts } from './model.js';
 import { busyButtons, openNewSession } from './new-session.js';
 import { openPalette } from './palette.js';
@@ -12,7 +12,8 @@ import { createSeen } from './seen.js';
 import { listedSessions, renderSessions } from './sessions-list.js';
 import { createSettings } from './settings.js';
 import { playSound } from './sounds.js';
-import { applyTheme, pickTheme, readTermTheme } from './themes.js';
+import { createTerminal } from './terminal.js';
+import { applyTheme, pickTheme } from './themes.js';
 import { createToaster } from './toast.js';
 import { startTour } from './tour.js';
 import { startTokenMeter } from './tokens.js';
@@ -20,7 +21,6 @@ import { startUsageMeter } from './usage.js';
 
 const $ = (id) => document.getElementById(id);
 const COLLAPSED_KEY = 'foreman.sidebar-collapsed';
-const REPAINT_MS = 150;
 const STOP_WAIT_MS = 5000;
 
 let sessions = [];
@@ -77,24 +77,24 @@ function renderPills() {
 
 // ---- terminal ----------------------------------------------------------------------------------------------------
 
-const term = new Terminal({
-  cursorBlink: true, fontSize: 14, scrollback: 5000, allowProposedApi: true,
-  theme: readTermTheme(),
-  // Links a program marks as such; the ones it only prints are found by the add-on.
-  linkHandler: { activate: (_ev, uri) => openLink(uri) },
+const send = (msg) => socket?.readyState === WebSocket.OPEN && socket.send(JSON.stringify(msg));
+
+const term = createTerminal($('terminal'), {
+  onInput: (id, data) => send({ type: 'input', id, data }),
+  onResize: (id, cols, rows) => send({ type: 'resize', id, cols, rows }),
+  onError: showError,
 });
-const DEFAULT_FONT = term.options.fontFamily;
-function openLink(uri) {
-  if (/^https?:\/\//i.test(uri)) window.open(uri, '_blank', 'noopener,noreferrer');
+function refit() {
+  term.refit();
 }
-const paintTerminal = () => { term.options.theme = readTermTheme(); };
+
 const prefersDark = matchMedia('(prefers-color-scheme: dark)');
 let theme = { mode: 'system', light: 'light', dark: 'dark' };
 let ownThemes = [];
 function setTheme(next) {
   theme = next;
   applyTheme(pickTheme(theme, ownThemes, prefersDark.matches));
-  paintTerminal();
+  term.paint();
 }
 prefersDark.addEventListener('change', () => setTheme(theme));
 // The colors of a changed file only arrive with a new copy of the stylesheet.
@@ -104,67 +104,8 @@ function setOwnThemes(themes) {
   $('own-themes').href = `/themes.css?${Date.now()}`;
   setTheme(theme);
 }
-const fit = new FitAddon.FitAddon();
-term.loadAddon(fit);
-term.loadAddon(new Unicode11Addon.Unicode11Addon());
-term.loadAddon(new WebLinksAddon.WebLinksAddon((_ev, uri) => openLink(uri)));
-term.unicode.activeVersion = '11';
 
-// Claude's fullscreen mode copies by printing the text in an OSC 52. The replay of old output must not copy again, and
-// a program asking to read the clipboard ("?") gets no answer.
-let replaying = false;
-term.parser.registerOscHandler(52, (data) => {
-  const text = data.slice(data.indexOf(';') + 1);
-  if (replaying || !document.hasFocus() || !/^[A-Za-z0-9+/]+=*$/.test(text) || text.length % 4 === 1) return true;
-  const bytes = Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
-  navigator.clipboard.writeText(new TextDecoder().decode(bytes)).catch((err) => showError(`Could not copy: ${err.message}`));
-  return true;
-});
-
-function applyTerminal({ fontFamily, fontSize, lineHeight }) {
-  Object.assign(term.options, { fontFamily: fontFamily || DEFAULT_FONT, fontSize, lineHeight });
-  refit();
-}
-term.open($('terminal'));
-
-const send = (msg) => socket?.readyState === WebSocket.OPEN && socket.send(JSON.stringify(msg));
-
-term.onData((data) => selectedId && send({ type: 'input', id: selectedId, data }));
-term.onResize(({ cols, rows }) => selectedId && send({ type: 'resize', id: selectedId, cols, rows }));
-// A hidden view collapses the pane to nothing, and fitting then would shrink the running pty to a sliver.
-function refit() {
-  if ($('terminal').offsetWidth > 0) fit.fit();
-}
-// Claude only prints what changes, and the kept output of a long session no longer has the parts that never do. It draws
-// them again when its size changes, and misses a change that is undone at once.
-function repaint(id) {
-  send({ type: 'resize', id, cols: term.cols, rows: Math.max(1, term.rows - 1) });
-  setTimeout(() => { if (selectedId === id) send({ type: 'resize', id, cols: term.cols, rows: term.rows }); }, REPAINT_MS);
-}
-new ResizeObserver(refit).observe($('terminal'));
-
-// Ctrl+C copies a selection; Ctrl+V is left to the browser so the paste event can see an image.
-term.attachCustomKeyEventHandler((ev) => {
-  const action = clipboardActionOf(ev, term.hasSelection());
-  if (action === 'copy') navigator.clipboard.writeText(term.getSelection());
-  if (action === 'newline') {
-    // Stops the keypress that follows, which xterm would send as Enter.
-    ev.preventDefault();
-    term.input('\n');
-  }
-  return action === null;
-});
-
-$('terminal').addEventListener('paste', guard(async (ev) => {
-  const image = [...(ev.clipboardData?.items ?? [])].find((item) => item.type.startsWith('image/'));
-  if (!image) return;
-  ev.preventDefault();
-  ev.stopPropagation();
-  const res = await fetch('/api/paste-image', { method: 'POST', headers: { 'content-type': image.type }, body: image.getAsFile() });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error);
-  term.paste(data.path);
-}), true);
+const applyTerminal = (font) => term.setFont(font);
 
 // The pane has no size while its view is hidden, so the view is laid out invisibly for the moment of measuring.
 function terminalSize() {
@@ -174,10 +115,10 @@ function terminalSize() {
   pane.hidden = false;
   $('term-host').hidden = false;
   $('changes-view').hidden = true;
-  fit.fit();
+  const size = term.measure();
   for (const [node, hidden] of was) node.hidden = hidden;
   pane.style.visibility = '';
-  return { cols: term.cols, rows: term.rows };
+  return size;
 }
 
 // ---- views -------------------------------------------------------------------------------------------------------
@@ -256,10 +197,12 @@ function select(id) {
   selectedId = id;
   layTabs();
   showView('session');
-  term.reset();
+  // The server keeps every terminal a page attached, so the one shown before is let go.
+  if (term.id && term.id !== id) send({ type: 'detach', id: term.id });
+  term.show(isOutside(id) ? null : id);
   if (isOutside(id)) return;
   send({ type: 'attach', id });
-  repaint(id);
+  term.repaint();
   focusTab();
 }
 
@@ -481,17 +424,8 @@ function connect() {
       settings.refreshSchedules().catch((err) => showError(err.message));
     } else if (msg.type === 'toast') {
       toaster.show(msg);
-    } else if (msg.id !== selectedId) {
-      return;
-    } else if (msg.type === 'scrollback') {
-      replaying = true;
-      term.write(msg.data, () => { replaying = false; });
-    } else if (msg.type === 'data') {
-      term.write(msg.data);
-    } else if (msg.type === 'exit') {
-      term.write(`\r\n\x1b[2m[session ended${msg.code == null ? '' : `, exit code ${msg.code}`}]\x1b[0m\r\n`);
-    } else if (msg.type === 'problem') {
-      term.write(`\r\n\x1b[2m[${msg.message}]\x1b[0m\r\n`);
+    } else if (msg.id && msg.id === term.id) {
+      term.receive(msg);
     }
   };
   socket.onclose = () => setTimeout(connect, 1000);

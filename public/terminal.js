@@ -1,0 +1,116 @@
+import { clipboardActionOf } from './keys.js';
+import { readTermTheme } from './themes.js';
+
+const REPAINT_MS = 150;
+
+function openLink(uri) {
+  if (/^https?:\/\//i.test(uri)) window.open(uri, '_blank', 'noopener,noreferrer');
+}
+
+// One session terminal: links, the copies Claude's fullscreen mode makes, Ctrl+C and Shift+Enter, and pasted images. It
+// shows one session at a time, and says which in onInput and onResize.
+export function createTerminal(host, { onInput, onResize, onError }) {
+  const term = new Terminal({
+    cursorBlink: true, fontSize: 14, scrollback: 5000, allowProposedApi: true,
+    theme: readTermTheme(),
+    // Links a program marks as such; the ones it only prints are found by the add-on.
+    linkHandler: { activate: (_ev, uri) => openLink(uri) },
+  });
+  const defaultFont = term.options.fontFamily;
+  const fit = new FitAddon.FitAddon();
+  term.loadAddon(fit);
+  term.loadAddon(new Unicode11Addon.Unicode11Addon());
+  term.loadAddon(new WebLinksAddon.WebLinksAddon((_ev, uri) => openLink(uri)));
+  term.unicode.activeVersion = '11';
+  let shown = null;
+
+  // Claude's fullscreen mode copies by printing the text in an OSC 52. The replay of old output must not copy again, and
+  // a program asking to read the clipboard ("?") gets no answer.
+  let replaying = false;
+  term.parser.registerOscHandler(52, (data) => {
+    const text = data.slice(data.indexOf(';') + 1);
+    if (replaying || !document.hasFocus() || !/^[A-Za-z0-9+/]+=*$/.test(text) || text.length % 4 === 1) return true;
+    const bytes = Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+    navigator.clipboard.writeText(new TextDecoder().decode(bytes)).catch((err) => onError(`Could not copy: ${err.message}`));
+    return true;
+  });
+
+  term.open(host);
+  term.onData((data) => shown && onInput(shown, data));
+  term.onResize(({ cols, rows }) => shown && onResize(shown, cols, rows));
+
+  // A hidden view collapses the pane to nothing, and fitting then would shrink the running pty to a sliver.
+  function refit() {
+    if (host.offsetWidth > 0) fit.fit();
+  }
+  new ResizeObserver(refit).observe(host);
+
+  // Ctrl+C copies a selection; Ctrl+V is left to the browser so the paste event can see an image.
+  term.attachCustomKeyEventHandler((ev) => {
+    const action = clipboardActionOf(ev, term.hasSelection());
+    if (action === 'copy') navigator.clipboard.writeText(term.getSelection());
+    if (action === 'newline') {
+      // Stops the keypress that follows, which xterm would send as Enter.
+      ev.preventDefault();
+      term.input('\n');
+    }
+    return action === null;
+  });
+
+  host.addEventListener('paste', async (ev) => {
+    const image = [...(ev.clipboardData?.items ?? [])].find((item) => item.type.startsWith('image/'));
+    if (!image) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    try {
+      const res = await fetch('/api/paste-image', { method: 'POST', headers: { 'content-type': image.type }, body: image.getAsFile() });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      term.paste(data.path);
+    } catch (err) {
+      onError(err.message);
+    }
+  }, true);
+
+  return {
+    get id() { return shown; },
+    get size() { return { cols: term.cols, rows: term.rows }; },
+    // Clears the screen for a session whose scrollback is about to be replayed.
+    show(id) {
+      shown = id;
+      term.reset();
+    },
+    receive(msg) {
+      if (msg.type === 'scrollback') {
+        replaying = true;
+        term.write(msg.data, () => { replaying = false; });
+      } else if (msg.type === 'data') {
+        term.write(msg.data);
+      } else if (msg.type === 'exit') {
+        term.write(`\r\n\x1b[2m[session ended${msg.code == null ? '' : `, exit code ${msg.code}`}]\x1b[0m\r\n`);
+      } else if (msg.type === 'problem') {
+        term.write(`\r\n\x1b[2m[${msg.message}]\x1b[0m\r\n`);
+      }
+    },
+    refit,
+    // For a pane laid out only for the moment of measuring, which refit would take for hidden.
+    measure() {
+      fit.fit();
+      return { cols: term.cols, rows: term.rows };
+    },
+    // Claude only prints what changes, and the kept output of a long session no longer has the parts that never do. It
+    // draws them again when its size changes, and misses a change that is undone at once.
+    repaint() {
+      const id = shown;
+      if (!id) return;
+      onResize(id, term.cols, Math.max(1, term.rows - 1));
+      setTimeout(() => { if (shown === id) onResize(id, term.cols, term.rows); }, REPAINT_MS);
+    },
+    focus: () => term.focus(),
+    paint() { term.options.theme = readTermTheme(); },
+    setFont({ fontFamily, fontSize, lineHeight }) {
+      Object.assign(term.options, { fontFamily: fontFamily || defaultFont, fontSize, lineHeight });
+      refit();
+    },
+  };
+}

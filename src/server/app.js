@@ -10,7 +10,7 @@ import { nextRuns } from './schedules.js';
 
 const PUBLIC_FILES = new Set([
   'index.html', 'favicon.svg', 'style.css', 'app.js', 'api.js', 'dom.js', 'form.js', 'icons.js', 'keys.js', 'model.js', 'themes.js', 'toast.js', 'tour.js', 'theme-template.css', 'tokens.js', 'usage.js',
-  'sessions-list.js', 'detail.js', 'changes.js', 'seen.js', 'palette.js', 'sounds.js', 'inbox.js', 'new-session.js', 'folder-chooser.js', 'settings.js', 'schedules-settings.js', 'auto-review-settings.js', 'health-settings.js',
+  'sessions-list.js', 'terminal.js', 'detail.js', 'changes.js', 'seen.js', 'palette.js', 'sounds.js', 'inbox.js', 'new-session.js', 'folder-chooser.js', 'settings.js', 'schedules-settings.js', 'auto-review-settings.js', 'health-settings.js',
 ]);
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
 const IMAGE_EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/bmp': 'bmp' };
@@ -189,10 +189,11 @@ export function createApp({ manager, changes, favorites, configStore, repos, inb
     for (const ws of wss.clients) if (ws.readyState === ws.OPEN) ws.send(text);
   }
 
-  // One pty-host connection per page: the host replays scrollback per attach, so a second page needs its own.
+  // One pty-host connection per page: the host replays scrollback per attach, so a second page needs its own. A page
+  // shows several terminals at once, so it attaches each and detaches the ones it stops showing.
   function onSocket(ws) {
     let host;
-    let current = null;
+    const attached = new Set();
     const out = (msg) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(msg));
     ws.send(sessionsMessage());
     ws.send(inboxMessage());
@@ -206,13 +207,18 @@ export function createApp({ manager, changes, favorites, configStore, repos, inb
         } catch (err) {
           return out({ type: 'problem', id, message: `pty-host unavailable: ${err.message}` });
         }
-        for (const type of ['scrollback', 'data']) host.on(type, (m) => m.id === current && out({ type, ...m }));
-        host.on('exit', (m) => m.id === current && out({ type: 'exit', id: m.id, code: m.code }));
-        host.on('problem', (m) => m.id === current && out({ type: 'problem', ...m }));
+        for (const type of ['scrollback', 'data']) host.on(type, (m) => attached.has(m.id) && out({ type, ...m }));
+        host.on('exit', (m) => attached.has(m.id) && out({ type: 'exit', id: m.id, code: m.code }));
+        host.on('problem', (m) => attached.has(m.id) && out({ type: 'problem', ...m }));
       }
-      if (current) host.detach(current);
-      current = id;
+      // Attaching again replays the scrollback, which a page asks for when it shows the terminal afresh.
+      if (attached.has(id)) host.detach(id);
+      attached.add(id);
       return host.attach(id);
+    }
+
+    function detach(id) {
+      if (attached.delete(id)) host.detach(id);
     }
 
     ws.on('message', (raw) => {
@@ -223,7 +229,8 @@ export function createApp({ manager, changes, favorites, configStore, repos, inb
         return;
       }
       if (msg.type === 'attach' && typeof msg.id === 'string') attach(msg.id);
-      else if (msg.id !== current || !host) return;
+      else if (!attached.has(msg.id) || !host) return;
+      else if (msg.type === 'detach') detach(msg.id);
       else if (msg.type === 'input' && typeof msg.data === 'string' && msg.data.length <= INPUT_MAX) host.input(msg.id, msg.data);
       else if (msg.type === 'resize' && isDim(msg.cols) && isDim(msg.rows)) host.resize(msg.id, msg.cols, msg.rows);
     });

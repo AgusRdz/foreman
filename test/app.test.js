@@ -370,6 +370,32 @@ test('a WebSocket gets the session list, attaches a terminal, relays its output 
   s.stop();
 });
 
+test('a page attaches several terminals at once, attaching again replays, and a detached one is silent and takes no input', async () => {
+  const s = await start();
+  s.manager.list = () => [{ id: 'a' }, { id: 'b' }];
+  const { ws, messages } = await openWs(s.port, `http://127.0.0.1:${s.port}`);
+  ws.send(JSON.stringify({ type: 'attach', id: 'a' }));
+  await until(() => messages.some((m) => m.type === 'scrollback' && m.id === 'a'));
+  ws.send(JSON.stringify({ type: 'attach', id: 'b' }));
+  await until(() => messages.some((m) => m.type === 'scrollback' && m.id === 'b'));
+  s.hosts[0].emit('data', { id: 'a', data: 'from a' });
+  s.hosts[0].emit('data', { id: 'b', data: 'from b' });
+  await until(() => messages.filter((m) => m.type === 'data').length === 2);
+  ws.send(JSON.stringify({ type: 'attach', id: 'a' }));
+  ws.send(JSON.stringify({ type: 'detach', id: 'b' }));
+  ws.send(JSON.stringify({ type: 'input', id: 'b', data: 'nope' }));
+  ws.send(JSON.stringify({ type: 'detach', id: 'b' }));
+  ws.send(JSON.stringify({ type: 'input', id: 'a', data: 'yes' }));
+  await until(() => s.hosts[0].sent.some((c) => c[0] === 'input'));
+  s.hosts[0].emit('data', { id: 'b', data: 'late b' });
+  s.hosts[0].emit('data', { id: 'a', data: 'late a' });
+  await until(() => messages.some((m) => m.data === 'late a'));
+  assert.ok(!messages.some((m) => m.data === 'late b'));
+  assert.deepEqual(s.hosts[0].sent, [['attach', 'a'], ['attach', 'b'], ['detach', 'a'], ['attach', 'a'], ['detach', 'b'], ['input', 'a', 'yes']]);
+  ws.close();
+  s.stop();
+});
+
 test('broadcastSessions pushes the current list to every connected page', async () => {
   const s = await start();
   const { ws, messages } = await openWs(s.port, `http://localhost:${s.port}`);
