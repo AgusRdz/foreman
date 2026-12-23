@@ -2,9 +2,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
 import { autostartState } from '../autostart.js';
 import { ensureToken, foremanHome, hostPipe, serverPort } from '../paths.js';
+import { hookSignature, isBinary, publicDir, vendor } from '../runtime.js';
 import { createApp } from './app.js';
 import { createAutoReview } from './auto-review.js';
 import { createChanges } from './changes.js';
@@ -27,16 +27,6 @@ import { screenLocked } from './screen.js';
 import { createSessionManager } from './sessions.js';
 import { createTokenMeter } from './tokens.js';
 import { createUsageReader } from './usage.js';
-
-const root = fileURLToPath(new URL('../../', import.meta.url));
-const nodeModules = path.join(root, 'node_modules');
-const vendor = {
-  '/vendor/xterm.js': path.join(nodeModules, '@xterm/xterm/lib/xterm.js'),
-  '/vendor/xterm.css': path.join(nodeModules, '@xterm/xterm/css/xterm.css'),
-  '/vendor/addon-fit.js': path.join(nodeModules, '@xterm/addon-fit/lib/addon-fit.js'),
-  '/vendor/addon-web-links.js': path.join(nodeModules, '@xterm/addon-web-links/lib/addon-web-links.js'),
-  '/vendor/addon-unicode11.js': path.join(nodeModules, '@xterm/addon-unicode11/lib/addon-unicode11.js'),
-};
 
 const PRUNE_MS = 10_000;
 
@@ -87,14 +77,14 @@ const manager = createSessionManager({
 const changes = createChanges({ getSessions: () => manager.list() });
 const tokens = createTokenMeter({ getSessions: () => manager.list(), onTitles: (id, titles) => manager.adoptTitles(id, titles) });
 const settingsFile = path.join(os.homedir(), '.claude', 'settings.json');
-const hookScript = path.join(root, 'hook', 'foreman-hook.js');
 const doctor = createDoctor({
   run: createRunner({ batchViaShell: true, timeoutMs: 15_000 }),
   resolve: resolveExecutable,
   nodeVersion: process.versions.node,
   port,
   settingsFile,
-  hookScript,
+  hookScript: hookSignature,
+  binary: isBinary,
   getConfig: currentConfig,
   self: true,
   autostart: autostartState,
@@ -126,7 +116,7 @@ const link = createHostLink({
   onExit: (id, code) => manager.exited(id, code),
   onGone: (id) => manager.exited(id, null),
 });
-app = createApp({ manager, changes, favorites: createFavorites(path.join(home, 'favorite-repos.json')), configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks: () => hooksFacts(settingsFile, hookScript), openHost: link.open, publicDir: path.join(root, 'public'), vendor, home });
+app = createApp({ manager, changes, favorites: createFavorites(path.join(home, 'favorite-repos.json')), configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks: () => hooksFacts(settingsFile, hookSignature), openHost: link.open, publicDir, vendor, home });
 
 app.server.on('error', (err) => {
   console.error(err.code === 'EADDRINUSE' ? `foreman: port ${port} is already in use (set FOREMAN_PORT)` : `foreman: ${err.message}`);

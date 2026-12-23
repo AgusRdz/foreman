@@ -42,7 +42,7 @@ export function hooksFacts(settingsFile, hookScript) {
 }
 
 // Reads the machine, read-only, and hands the checklist back. Nothing a CLI prints is kept: only whether it ran.
-export function createDoctor({ run, resolve, nodeVersion, port, settingsFile, hookScript, getConfig, probePort: probe = probePort, self = false, autostart = async () => null }) {
+export function createDoctor({ run, resolve, nodeVersion, port, settingsFile, hookScript, getConfig, probePort: probe = probePort, self = false, binary = false, autostart = async () => null }) {
   async function cli(name, args) {
     if (!resolve(name)) return null;
     try {
@@ -60,6 +60,7 @@ export function createDoctor({ run, resolve, nodeVersion, port, settingsFile, ho
       ]);
       const checks = evaluate({
         node: nodeVersion,
+        binary,
         claude: { found: claude !== null, version: typeof claude === 'string' ? VERSION.exec(claude)?.[0] ?? null : null },
         gh: { found: gh !== null, authenticated: typeof gh === 'string' },
         glab: { found: glab !== null, authenticated: typeof glab === 'string' },
@@ -67,7 +68,7 @@ export function createDoctor({ run, resolve, nodeVersion, port, settingsFile, ho
         hooks: hooksFacts(settingsFile, hookScript),
         port: { number: port, state: portState },
       });
-      return { checks, autostart: await autostart() };
+      return { checks, binary, autostart: await autostart() };
     },
   };
 }

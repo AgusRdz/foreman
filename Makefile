@@ -1,4 +1,4 @@
-.PHONY: npm npx test shell
+.PHONY: npm npx test build shell
 
 # Node runs in the dev container, so developing needs only Docker on the host. foreman itself runs on the host, where it
 # starts claude and gets its hooks, so the scripts that run it are refused here instead of starting it in the container.
@@ -17,6 +17,10 @@ npx:
 
 test:
 	@$(DEV) sh -c '$(DEPS) >/dev/null && npm test'
+
+# The Linux release of the architecture Docker runs; the others are built by CI on their own platform.
+build:
+	@$(DEV) sh -c '$(DEPS) >/dev/null && npm run build'
 
 shell:
 	@$(DEV) bash

@@ -5,14 +5,16 @@ export const HOOK_EVENTS = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'P
 
 // Every tool call fires these; Claude would wait for each process start unless the hook runs in the background.
 const BACKGROUND_EVENTS = new Set(['PreToolUse', 'PostToolUse', 'PostToolUseFailure']);
+// A checkout runs its hook script; the executable of a release runs itself with "hook".
 const MARKER = 'foreman-hook.js';
+const BINARY_HOOK = /[\\/]foreman(?:\.exe)?" "hook"$/;
 
 // Claude Code runs command hooks through bash (Git Bash on Windows), where backslashes would be escapes.
 const unixPath = (p) => `"${p.replace(/\\/g, '/')}"`;
 export const hookCommand = ({ node, script }) => `${unixPath(node)} ${unixPath(script)}`;
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
-const isForemanHook = (h) => h?.type === 'command' && typeof h.command === 'string' && h.command.includes(MARKER);
+const isForemanHook = (h) => h?.type === 'command' && typeof h.command === 'string' && (h.command.includes(MARKER) || BINARY_HOOK.test(h.command));
 
 const entryFor = (event, command) => ({
   hooks: [{ type: 'command', command, timeout: 5, ...(BACKGROUND_EVENTS.has(event) && { async: true }) }],
@@ -50,14 +52,15 @@ export function installHooks(settings, command) {
   return { ...settings, hooks };
 }
 
-// Which events have no foreman hook in these settings, and which have one that runs a different checkout's script.
-export function hookStatus(settings, script) {
+// Which events have no foreman hook in these settings, and which have one of another copy: signature is this copy's hook
+// script, or its executable.
+export function hookStatus(settings, signature) {
   const status = { missing: [], elsewhere: [] };
   for (const event of HOOK_EVENTS) {
     const entries = Array.isArray(settings?.hooks?.[event]) ? settings.hooks[event] : [];
     const ours = entries.flatMap((entry) => (Array.isArray(entry?.hooks) ? entry.hooks : [])).filter(isForemanHook);
     if (!ours.length) status.missing.push(event);
-    else if (!ours.some((h) => h.command.includes(unixPath(script)))) status.elsewhere.push(event);
+    else if (!ours.some((h) => h.command.includes(unixPath(signature)))) status.elsewhere.push(event);
   }
   return status;
 }

@@ -310,6 +310,7 @@ own Linux `node_modules` in a volume and installs them on first use.
 make test               # npm test in the container
 make npm CMD="install"  # any npm command; make npx CMD="..." for npx
 make shell              # a shell in the container
+make build              # the Linux release of this machine's architecture, in dist/
 ```
 
 `make npm` refuses the scripts that run foreman (`start`, `stop`, `install-hooks`, `doctor` and the autostart ones):

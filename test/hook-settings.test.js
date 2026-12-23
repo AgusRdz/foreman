@@ -95,6 +95,19 @@ test('a missing settings file is created, and an invalid one is left untouched',
   assert.equal(fs.readFileSync(bad, 'utf8'), '{oops');
 });
 
+test('the hook of a release\'s executable counts as foreman\'s: it replaces a checkout\'s, and its executable is its signature', () => {
+  const exe = '/home/me/.foreman/bin/foreman';
+  const binary = hookCommand({ node: exe, script: 'hook' });
+  assert.equal(binary, '"/home/me/.foreman/bin/foreman" "hook"');
+  const moved = installHooks(installHooks({}, CMD), binary);
+  for (const event of HOOK_EVENTS) assert.deepEqual(moved.hooks[event].flatMap((e) => e.hooks).map((h) => h.command), [binary], event);
+  assert.deepEqual(hookStatus(moved, exe), { missing: [], elsewhere: [] });
+  assert.deepEqual(hookStatus(moved, '/opt/foreman/hook/foreman-hook.js'), { missing: [], elsewhere: HOOK_EVENTS });
+  assert.deepEqual(hookStatus(installHooks({}, '"C:/Users/me/.foreman/bin/foreman.exe" "hook"'), 'C:\\Users\\me\\.foreman\\bin\\foreman.exe').missing, []);
+  const other = installHooks({ hooks: { Stop: [{ hooks: [{ type: 'command', command: '"/usr/bin/other" "hook"' }] }] } }, binary);
+  assert.equal(other.hooks.Stop.flatMap((e) => e.hooks).length, 2);
+});
+
 test('hook status lists the events with no foreman hook and the ones whose hook runs another checkout', () => {
   const script = '/opt/foreman/hook/foreman-hook.js';
   const ours = installHooks({}, CMD);

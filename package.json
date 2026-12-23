@@ -9,13 +9,14 @@
   },
   "scripts": {
     "postinstall": "node scripts/fix-spawn-helper.js",
-    "start": "node src/server/index.js",
-    "stop": "node scripts/stop.js",
-    "install-hooks": "node scripts/install-hooks.js",
+    "start": "node src/cli.js start",
+    "stop": "node src/cli.js stop",
+    "install-hooks": "node src/cli.js install-hooks",
     "test": "node --test --test-timeout=60000",
-    "doctor": "node scripts/doctor.js",
-    "install-autostart": "node scripts/autostart.js install",
-    "uninstall-autostart": "node scripts/autostart.js uninstall"
+    "build": "node scripts/build.js",
+    "doctor": "node src/cli.js doctor",
+    "install-autostart": "node src/cli.js install-autostart",
+    "uninstall-autostart": "node src/cli.js uninstall-autostart"
   },
   "dependencies": {
     "@xterm/addon-fit": "^0.10.0",
@@ -25,5 +26,9 @@
     "croner": "^9.1.0",
     "node-pty": "1.1.0",
     "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.24.2",
+    "postject": "1.0.0-alpha.6"
   }
 }

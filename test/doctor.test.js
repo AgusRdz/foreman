@@ -51,7 +51,7 @@ test('hooks fail when events are missing or point at another checkout, and name 
   assert.deepEqual([missing.ok, missing.required], [false, true]);
   assert.match(missing.detail, /missing: Stop, SessionEnd/);
   assert.match(missing.hint, /npm run install-hooks/);
-  assert.match(byId({ ...GOOD, hooks: { missing: [], elsewhere: ['Stop'] } }).hooks.detail, /another checkout: Stop/);
+  assert.match(byId({ ...GOOD, hooks: { missing: [], elsewhere: ['Stop'] } }).hooks.detail, /another copy of foreman: Stop/);
   assert.match(byId({ ...GOOD, hooks: { error: 'settings.json is not valid JSON' } }).hooks.detail, /not valid JSON/);
 });
 
@@ -69,4 +69,10 @@ test('the checklist marks each line, adds the fix under a failure, and labels an
   assert.match(lines[1], /^ {4}fix: /);
   assert.ok(lines.some((l) => /^\u2713 claude/.test(l)));
   assert.ok(lines.some((l) => /^\u2717 .*glab.*\(optional\)/.test(l)));
+});
+
+test('the executable of a release has Node built in, and its fixes name its own commands', () => {
+  const checks = byId({ ...GOOD, binary: true, node: '22.23.2', hooks: { missing: ['Stop'], elsewhere: [] } });
+  assert.deepEqual([checks.node.ok, checks.node.label, checks.node.detail], [true, 'Node.js, built into foreman', '22.23.2']);
+  assert.match(checks.hooks.hint, /`foreman install-hooks`/);
 });

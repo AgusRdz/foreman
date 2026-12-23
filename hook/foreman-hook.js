@@ -86,7 +86,7 @@ async function readStdin() {
   return text;
 }
 
-async function main() {
+export async function main() {
   try {
     if (process.env.FOREMAN_IGNORE) return;
     const payload = hookPayload(JSON.parse(await readStdin()), process.env);
@@ -96,7 +96,5 @@ async function main() {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  await main();
-  process.exit(0);
-}
+// Run as a script by a checkout's hooks; the executable of a release calls main itself.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main().then(() => process.exit(0));

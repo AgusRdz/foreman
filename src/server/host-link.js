@@ -1,14 +1,13 @@
 import { spawn } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 import { HostClient } from '../pty-host/client.js';
+import { ptyHostEntry } from '../runtime.js';
 
-const HOST_ENTRY = fileURLToPath(new URL('../pty-host/index.js', import.meta.url));
 const START_ATTEMPTS = 60;
 const START_DELAY_MS = 150;
 
 // Detached and unref'd so the host, and every session in it, outlives this server.
 function startHost() {
-  spawn(process.execPath, [HOST_ENTRY], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+  spawn(ptyHostEntry.node, [ptyHostEntry.script], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
 }
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

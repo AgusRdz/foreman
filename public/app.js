@@ -342,7 +342,7 @@ addEventListener('focus', () => checkHooks().catch(() => {}));
 function showTour() {
   localStorage.setItem(TOUR_KEY, '1');
   startTour($('tour-dialog'), [
-    ...(hooksMissing ? [{ target: '#hooks-warning', title: 'First, the hooks', text: 'Foreman learns what each session does from Claude Code hooks. Run "npm run install-hooks" in the foreman folder; this warning goes away when they are in place.' }] : []),
+    ...(hooksMissing ? [{ target: '#hooks-warning', title: 'First, the hooks', text: 'Foreman learns what each session does from Claude Code hooks. Run "foreman install-hooks" ("npm run install-hooks" in a checkout); this warning goes away when they are in place.' }] : []),
     ...(config.roots.length ? [] : [{ target: '#open-settings', title: 'Your repositories', text: 'In Settings, Repositories, add the folder where you keep your clones. New session and the Inbox use it.' }]),
     { target: '#new-session', title: 'New session', text: 'Starts Claude Code in a repository, on its own or with one of your actions (Alt+N).' },
     { target: '.sessions', title: 'Sessions', text: 'Every session with its state. Alt+1 to Alt+9 open one by its place, and Alt+J goes to the next one waiting for you.' },

@@ -57,7 +57,7 @@ test('hooks are read from the settings file: absent, unreadable, installed elsew
   assert.match(byId(await setup().doctor.check()).hooks.detail, /missing: SessionStart/);
   assert.match(byId(await setup({ settings: '{nope' }).doctor.check()).hooks.detail, /not valid JSON/);
   const elsewhere = installHooks({}, hookCommand({ node: '/usr/bin/node', script: '/old/hook/foreman-hook.js' }));
-  assert.match(byId(await setup({ settings: elsewhere }).doctor.check()).hooks.detail, /another checkout: SessionStart/);
+  assert.match(byId(await setup({ settings: elsewhere }).doctor.check()).hooks.detail, /another copy of foreman: SessionStart/);
   assert.equal(byId(await setup({ settings: ours }).doctor.check()).hooks.ok, true);
 });
 
