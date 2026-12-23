@@ -44,6 +44,15 @@ foreman stop            # stops the server; --all also stops the pty-host and en
 foreman update          # installs the latest release, checking its SHA-256; --check only tells
 ```
 
+Each release carries `SHA256SUMS`, signed with foreman's release key (`SHA256SUMS.sig`, Ed25519), and a GitHub
+attestation of each archive that says it was built by this repository's release workflow. `foreman update` refuses a
+release whose `SHA256SUMS` is not signed by that key, or whose archive does not match it. The install script checks the
+SHA-256, and the attestation when `gh` is logged in. To check an archive by hand:
+
+```sh
+gh attestation verify foreman-darwin-arm64.tar.gz --repo AgusRdz/foreman
+```
+
 `foreman help` lists every command. From a checkout with Node, the same commands are npm scripts: `npm install`, then
 `npm run install-hooks`, `npm start`, `npm run doctor`, and so on (`npm run stop -- --all`). A checkout updates with
 `git pull` and `npm install`, not `foreman update`.

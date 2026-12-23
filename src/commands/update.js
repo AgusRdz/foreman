@@ -1,7 +1,8 @@
-// foreman update [--check] [--force]: replaces this release with the latest one on GitHub, after checking its SHA-256,
-// and starts the server again if it was running. Only for the executable: a checkout updates with git.
+// foreman update [--check] [--force]: replaces this release with the latest one on GitHub, after checking that its
+// SHA256SUMS is signed by the release key and that the archive matches it, and starts the server again if it was
+// running. Only for the executable: a checkout updates with git.
 import { execFile, spawn } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, createPublicKey, verify } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -11,7 +12,25 @@ import { stopServer } from './stop.js';
 
 const LATEST = 'https://api.github.com/repos/AgusRdz/foreman/releases/latest';
 const SUMS = 'SHA256SUMS';
+const SIGNATURE = 'SHA256SUMS.sig';
 const STAGING = '.update';
+
+// The public halves of the keys that may sign SHA256SUMS, as 32 raw Ed25519 bytes in hex. More than one lets a new key
+// take over: releases signed with it are accepted before the old one is dropped.
+export const RELEASE_KEYS = ['9d36588e47bfbc29d166714d94ed6469c6647fb6dc14e460d52f04c46a227564'];
+const ED25519_SPKI = Buffer.from('302a300506032b6570032100', 'hex');
+
+// Whether signature, in hex, is one of keys' Ed25519 signature of message.
+export function signedBy(message, signature, keys = RELEASE_KEYS) {
+  const sig = Buffer.from(String(signature).trim(), 'hex');
+  return keys.some((hex) => {
+    try {
+      return verify(null, message, createPublicKey({ key: Buffer.concat([ED25519_SPKI, Buffer.from(hex, 'hex')]), format: 'der', type: 'spki' }), sig);
+    } catch {
+      return false;
+    }
+  });
+}
 
 export const assetName = (platform = process.platform, arch = process.arch) => `foreman-${platform}-${arch}.tar.gz`;
 const exeName = (platform = process.platform) => (platform === 'win32' ? 'foreman.exe' : 'foreman');
@@ -73,7 +92,7 @@ function startServer(exe, home) {
 
 export async function update(args, {
   binary = isBinary, current = version, dir = installDir, latest = LATEST, fetchImpl = fetch, platform = process.platform, arch = process.arch,
-  stop = stopServer, start = startServer, home = foremanHome(), log = console.log,
+  stop = stopServer, start = startServer, home = foremanHome(), log = console.log, keys = RELEASE_KEYS,
 } = {}) {
   if (!binary) {
     log('This foreman runs from a checkout under Node: update it with git pull and npm install.');
@@ -94,10 +113,11 @@ export async function update(args, {
   }
   const name = assetName(platform, arch);
   const url = (file) => release.assets?.find((a) => a.name === file)?.browser_download_url;
-  if (!url(name) || !url(SUMS)) throw new Error(`release ${tag} has no ${name} with its ${SUMS}`);
+  if (!url(name) || !url(SUMS) || !url(SIGNATURE)) throw new Error(`release ${tag} has no ${name} with its signed ${SUMS}`);
 
   log(`Downloading foreman ${tag}…`);
-  const [archive, sums] = await Promise.all([download(url(name), fetchImpl), download(url(SUMS), fetchImpl)]);
+  const [archive, sums, signature] = await Promise.all([name, SUMS, SIGNATURE].map((file) => download(url(file), fetchImpl)));
+  if (!signedBy(sums, signature.toString('utf8'), keys)) throw new Error(`${SUMS} of ${tag} is not signed by the foreman release key; nothing was changed`);
   const expected = listedHash(sums.toString('utf8'), name);
   const actual = createHash('sha256').update(archive).digest('hex');
   if (!expected || expected !== actual) throw new Error(`${name} does not match its SHA-256 in ${SUMS}; nothing was changed`);

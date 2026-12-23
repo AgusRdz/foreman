@@ -1,12 +1,21 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { assetName, isNewer, listedHash, update } from '../src/commands/update.js';
+import { assetName, isNewer, listedHash, signedBy, update } from '../src/commands/update.js';
+
+// A release key for these tests, and another that is not it.
+const keyPair = () => {
+  const { privateKey, publicKey } = generateKeyPairSync('ed25519');
+  return { privateKey, hex: publicKey.export({ type: 'spki', format: 'der' }).subarray(12).toString('hex') };
+};
+const KEY = keyPair();
+const OTHER = keyPair();
+const signature = (text, key = KEY) => sign(null, Buffer.from(text), key.privateKey).toString('hex');
 
 const tmp = (name) => fs.mkdtempSync(path.join(os.tmpdir(), `foreman-${name}-`));
 const NAME = assetName('linux', 'x64');
@@ -27,8 +36,8 @@ test('the hash of a file is read from SHA256SUMS in either of the forms sha256su
   assert.equal(listedHash(sums, 'other.tar.gz'), null);
 });
 
-// A release as GitHub serves it: the latest one's JSON, its archive and its SHA256SUMS.
-async function release({ tag = 'v0.2.0', files = { foreman: 'new binary', 'public/app.js': 'new page' }, sums } = {}) {
+// A release as GitHub serves it: the latest one's JSON, its archive, its SHA256SUMS and their signature.
+async function release({ tag = 'v0.2.0', files = { foreman: 'new binary', 'public/app.js': 'new page' }, sums, signedWith = KEY, unsigned = false } = {}) {
   const work = tmp('release');
   const top = path.join(work, 'foreman-linux-x64');
   for (const [file, text] of Object.entries(files)) {
@@ -38,11 +47,13 @@ async function release({ tag = 'v0.2.0', files = { foreman: 'new binary', 'publi
   execFileSync('tar', ['-czf', path.join(work, NAME), '-C', work, 'foreman-linux-x64']);
   const archive = fs.readFileSync(path.join(work, NAME));
   const hash = createHash('sha256').update(archive).digest('hex');
+  const listed = sums ?? `${hash}  ${NAME}\n`;
   const server = http.createServer((req, res) => {
     const base = `http://127.0.0.1:${server.address().port}`;
-    if (req.url === '/latest') return res.end(JSON.stringify({ tag_name: tag, assets: [{ name: NAME, browser_download_url: `${base}/a` }, { name: 'SHA256SUMS', browser_download_url: `${base}/s` }] }));
+    if (req.url === '/latest') return res.end(JSON.stringify({ tag_name: tag, assets: [{ name: NAME, browser_download_url: `${base}/a` }, { name: 'SHA256SUMS', browser_download_url: `${base}/s` }, ...(unsigned ? [] : [{ name: 'SHA256SUMS.sig', browser_download_url: `${base}/g` }])] }));
     if (req.url === '/a') return res.end(archive);
-    if (req.url === '/s') return res.end(sums ?? `${hash}  ${NAME}\n`);
+    if (req.url === '/s') return res.end(listed);
+    if (req.url === '/g') return res.end(signature(listed, signedWith));
     res.statusCode = 404;
     res.end();
   });
@@ -64,7 +75,7 @@ function options(rel, dir, extra = {}) {
   return {
     calls, lines,
     opts: {
-      binary: true, current: '0.1.0', dir, latest: rel.latest, platform: 'linux', arch: 'x64', home: dir,
+      binary: true, current: '0.1.0', dir, latest: rel.latest, platform: 'linux', arch: 'x64', home: dir, keys: [KEY.hex],
       stop: async () => { calls.push('stop'); return true; }, start: (exe) => calls.push(['start', exe]), log: (line) => lines.push(line), ...extra,
     },
   };
@@ -133,4 +144,29 @@ test('a release without this platform\'s archive is refused, a checkout is told 
   assert.match(b.lines[0], /git pull/);
   await assert.rejects(update([], options(rel, dir, { latest: rel.latest.replace('/latest', '/none') }).opts), /no release of foreman has been published yet/);
   rel.close();
+});
+
+test('a signature is accepted only from one of the release keys, over exactly the text it signed', () => {
+  const text = `${'a'.repeat(64)}  ${NAME}\n`;
+  assert.equal(signedBy(text, signature(text), [KEY.hex]), true);
+  assert.equal(signedBy(Buffer.from(text), `${signature(text)}\n`, [OTHER.hex, KEY.hex]), true);
+  assert.equal(signedBy(text, signature(text, OTHER), [KEY.hex]), false);
+  assert.equal(signedBy(`${text} `, signature(text), [KEY.hex]), false);
+  assert.equal(signedBy(text, 'not hex at all', [KEY.hex]), false);
+  assert.equal(signedBy(text, signature(text), ['zz']), false);
+  assert.equal(signedBy(text, signature(text), []), false);
+});
+
+test('a SHA256SUMS signed by another key, or not signed, changes nothing and stops no server', async () => {
+  const forged = await release({ signedWith: OTHER });
+  const dir = installed();
+  const a = options(forged, dir);
+  await assert.rejects(update([], a.opts), /not signed by the foreman release key; nothing was changed/);
+  forged.close();
+  const bare = await release({ unsigned: true });
+  const b = options(bare, dir);
+  await assert.rejects(update([], b.opts), /has no foreman-linux-x64\.tar\.gz with its signed SHA256SUMS/);
+  bare.close();
+  assert.equal(fs.readFileSync(path.join(dir, 'foreman'), 'utf8'), 'old binary');
+  assert.deepEqual([...a.calls, ...b.calls], []);
 });

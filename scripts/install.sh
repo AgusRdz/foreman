@@ -41,6 +41,16 @@ if [ -z "$expected" ] || [ "$expected" != "$actual" ]; then
   echo "foreman: $name does not match its SHA-256 in SHA256SUMS; nothing was installed." >&2
   exit 1
 fi
+# The attestation says the archive was built by this repository's release workflow. It needs gh, logged in.
+if command -v gh > /dev/null 2>&1 && gh auth status > /dev/null 2>&1; then
+  if ! gh attestation verify "$tmp/$name" --repo "$REPO" > /dev/null 2>&1; then
+    echo "foreman: $name has no valid attestation from $REPO; nothing was installed." >&2
+    exit 1
+  fi
+  echo "Attestation verified: built by the release workflow of $REPO."
+else
+  echo "Not checked where it was built: that needs gh, logged in (gh attestation verify)."
+fi
 
 mkdir -p "$DIR"
 tar -xzf "$tmp/$name" -C "$DIR" --strip-components=1
