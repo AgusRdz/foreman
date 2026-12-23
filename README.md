@@ -39,6 +39,7 @@ buttons.
 | `Alt+1` to `Alt+9` | select the session listed in that position |
 | `Alt+I` / `Alt+,` | Inbox / Settings |
 | `Alt+M` | the desktop: up to four sessions side by side |
+| `Ctrl+Alt+1` to `Ctrl+Alt+9` | go to the desktop in that position (not with AltGr) |
 | `Alt+N` | New session |
 | `Alt+K` | the command palette |
 | `Alt+J` | select the next session waiting for you |
@@ -109,12 +110,18 @@ turn, or with the refresh button. Keys: `j`/`k` or the arrows move, `Enter` open
 then to the terminal, `r` refreshes. It also says when another live session works in the same folder.
 
 The **desktop** (`Alt+M` or the grid button in the header) shows up to four sessions side by side, each in its own
-terminal: one fills it, two sit next to each other, three or four make two rows. **Add to desktop** on a session's card
+terminal: one fills it, two sit next to each other, three or four make two rows. **Add to** and the desktop's name on a session's card
 puts it there, and the × on its tile takes it off. Only the tile you clicked takes the keyboard, and it has an accent
 border; a tile waiting for you has an amber one. On the desktop, `Alt+1` to `Alt+9`, `Alt+J` and a click on a card focus
 the session's tile when it has one, and open the session on its own otherwise. **Open** on a tile does that too. A session
 shows in one place at a time and its terminal takes the size of where it is, so it narrows in a tile and widens again on
-its own. Sessions started outside foreman cannot go on it. This browser keeps which sessions are on the desktop.
+its own. Sessions started outside foreman cannot go on it.
+
+There can be up to nine desktops, as tabs above the tiles: **+** adds one, `F2` on a tab renames it, and its × closes it
+(its sessions go on; the last desktop stays). `Ctrl+Alt+1` to `Ctrl+Alt+9` or the palette go to one, and **Add to** on a
+session's card names the desktop on screen. A tab shows how many sessions it holds and an amber dot when one of them waits
+for you. On a desktop, `Alt+J` and a click on a card go to the desktop a session is on, the current one first. A session
+can be on more than one. This browser keeps the desktops, their names and which one was last on screen.
 
 `Alt+K` opens the **command palette**: type a few letters to find a session, an inbox item, an action to launch, a schedule
 to run or a command, then the arrows and `Enter`. With a session open it also offers what its card does. Initials work too:

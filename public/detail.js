@@ -4,7 +4,7 @@ import { cardTitle, contextLine, contextTone, isLive, stateLabel, tokenDetail } 
 
 // The header card above the terminal. While the name is being edited a redraw would throw the typing away, so redraws
 // wait until the edit ends.
-export function createDetail(root, { onRename, onRestart, onKill, onDismiss, onPark, onUnpark, isOnDesk, onDesk }) {
+export function createDetail(root, { onRename, onRestart, onKill, onDismiss, onPark, onUnpark, isOnDesk, deskName, onDesk }) {
   // 'name' or 'park' while its text is being typed.
   let editing = null;
   let confirming = null;
@@ -25,7 +25,7 @@ export function createDetail(root, { onRename, onRestart, onKill, onDismiss, onP
     if (s.external) return [rename, ...park];
     return [
       rename,
-      { label: isOnDesk(s.id) ? 'Remove from desktop' : 'Add to desktop', run: () => onDesk(s) },
+      { label: isOnDesk(s.id) ? `Remove from ${deskName()}` : `Add to ${deskName()}`, run: () => onDesk(s) },
       ...park,
       ...(isLive(s)
         ? [{ label: 'Restart', run: ask('restart') }, { label: 'Kill', run: ask('kill') }]

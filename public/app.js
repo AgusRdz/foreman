@@ -134,9 +134,10 @@ const rename = guard((s, name) => api('POST', `/api/sessions/${s.id}/rename`, { 
 const detail = createDetail($('detail-card'), {
   onRename: rename,
   isOnDesk: (id) => desk.has(id),
+  deskName: () => desk.name,
   onDesk: (s) => {
     if (desk.has(s.id)) desk.remove(s.id);
-    else if (!desk.add(s.id)) return showError(`The desktop holds ${DESK_MAX} sessions. Take one off it first.`);
+    else if (!desk.add(s.id)) return showError(`${desk.name} holds ${DESK_MAX} sessions. Take one off it first.`);
     renderAll();
   },
   onKill: guard((s) => api('POST', `/api/sessions/${s.id}/kill`, {})),
@@ -183,6 +184,8 @@ const settings = createSettings($('settings-view'), {
 
 function showView(name) {
   const was = view;
+  // An error is about what was on screen when it happened, so it goes when the view does.
+  if (name !== was) showError(null);
   view = name;
   $('inbox-view').hidden = name !== 'inbox';
   $('detail-view').hidden = name !== 'session';
@@ -216,6 +219,7 @@ addEventListener('beforeunload', (ev) => { if (settings.isDirty()) ev.preventDef
 
 function select(id) {
   if (!leaving(() => select(id))) return;
+  if (id !== selectedId) showError(null);
   selectedId = id;
   layTabs();
   showView('session');
@@ -358,10 +362,29 @@ function goToWaiting() {
   pick(target.id);
 }
 
-// On the desktop, a session it shows is focused there; any other opens on its own.
+// On a desktop, a session on one is focused there, on the current one first; any other opens on its own.
 function pick(id) {
-  if (view === 'desk' && desk.has(id)) desk.focus(id);
-  else select(id);
+  const where = view === 'desk' && desk.deskOf(id);
+  if (!where) return select(id);
+  desk.switchTo(where);
+  desk.focus(id);
+}
+
+// Renaming and closing act on the desktop on screen; the last one cannot be closed.
+function deskCommands() {
+  const here = view === 'desk' ? desk.list().find((d) => d.current) : null;
+  return [
+    ['New desktop', () => { desk.create(); showDesk(); }],
+    ...(here ? [['Rename this desktop', () => desk.rename()]] : []),
+    ...(here && desk.list().length > 1 ? [['Close this desktop', () => desk.close(here.id)]] : []),
+  ];
+}
+
+function goToDesk(index) {
+  const target = desk.list()[index];
+  if (!target) return;
+  desk.switchTo(target.id);
+  showDesk();
 }
 
 function showDesk() {
@@ -388,6 +411,8 @@ function paletteItems() {
       ['New session', 'Alt+N', () => openNew()], ['Open the inbox', 'Alt+I', showInbox], ['Open the desktop', 'Alt+M', showDesk], ['Go to the next waiting session', 'Alt+J', goToWaiting],
       ['Open settings', 'Alt+,', () => showView('settings')], ['Show the tour', null, showTour], ['Collapse or expand the sidebar', 'Alt+S', () => $('sidebar-toggle').click()],
     ].map(([label, hint, run]) => ({ group: 'Command', label, hint, run })),
+    ...desk.list().filter((d) => !(view === 'desk' && d.current)).map((d) => ({ group: 'Desktop', label: `Go to desktop: ${d.name}`, hint: d.index < 9 && `Ctrl+Alt+${d.index + 1}`, run: () => goToDesk(d.index) })),
+    ...deskCommands().map(([label, run]) => ({ group: 'Desktop', label, run })),
     ...config.schedules.map((s) => ({
       group: 'Command', label: `Run schedule: ${s.label}`, detail: s.enabled ? '' : 'disabled', run: guard(() => api('POST', `/api/schedules/${s.id}/run`, {})),
     })),
@@ -411,6 +436,7 @@ document.addEventListener('keydown', (ev) => {
     else if (shortcut.action === 'new') openNew();
     else if (shortcut.action === 'next-waiting') goToWaiting();
     else if (shortcut.action === 'desk') showDesk();
+    else if (shortcut.action === 'desktop') goToDesk(shortcut.index);
     else if (shortcut.action === 'palette') openPalette($('palette-dialog'), paletteItems());
     else {
       const target = listedSessions(sessions, kind).all[shortcut.index];

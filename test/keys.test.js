@@ -4,6 +4,16 @@ import { clipboardActionOf, shortcutOf } from '../public/keys.js';
 
 const key = (code, mods = {}) => ({ type: 'keydown', code, ctrlKey: false, shiftKey: false, altKey: false, metaKey: false, ...mods });
 
+test('Ctrl+Alt+1 to 9 pick a desktop, but not when AltGr types a character, nor with another modifier', () => {
+  const ctrlAlt = (code, mods = {}) => shortcutOf(key(code, { ctrlKey: true, altKey: true, ...mods }));
+  assert.deepEqual(ctrlAlt('Digit1'), { action: 'desktop', index: 0 });
+  assert.deepEqual(ctrlAlt('Digit9'), { action: 'desktop', index: 8 });
+  assert.equal(ctrlAlt('Digit2', { getModifierState: (name) => name === 'AltGraph' }), null);
+  assert.equal(ctrlAlt('Digit2', { shiftKey: true }), null);
+  assert.equal(ctrlAlt('KeyQ'), null);
+  assert.equal(ctrlAlt('Digit0'), null);
+});
+
 test('Ctrl+C copies only while text is selected; otherwise it is the interrupt', () => {
   assert.equal(clipboardActionOf(key('KeyC', { ctrlKey: true }), true), 'copy');
   assert.equal(clipboardActionOf(key('KeyC', { ctrlKey: true }), false), null);

@@ -21,8 +21,13 @@ export function ageLabel(iso, now = Date.now()) {
 const ALT_ACTIONS = { KeyS: 'sidebar', KeyI: 'inbox', KeyM: 'desk', Comma: 'settings', KeyN: 'new', KeyJ: 'next-waiting', KeyK: 'palette' };
 const DIGIT = /^Digit([1-9])$/;
 
-// Alt alone: every other modifier mix is left to the page or the terminal.
+// Alt alone, or Ctrl+Alt with a digit for a desktop: every other modifier mix is left to the page or the terminal. AltGr
+// reaches the page as Ctrl+Alt on Windows and types @ or # on many layouts, so it is left to the terminal too.
 export function shortcutOf(ev) {
+  if (ev.type === 'keydown' && ev.ctrlKey && ev.altKey && !ev.shiftKey && !ev.metaKey && !ev.getModifierState?.('AltGraph')) {
+    const digit = DIGIT.exec(ev.code);
+    return digit ? { action: 'desktop', index: Number(digit[1]) - 1 } : null;
+  }
   if (ev.type !== 'keydown' || !ev.altKey || ev.ctrlKey || ev.shiftKey || ev.metaKey) return null;
   if (ALT_ACTIONS[ev.code]) return { action: ALT_ACTIONS[ev.code] };
   const digit = DIGIT.exec(ev.code);

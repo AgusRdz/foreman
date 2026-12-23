@@ -3,31 +3,57 @@ import { cardTitle, repoName, stateLabel } from './model.js';
 import { createTerminal } from './terminal.js';
 
 export const DESK_MAX = 4;
-const DESK_KEY = 'foreman.desk';
+export const DESKS_MAX = 9;
+const DESKS_KEY = 'foreman.desks';
+const NAME_MAX = 40;
+
+const cleanName = (name) => (typeof name === 'string' ? name.trim().slice(0, NAME_MAX) : '');
+
+// What this browser kept, made whole: one to nine desktops, each named and with up to four sessions, and one current.
+export function normalizeDesks(value) {
+  const desks = (Array.isArray(value?.desks) ? value.desks : [])
+    .filter((d) => typeof d?.id === 'string')
+    .slice(0, DESKS_MAX)
+    .map((d) => ({ id: d.id, name: cleanName(d.name) || 'Desktop', ids: [...new Set(Array.isArray(d.ids) ? d.ids.filter((x) => typeof x === 'string') : [])].slice(0, DESK_MAX) }));
+  if (!desks.length) desks.push({ id: 'd1', name: 'Desktop', ids: [] });
+  return { desks, current: desks.some((d) => d.id === value?.current) ? value.current : desks[0].id };
+}
+
+// "Desktop 2" and on, the lowest number not taken.
+export function nextDeskName(desks) {
+  const taken = new Set(desks.map((d) => d.name));
+  let n = 2;
+  while (taken.has(`Desktop ${n}`)) n += 1;
+  return `Desktop ${n}`;
+}
 
 function load() {
   try {
-    const ids = JSON.parse(localStorage.getItem(DESK_KEY) ?? '[]');
-    return Array.isArray(ids) ? ids.filter((id) => typeof id === 'string').slice(0, DESK_MAX) : [];
+    return normalizeDesks(JSON.parse(localStorage.getItem(DESKS_KEY) ?? 'null'));
   } catch {
-    return [];
+    return normalizeDesks(null);
   }
 }
 
-// The desktop: up to four sessions side by side, each in its own terminal. Its terminals stay attached only while it is
-// shown, and only the focused one takes the keyboard. The sessions on it are kept in this browser.
+// Desktops: each shows up to four sessions side by side, each in its own terminal. Its terminals stay attached only
+// while it is shown, and only the focused one takes the keyboard. Which desktops there are is kept in this browser.
 export function createDesk(root, { send, onOpen, onFocus, onError }) {
-  let ids = load();
+  let state = load();
   let focused = null;
   let shown = false;
   let font = null;
+  let editing = null;
   let last = { sessions: [], actions: [] };
   const tiles = new Map();
+  const tabs = new Map();
+  const tabBar = el('div', { class: 'desk-tabs', role: 'tablist', 'aria-label': 'Desktops' });
+  const addTab = el('button', { type: 'button', class: 'btn ghost sm', title: 'New desktop', 'aria-label': 'New desktop', onclick: () => create() }, '+');
   const grid = el('div', { class: 'desk-grid' });
-  const empty = el('p', { class: 'desk-empty' }, 'Nothing on the desktop yet. Open a session and choose Add to desktop, or find it in the palette (Alt+K).');
-  root.replaceChildren(grid, empty);
+  const empty = el('p', { class: 'desk-empty' }, 'Nothing on this desktop yet. Open a session and choose Add to desktop, or find it in the palette (Alt+K).');
+  root.replaceChildren(tabBar, grid, empty);
 
-  const save = () => localStorage.setItem(DESK_KEY, JSON.stringify(ids));
+  const save = () => localStorage.setItem(DESKS_KEY, JSON.stringify(state));
+  const current = () => state.desks.find((d) => d.id === state.current);
 
   function attach(tile) {
     tile.term.show(tile.id);
@@ -41,18 +67,18 @@ export function createDesk(root, { send, onOpen, onFocus, onError }) {
   }
 
   // A tile's parts are made once and only their text changes: replacing them under the pointer would swallow a click,
-  // and moving the tile would take the focus from its terminal.
+  // and moving the tile would take the focus from its terminal. Tabs are kept the same way.
   function tileFor(id) {
     if (tiles.has(id)) return tiles.get(id);
     const dot = el('span', { class: 'dot' });
     const name = el('span', { class: 'name' });
-    const state = el('span', { class: 'muted state' });
-    const head = el('div', { class: 'tile-head' }, dot, name, state,
+    const info = el('span', { class: 'muted state' });
+    const head = el('div', { class: 'tile-head' }, dot, name, info,
       el('button', { type: 'button', class: 'btn ghost sm', title: 'Open this session on its own', onclick: () => onOpen(id) }, 'Open'),
       el('button', { type: 'button', class: 'btn ghost sm', title: 'Take it off the desktop', 'aria-label': 'Remove from desktop', onclick: () => remove(id) }, '×'));
     const body = el('div', { class: 'tile-term' });
     const node = el('div', { class: 'tile', onfocusin: () => { if (focused === id) return; focused = id; mark(); onFocus(id); } }, head, el('div', { class: 'tile-host' }, body));
-    const tile = { id, node, dot, name, state, body, term: null };
+    const tile = { id, node, dot, name, info, body, term: null };
     tiles.set(id, tile);
     return tile;
   }
@@ -71,17 +97,110 @@ export function createDesk(root, { send, onOpen, onFocus, onError }) {
     const tile = tiles.get(id);
     if (!tile) return;
     if (shown) send({ type: 'detach', id });
-    tile.term.dispose();
+    tile.term?.dispose();
     tile.node.remove();
     tiles.delete(id);
     if (focused === id) focused = null;
   }
 
   function remove(id) {
-    ids = ids.filter((x) => x !== id);
+    current().ids = current().ids.filter((x) => x !== id);
     save();
     drop(id);
     draw();
+  }
+
+  function switchTo(id) {
+    if (id === state.current || !state.desks.some((d) => d.id === id)) return;
+    state.current = id;
+    focused = null;
+    save();
+    draw();
+  }
+
+  function create() {
+    if (state.desks.length >= DESKS_MAX) return onError(`There can be ${DESKS_MAX} desktops at most.`);
+    const id = `d${Date.now().toString(36)}${state.desks.length}`;
+    state.desks.push({ id, name: nextDeskName(state.desks), ids: [] });
+    state.current = id;
+    focused = null;
+    save();
+    draw();
+  }
+
+  // The last desktop stays. Closing one only forgets the layout; its sessions go on.
+  function close(id) {
+    if (state.desks.length < 2) return;
+    state.desks = state.desks.filter((d) => d.id !== id);
+    if (state.current === id) {
+      state.current = state.desks[0].id;
+      focused = null;
+    }
+    save();
+    draw();
+  }
+
+  function startRename(id) {
+    editing = id;
+    const tab = tabs.get(id);
+    const finish = (keep) => {
+      if (editing !== id) return;
+      editing = null;
+      const name = cleanName(input.value);
+      const desk = state.desks.find((d) => d.id === id);
+      if (keep && name && desk) {
+        desk.name = name;
+        save();
+      }
+      input.replaceWith(tab.name);
+      draw();
+      tab.name.focus();
+    };
+    const input = el('input', {
+      class: 'name-input', value: state.desks.find((d) => d.id === id)?.name ?? '', maxLength: NAME_MAX, 'aria-label': 'Desktop name',
+      onblur: () => finish(false),
+      onkeydown: (ev) => {
+        if (ev.key === 'Enter') finish(true);
+        if (ev.key === 'Escape') finish(false);
+      },
+    });
+    tab.name.replaceWith(input);
+    input.focus();
+    input.select();
+  }
+
+  function tabFor(desk) {
+    if (tabs.has(desk.id)) return tabs.get(desk.id);
+    const label = el('span', { class: 'label' });
+    const count = el('span', { class: 'count' });
+    const news = el('span', { class: 'dot waiting', title: 'A session here waits for you' });
+    const name = el('button', {
+      type: 'button', role: 'tab', class: 'tab-name', title: 'F2 to rename',
+      onclick: () => switchTo(desk.id),
+      onkeydown: (ev) => { if (ev.key === 'F2') { ev.preventDefault(); startRename(desk.id); } },
+    }, label, count, news);
+    const closer = el('button', { type: 'button', class: 'tab-close', title: 'Close this desktop', 'aria-label': 'Close this desktop', onclick: () => close(desk.id) }, '×');
+    const tab = { node: el('div', { class: 'desk-tab' }, name, closer), name, label, count, news, closer };
+    tabs.set(desk.id, tab);
+    return tab;
+  }
+
+  function drawTabs(byId) {
+    for (const id of [...tabs.keys()]) if (!state.desks.some((d) => d.id === id)) tabs.delete(id);
+    const nodes = state.desks.map((desk, i) => {
+      const tab = tabFor(desk);
+      const here = desk.id === state.current;
+      tab.node.classList.toggle('on', here);
+      tab.name.setAttribute('aria-selected', String(here));
+      tab.name.title = `${i < 9 ? `Ctrl+Alt+${i + 1} · ` : ''}F2 to rename`;
+      tab.label.textContent = desk.name;
+      tab.count.textContent = desk.ids.length ? String(desk.ids.length) : '';
+      tab.news.hidden = here || !desk.ids.some((id) => byId.get(id)?.state === 'waiting' && !byId.get(id)?.parked);
+      tab.closer.hidden = state.desks.length < 2;
+      return tab.node;
+    });
+    if (editing) return;
+    if (nodes.some((node, i) => tabBar.children[i] !== node) || tabBar.children.length !== nodes.length + 1) tabBar.replaceChildren(...nodes, addTab);
   }
 
   // Drawn only while shown: a hidden desktop has no size for its terminals to take.
@@ -89,7 +208,8 @@ export function createDesk(root, { send, onOpen, onFocus, onError }) {
     if (!shown) return;
     const { sessions, actions } = last;
     const byId = new Map(sessions.map((s) => [s.id, s]));
-    const on = ids.filter((id) => byId.has(id) && !byId.get(id).external);
+    drawTabs(byId);
+    const on = current().ids.filter((id) => byId.has(id) && !byId.get(id).external);
     for (const id of [...tiles.keys()]) if (!on.includes(id)) drop(id);
     grid.className = `desk-grid n${on.length}`;
     const nodes = on.map((id) => {
@@ -99,7 +219,7 @@ export function createDesk(root, { send, onOpen, onFocus, onError }) {
       tile.dot.className = `dot ${s.state}`;
       tile.name.textContent = cardTitle(s, actions);
       tile.name.title = s.actualCwd ?? s.cwd;
-      tile.state.textContent = `${repoName(s)} \u00b7 ${s.state === 'waiting' && s.asks ? `asks: ${s.asks}` : stateLabel(s)}`;
+      tile.info.textContent = `${repoName(s)} · ${s.state === 'waiting' && s.asks ? `asks: ${s.asks}` : stateLabel(s)}`;
       return tile.node;
     });
     if (nodes.some((node, i) => grid.children[i] !== node) || grid.children.length !== nodes.length) grid.replaceChildren(...nodes);
@@ -108,29 +228,40 @@ export function createDesk(root, { send, onOpen, onFocus, onError }) {
     for (const tile of tiles.values()) {
       if (tile.term) continue;
       open(tile);
-      if (shown) attach(tile);
+      attach(tile);
     }
   }
 
   return {
     get focused() { return focused; },
-    has: (id) => ids.includes(id),
-    get full() { return ids.length >= DESK_MAX; },
+    get name() { return current().name; },
+    has: (id) => current().ids.includes(id),
+    // The desktop a session is on, the current one first; null when it is on none.
+    deskOf: (id) => (current().ids.includes(id) ? state.current : state.desks.find((d) => d.ids.includes(id))?.id ?? null),
+    list: () => state.desks.map((d, index) => ({ id: d.id, name: d.name, index, current: d.id === state.current })),
 
-    // False when the desktop is full.
+    // False when the current desktop is full.
     add(id) {
-      if (ids.includes(id)) return true;
-      if (ids.length >= DESK_MAX) return false;
-      ids = [...ids, id];
+      const desk = current();
+      if (desk.ids.includes(id)) return true;
+      if (desk.ids.length >= DESK_MAX) return false;
+      desk.ids = [...desk.ids, id];
       save();
       draw();
       return true;
     },
     remove,
-    // Sessions that were dismissed leave the desktop.
+    switchTo,
+    create,
+    close,
+    rename: () => { if (shown) startRename(state.current); },
+    // Sessions that were dismissed leave every desktop.
     keepOnly(sessions) {
       const known = new Set(sessions.map((s) => s.id));
-      for (const id of ids.filter((x) => !known.has(x))) remove(id);
+      if (!state.desks.some((d) => d.ids.some((id) => !known.has(id)))) return;
+      for (const desk of state.desks) desk.ids = desk.ids.filter((id) => known.has(id));
+      save();
+      draw();
     },
 
     // The tiles already open are attached here, the new ones when draw opens them.

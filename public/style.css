@@ -207,7 +207,17 @@ body.sidebar-collapsed .session.selected .rail-pos { color: var(--text); }
 .sub.warn, .ctx.warn { color: var(--waiting); } .sub.bad, .session .ctx.bad { color: var(--bad); }
 .news { display: inline-block; width: 6px; height: 6px; margin-left: 6px; vertical-align: middle; border-radius: 50%; background: var(--accent); }
 .card .asks { color: var(--waiting); word-break: normal; }
-.desk { display: flex; flex-direction: column; padding: 14px; }
+.desk { display: flex; flex-direction: column; gap: 10px; padding: 14px; }
+.desk-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.desk-tab { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; }
+.desk-tab.on { border-color: var(--accent); background: var(--selected); }
+.desk-tab .tab-name { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 11px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font-size: 12px; }
+.desk-tab.on .tab-name { color: var(--text); }
+.desk-tab:has(.tab-close[hidden]) .tab-name { padding-right: 11px; }
+.desk-tab .count { font-variant-numeric: tabular-nums; }
+.desk-tab .count:empty { display: none; }
+.desk-tab .tab-close { padding: 3px 9px 3px 4px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font-size: 12px; }
+.desk-tab .name-input { width: 140px; padding: 2px 8px; font-size: 12px; }
 .desk-grid { flex: 1; min-height: 0; display: grid; gap: 10px; grid-template-columns: 1fr; grid-template-rows: 1fr; }
 .desk-grid.n2 { grid-template-columns: 1fr 1fr; }
 .desk-grid.n3, .desk-grid.n4 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
