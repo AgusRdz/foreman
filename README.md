@@ -349,7 +349,10 @@ foreman starts `claude` and receives its hooks, so it has to run on the host. Wi
 Tests use `node --test` and synthetic fixtures only; the frontend is plain modules with no build step.
 
 A release is a `v*` tag that matches the version in `package.json`: set the version, commit, then `git tag v0.2.0`
-and `git push origin v0.2.0`. The release workflow builds each platform natively (macOS arm64, and x64 with an x64
-Node under Rosetta; Linux x64 and arm64; Windows x64), runs the tests and a smoke test of each executable, and
-publishes the archives with one `SHA256SUMS`. Started by hand from the Actions tab, it only builds, and keeps the
-archives as artifacts of the run.
+and `git push origin v0.2.0`. The release workflow builds Linux (x64 and arm64) and Windows (x64)
+on their own runners, runs the tests and a smoke test of each executable, and builds macOS (arm64 and x64) on Linux
+from the official macOS Node of the same version, signed ad hoc with `rcodesign`, since macOS runners can wait long
+in the queue. A macOS runner then runs both macOS executables, a session in a pty included, without holding up the
+release. It publishes the archives with one signed `SHA256SUMS`. Started by hand from the Actions tab, it only
+builds, and keeps the archives as artifacts of the run. `node scripts/build.js --target darwin-arm64 --node <path>`
+does the same macOS build by hand.

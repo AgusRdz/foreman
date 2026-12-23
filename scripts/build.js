@@ -1,6 +1,8 @@
-// npm run build: makes the release of this platform in dist/: foreman-<platform>-<arch>/ with the executable, the
-// node-pty addon, the page and xterm, then the same folder as a .tar.gz with its SHA-256. The executable is this Node with
-// foreman's code inside (a single executable application), so it is built on each platform for that platform.
+// npm run build: makes a release in dist/: foreman-<platform>-<arch>/ with the executable, the node-pty addon, the page
+// and xterm, then the same folder as a .tar.gz with its SHA-256. The executable is a Node with foreman's code inside (a
+// single executable application). By default it is this machine's Node, for this platform. With
+// `-- --target darwin-arm64 --node <path>` it is another platform's Node of this same version, which is how macOS
+// is built on Linux; the macOS executable is then signed with rcodesign, which must be on PATH.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -11,8 +13,18 @@ import { build } from 'esbuild';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const modules = path.join(root, 'node_modules');
 const { version } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-const { platform, arch } = process;
-const name = `foreman-${platform}-${arch}`;
+const option = (name) => {
+  const at = process.argv.indexOf(name);
+  return at >= 0 ? process.argv[at + 1] : undefined;
+};
+const host = `${process.platform}-${process.arch}`;
+const target = option('--target') ?? host;
+const [platform, arch] = target.split('-');
+// The blob is made by this Node and only runs in a Node of the same version, so another platform's Node must be one.
+const base = option('--node') ?? process.execPath;
+const native = target === host;
+if (!native && !option('--node')) throw new Error(`building ${target} on ${host} needs --node with that platform's Node ${process.version}`);
+const name = `foreman-${target}`;
 const dist = path.join(root, 'dist');
 const work = path.join(dist, '.work');
 const out = path.join(dist, name);
@@ -44,23 +56,27 @@ fs.writeFileSync(path.join(work, 'sea.json'), JSON.stringify({ main: path.join(w
 run(process.execPath, ['--experimental-sea-config', path.join(work, 'sea.json')]);
 
 fs.mkdirSync(out, { recursive: true });
-fs.copyFileSync(process.execPath, exe);
+fs.copyFileSync(base, exe);
 fs.chmodSync(exe, 0o755);
-if (platform === 'darwin') run('codesign', ['--remove-signature', exe]);
+const onMac = process.platform === 'darwin';
+if (platform === 'darwin' && onMac) run('codesign', ['--remove-signature', exe]);
 run(process.execPath, [path.join(modules, 'postject', 'dist', 'cli.js'), exe, 'NODE_SEA_BLOB', path.join(work, 'foreman.blob'), '--sentinel-fuse', FUSE, ...(platform === 'darwin' ? ['--macho-segment-name', 'NODE_SEA'] : [])]);
 // Apple silicon runs nothing unsigned; an ad-hoc signature is enough for a binary that was not downloaded by a browser.
-if (platform === 'darwin') run('codesign', ['--sign', '-', exe]);
+// rcodesign signs ad hoc when given no key, replacing the signature the injection broke.
+if (platform === 'darwin') run(onMac ? 'codesign' : 'rcodesign', onMac ? ['--sign', '-', exe] : ['sign', exe]);
 
-// node-pty at run time: its code, its manifest, and the addon it built or the prebuilt one for this platform.
+// node-pty at run time: its code, its manifest, and the addon it built here or the prebuilt one for the target. One it
+// built is for this machine, so building another platform takes only the prebuilt one.
 const pty = path.join(modules, 'node-pty');
 const ptyOut = path.join(out, 'lib', 'node_modules', 'node-pty');
 for (const part of ['lib', 'package.json']) copy(path.join(pty, part), path.join(ptyOut, part));
 const built = path.join(pty, 'build', 'Release');
-if (fs.existsSync(built)) {
+if (native && fs.existsSync(built)) {
   for (const file of fs.readdirSync(built).filter((f) => f.endsWith('.node') || f === 'spawn-helper' || f.endsWith('.dll') || f.endsWith('.exe'))) copy(path.join(built, file), path.join(ptyOut, 'build', 'Release', file));
 }
 const prebuilt = path.join(pty, 'prebuilds', `${platform}-${arch}`);
 if (fs.existsSync(prebuilt)) copy(prebuilt, path.join(ptyOut, 'prebuilds', `${platform}-${arch}`));
+else if (!native) throw new Error(`node-pty has no prebuilt addon for ${target}`);
 for (const helper of [path.join(ptyOut, 'build', 'Release', 'spawn-helper'), path.join(ptyOut, 'prebuilds', `${platform}-${arch}`, 'spawn-helper')]) {
   if (fs.existsSync(helper)) fs.chmodSync(helper, 0o755);
 }

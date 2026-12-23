@@ -1,7 +1,11 @@
-# Builds the single executable on each platform, for that platform, and publishes them when a v* tag is pushed, with
-# their SHA-256 sums signed by the release key (foreman update checks that signature) and an attestation of where they
-# were built (gh attestation verify). Run by hand, it only builds, and leaves the archives as artifacts of the run.
-# Actions are pinned to the commit of their release.
+# Builds the single executable for each platform and publishes them when a v* tag is pushed, with their SHA-256 sums
+# signed by the release key (foreman update checks that signature) and an attestation of where they were built
+# (gh attestation verify). Run by hand, it only builds, and leaves the archives as artifacts of the run.
+#
+# Linux and Windows are built on their own runners. macOS is built on Linux, from the official macOS Node of the same
+# version, and signed ad hoc with rcodesign: macOS runners can wait many minutes in the queue. A macOS runner then
+# runs both executables, pty included, but the release does not wait for it. Actions are pinned to the commit of
+# their release.
 name: release
 run-name: release ${{ github.ref_name }}
 
@@ -19,10 +23,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # One macOS machine builds both: arm64 natively, then x64 with an x64 Node under Rosetta, since macOS machines
-          # wait longest in the queue. macos-15 rather than macos-latest: the newest image is the most in demand. When
-          # GitHub retires it, the job fails at once saying the label is not supported, and the label moves on.
-          - { runner: macos-15, arch: arm64 }
           - { runner: ubuntu-22.04, arch: x64 }
           - { runner: ubuntu-22.04-arm, arch: arm64 }
           - { runner: windows-2022, arch: x64 }
@@ -44,7 +44,6 @@ jobs:
         if: runner.os == 'Linux'
         run: npm test
       - run: npm run build
-      # The folder the build just made is named after the Node that ran it.
       - name: The executable runs and knows its version
         shell: bash
         run: |
@@ -53,35 +52,97 @@ jobs:
           [ -f "$exe.exe" ] && exe="$exe.exe"
           test "$("$exe" version)" = "$(node -p "require('./package.json').version")"
           "$exe" --help
-      - name: x64 Node, under Rosetta
-        if: runner.os == 'macOS'
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
-        with:
-          node-version: 22
-          architecture: x64
-      # Again for x64, so esbuild and node-pty take their x64 parts; dist/ keeps the arm64 build.
-      - name: npm ci (x64)
-        if: runner.os == 'macOS'
-        run: npm ci
-      - name: npm run build (x64)
-        if: runner.os == 'macOS'
-        run: npm run build
-      - name: The x64 executable runs and knows its version
-        if: runner.os == 'macOS'
-        shell: bash
-        run: |
-          dir="dist/$(node -p "'foreman-' + process.platform + '-' + process.arch")"
-          exe="$dir/foreman"
-          test "$("$exe" version)" = "$(node -p "require('./package.json').version")"
-          "$exe" --help
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: foreman-${{ runner.os }}-${{ matrix.arch }}
           path: dist/*.tar.gz*
           if-no-files-found: error
 
+  build-macos:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: 22
+      - name: The tag is the version in package.json
+        if: startsWith(github.ref, 'refs/tags/')
+        run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+      - run: npm ci
+      - name: rcodesign, checked against its published SHA-256
+        run: |
+          set -euo pipefail
+          tool="$RUNNER_TEMP/rcodesign"
+          mkdir -p "$tool"
+          curl -fsSL -o "$tool/rcodesign.tar.gz" https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign/0.29.0/apple-codesign-0.29.0-x86_64-unknown-linux-musl.tar.gz
+          echo "dbe85cedd8ee4217b64e9a0e4c2aef92ab8bcaaa41f20bde99781ff02e600002  $tool/rcodesign.tar.gz" | sha256sum -c -
+          tar -xzf "$tool/rcodesign.tar.gz" -C "$tool" --strip-components=1
+          echo "$tool" >> "$GITHUB_PATH"
+      # The blob this Node makes runs only in a Node of the same version, so the macOS Node is this one's version.
+      - name: Build from the official macOS Node, checked against nodejs.org's SHASUMS256.txt
+        run: |
+          set -euo pipefail
+          v=$(node -p process.version)
+          nodes="$RUNNER_TEMP/node"
+          mkdir -p "$nodes"
+          curl -fsSL -o "$nodes/SHASUMS256.txt" "https://nodejs.org/dist/$v/SHASUMS256.txt"
+          for arch in arm64 x64; do
+            f="node-$v-darwin-$arch.tar.gz"
+            curl -fsSL -o "$nodes/$f" "https://nodejs.org/dist/$v/$f"
+            (cd "$nodes" && grep " $f\$" SHASUMS256.txt | sha256sum -c -)
+            tar -xzf "$nodes/$f" -C "$nodes"
+            node scripts/build.js --target "darwin-$arch" --node "$nodes/node-$v-darwin-$arch/bin/node"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: foreman-macOS
+          path: dist/*.tar.gz*
+          if-no-files-found: error
+
+  # Runs the macOS executables on a Mac: the signature, Rosetta for x64, the page and a session in a real pty, with a
+  # stand-in claude. Neither the release nor the run's result waits on it.
+  check-macos:
+    needs: build-macos
+    runs-on: macos-15
+    continue-on-error: true
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: foreman-macOS
+          path: dist
+      - name: Both executables run, serve the page and start a session in a pty
+        run: |
+          set -euo pipefail
+          cd dist
+          shasum -a 256 -c foreman-darwin-*.tar.gz.sha256
+          fake="$RUNNER_TEMP/bin"
+          mkdir -p "$fake"
+          cat > "$fake/claude" <<'EOF'
+          #!/bin/sh
+          echo "on $(uname -m) with $(tty)" > "$FAKE_MARK"
+          exec sleep 20
+          EOF
+          chmod +x "$fake/claude"
+          for arch in arm64 x64; do
+            dir="$RUNNER_TEMP/$arch"
+            mkdir -p "$dir/home" "$dir/work"
+            tar -xzf "foreman-darwin-$arch.tar.gz" -C "$dir" --strip-components=1
+            codesign --verify --verbose=1 "$dir/foreman"
+            "$dir/foreman" version
+            export FOREMAN_HOME="$dir/home" FOREMAN_PORT=7499 FOREMAN_PIPE="$dir/pipe" FAKE_MARK="$dir/mark"
+            PATH="$fake:/usr/bin:/bin" "$dir/foreman" start > "$dir/server.log" 2>&1 &
+            for _ in $(seq 1 40); do curl -fs http://127.0.0.1:7499/api/sessions > /dev/null && break; sleep 0.25; done
+            curl -fs -o /dev/null http://127.0.0.1:7499/vendor/xterm.js
+            curl -fs -X POST -H 'content-type: application/json' -d "{\"cwd\":\"$dir/work\",\"cols\":80,\"rows\":24}" http://127.0.0.1:7499/api/sessions > /dev/null
+            for _ in $(seq 1 40); do [ -s "$FAKE_MARK" ] && break; sleep 0.25; done
+            cat "$FAKE_MARK" || { cat "$dir/server.log"; exit 1; }
+            "$dir/foreman" stop --all
+          done
+
   release:
-    needs: build
+    needs: [build, build-macos]
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     permissions:
