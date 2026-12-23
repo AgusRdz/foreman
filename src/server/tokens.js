@@ -11,17 +11,27 @@ export const contextWindowOf = (model) => (typeof model === 'string' && !LONG_WI
 
 const count = (n) => (Number.isFinite(n) && n > 0 ? n : 0);
 
-const emptyTotals = () => ({ offset: 0, ids: new Set(), input: 0, output: 0, cacheRead: 0, cacheCreation: 0, context: null, model: null });
+const emptyTotals = () => ({ offset: 0, ids: new Set(), input: 0, output: 0, cacheRead: 0, cacheCreation: 0, context: null, model: null, customTitle: null, aiTitle: null });
+
+// /rename writes a custom-title entry and Claude Code names a session on its own with ai-title; the latest of each counts.
+const TITLES = { 'custom-title': 'customTitle', 'ai-title': 'aiTitle' };
+
+function addTitle(totals, entry) {
+  const field = TITLES[entry.type];
+  if (typeof entry[field] === 'string') totals[field] = entry[field];
+}
 
 // A transcript repeats an assistant message once per content block with the same usage, so each id counts once.
 function addLine(totals, line) {
-  if (!line.includes('"usage"')) return;
+  const titled = line.includes('"custom-title"') || line.includes('"ai-title"');
+  if (!titled && !line.includes('"usage"')) return;
   let entry;
   try {
     entry = JSON.parse(line);
   } catch {
     return;
   }
+  if (TITLES[entry?.type]) return addTitle(totals, entry);
   const message = entry?.message;
   const usage = message?.usage;
   if (entry.type !== 'assistant' || !usage || typeof message.id !== 'string' || message.model === '<synthetic>' || totals.ids.has(message.id)) return;
@@ -77,8 +87,8 @@ const viewOf = (t, subagents) => {
 };
 
 // Token counts of every live session, read from its transcript with no tokens spent. A transcript that cannot be read
-// is left out: the page shows nothing for it.
-export function createTokenMeter({ getSessions, chunkSize = CHUNK }) {
+// is left out: the page shows nothing for it. The titles found on the way go to onTitles, the session's own, not its subagents'.
+export function createTokenMeter({ getSessions, onTitles = () => {}, chunkSize = CHUNK }) {
   const files = new Map();
   const queues = new Map();
 
@@ -103,6 +113,7 @@ export function createTokenMeter({ getSessions, chunkSize = CHUNK }) {
       await Promise.all(live.map(async (s) => {
         try {
           const totals = await track(s.transcript);
+          onTitles(s.id, { customTitle: totals.customTitle, aiTitle: totals.aiTitle });
           if (totals.context !== null) out[s.id] = viewOf(totals, await Promise.all(subagents.get(s.id).map(track)));
         } catch {
           // no transcript yet, or not readable: nothing to show

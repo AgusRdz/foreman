@@ -132,6 +132,7 @@ body.sidebar-collapsed .work { grid-template-columns: 56px minmax(0, 1fr); }
 .session.waiting { border-color: var(--waiting); }
 .session .title { display: flex; align-items: baseline; gap: 8px; font-weight: 700; }
 .session .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.session .name-input { flex: 1; min-width: 0; font-weight: 700; }
 .session .pos { flex: none; color: var(--muted); font-size: 11px; font-weight: 400; }
 .session .sub { display: flex; gap: 8px; margin-top: 3px; color: var(--muted); font-size: 12px; }
 .session .repo { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -43,6 +43,7 @@ buttons.
 | `Alt+J` | select the next session waiting for you |
 | `Shift+Enter` | in the terminal, a line break instead of sending the prompt |
 | `Alt+S` | collapse or expand the sidebar |
+| `F2` | on a card in the sidebar, rename that session |
 | `/` | in the Inbox, focus the filter box |
 | `j` / `k`, `Enter`, `o` | in the Inbox, move, run the first action (or show its session), open in the browser |
 | `s` / `r` | in the Inbox, snooze a review request, refresh |
@@ -64,6 +65,12 @@ and resumes it) and **Kill**, which both ask first, or **Resume** and **Dismiss*
 the folder it runs in, the context line (`Context 131.8k of 1M (13%) · 2.5k out · model`), what the session asks while
 it waits for you, and your last prompt, over the terminal. The window is 1M tokens for current models and 200K for Haiku
 and the generations before 4.6, or when the model id ends in `[1m]`.
+
+`F2` on a card in the sidebar renames it there: `Enter` saves, `Esc` or leaving the field cancels, and an empty name goes
+back to the generated title. A `/rename` typed in the session names it here too, read from its transcript, and the
+later of the two wins: a name given here stays until the next `/rename`. A plain session with no name shows the title
+Claude Code gave the conversation; one started by an action keeps its action and number. A session started outside
+foreman can be renamed while it runs, but that name is forgotten when foreman restarts, unless it came from `/rename`.
 
 The context numbers read the session's transcript file in `~/.claude/projects`, only the bytes added since the last look,
 every ten seconds while the page is visible. A transcript that is missing or unreadable shows nothing. The last prompt is

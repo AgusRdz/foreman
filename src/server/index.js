@@ -85,7 +85,7 @@ const manager = createSessionManager({
   running: () => runningSessions(path.join(os.homedir(), '.claude', 'sessions')),
 });
 const changes = createChanges({ getSessions: () => manager.list() });
-const tokens = createTokenMeter({ getSessions: () => manager.list() });
+const tokens = createTokenMeter({ getSessions: () => manager.list(), onTitles: (id, titles) => manager.adoptTitles(id, titles) });
 const settingsFile = path.join(os.homedir(), '.claude', 'settings.json');
 const hookScript = path.join(root, 'hook', 'foreman-hook.js');
 const doctor = createDoctor({

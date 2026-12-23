@@ -61,6 +61,7 @@ const labelOf = (actions, id) => actions.find((a) => a.id === id)?.label || id;
 
 export function cardTitle(s, actions) {
   if (s.name) return s.name;
+  if (!s.action && s.aiTitle) return s.aiTitle;
   if (s.external) return repoName(s);
   if (!s.action) return 'plain session';
   return `${s.key ? `#${s.key} \u00b7 ` : ''}${labelOf(actions, s.action)}`;

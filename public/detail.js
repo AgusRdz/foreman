@@ -21,9 +21,10 @@ export function createDetail(root, { onRename, onRestart, onKill, onDismiss, onP
   function commands() {
     const s = last.session;
     const park = isLive(s) ? [s.parked ? { label: 'Unpark', run: () => onUnpark(s) } : { label: 'Park', run: edit('park') }] : [];
-    if (s.external) return park;
+    const rename = { label: 'Rename', run: edit('name') };
+    if (s.external) return [rename, ...park];
     return [
-      { label: 'Rename', run: edit('name') },
+      rename,
       ...park,
       ...(isLive(s)
         ? [{ label: 'Restart', run: ask('restart') }, { label: 'Kill', run: ask('kill') }]

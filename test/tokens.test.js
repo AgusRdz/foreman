@@ -96,6 +96,22 @@ test('lines that are not usage entries, are broken, or come from a synthetic mod
   assert.equal((await meter.read()).s1.output, 2);
 });
 
+test('the latest /rename title and the latest title claude gave are passed on, also before any usage, and never from a subagent', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'foreman-tok-'));
+  const file = path.join(dir, 's.jsonl');
+  const seen = [];
+  const meter = createTokenMeter({ getSessions: () => [{ id: 's1', state: 'working', transcript: file }], onTitles: (id, titles) => seen.push([id, titles]) });
+  const title = (type, field, text) => `${JSON.stringify({ type, [field]: text, sessionId: 's1' })}\n`;
+  fs.appendFileSync(file, title('ai-title', 'aiTitle', 'Fix the login') + title('custom-title', 'customTitle', 'Billing'));
+  assert.deepEqual(await meter.read(), {});
+  assert.deepEqual(seen.at(-1), ['s1', { customTitle: 'Billing', aiTitle: 'Fix the login' }]);
+  fs.appendFileSync(file, title('custom-title', 'customTitle', 'Billing v2') + title('custom-title', 'customTitle', 7) + '{"type":"ai-title","aiTitle":\n');
+  fs.mkdirSync(path.join(dir, 's', 'subagents'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 's', 'subagents', 'a.jsonl'), title('custom-title', 'customTitle', 'from a subagent'));
+  await meter.read();
+  assert.deepEqual(seen.at(-1), ['s1', { customTitle: 'Billing v2', aiTitle: 'Fix the login' }]);
+});
+
 test('a missing, unreadable or unknown transcript shows nothing and never throws; so does an ended session', async () => {
   const { meter, sessions, dir, file, add } = setup();
   assert.deepEqual(await meter.read(), {});

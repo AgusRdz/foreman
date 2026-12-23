@@ -182,8 +182,9 @@ function terminalSize() {
 
 // ---- views -------------------------------------------------------------------------------------------------------
 
+const rename = guard((s, name) => api('POST', `/api/sessions/${s.id}/rename`, { name }));
 const detail = createDetail($('detail-card'), {
-  onRename: guard((s, name) => api('POST', `/api/sessions/${s.id}/rename`, { name })),
+  onRename: rename,
   onKill: guard((s) => api('POST', `/api/sessions/${s.id}/kill`, {})),
   onDismiss: guard(async (s) => {
     await api('POST', `/api/sessions/${s.id}/dismiss`, {});
@@ -308,7 +309,7 @@ function renderAll() {
   seen.look(view === 'session' ? selectedId : null, sessions);
   renderPills();
   renderSessions({ kindsRoot: $('kinds'), cardsRoot: $('cards') }, {
-    sessions, actions: config.actions, tokens, selectedId: view === 'session' ? selectedId : null, kind, hasNews: (s) => hasNews(s, seen.of(s.id)), onKind: (id) => { kind = id; renderAll(); }, onSelect: select,
+    sessions, actions: config.actions, tokens, selectedId: view === 'session' ? selectedId : null, kind, hasNews: (s) => hasNews(s, seen.of(s.id)), onKind: (id) => { kind = id; renderAll(); }, onSelect: select, onRename: rename,
   });
   const session = sessions.find((s) => s.id === selectedId);
   if (view === 'session' && session) detail.render(session, config.actions, tokens, sinceLooked(session, seen.of(session.id)));

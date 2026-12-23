@@ -154,6 +154,48 @@ test('rename refuses a name over 80 characters, a non-string and an unknown sess
   assert.equal(manager.list()[0].name, 'x'.repeat(80));
 });
 
+test('a /rename in the session names it once, so a later rename here holds until the next /rename', async () => {
+  const { dir, manager, changes } = setup();
+  const { id } = await manager.create({ cwd: dir });
+  manager.adoptTitles(id, { customTitle: '  Billing\nfix ', aiTitle: null });
+  assert.equal(manager.list()[0].title, 'Billing fix');
+  await manager.rename(id, 'Mine');
+  manager.adoptTitles(id, { customTitle: 'Billing\nfix', aiTitle: null });
+  assert.equal(manager.list()[0].name, 'Mine');
+  await manager.rename(id, '');
+  manager.adoptTitles(id, { customTitle: 'Billing fix', aiTitle: null });
+  assert.equal(manager.list()[0].name, undefined);
+  manager.adoptTitles(id, { customTitle: 'x'.repeat(90), aiTitle: null });
+  assert.equal(manager.list()[0].name, 'x'.repeat(80));
+  const before = changes.length;
+  manager.adoptTitles(id, { customTitle: 'x'.repeat(90), aiTitle: null });
+  manager.adoptTitles('ghost', { customTitle: 'y', aiTitle: 'z' });
+  assert.equal(changes.length, before);
+});
+
+test('the title claude gave stands in for a plain session without a name, but not for an action or a name', async () => {
+  const { dir, manager } = setup();
+  const plain = await manager.create({ cwd: dir, prompt: 'hello' });
+  manager.adoptTitles(plain.id, { customTitle: null, aiTitle: 'Fix the login' });
+  const action = await manager.launchAction({ action: 'review', item: ITEM, repo: dir });
+  manager.adoptTitles(action.id, { customTitle: null, aiTitle: 'Review widgets' });
+  const titles = Object.fromEntries(manager.list().map((s) => [s.id, s.title]));
+  assert.equal(titles[plain.id], 'Fix the login');
+  assert.equal(titles[action.id], 'review #42: octo/widgets');
+  await manager.rename(plain.id, 'Mine');
+  assert.equal(manager.list().find((s) => s.id === plain.id).title, 'Mine');
+});
+
+test('a session outside foreman can be renamed and named by /rename while it lives', async () => {
+  const { dir, manager } = setup();
+  manager.hook({ session: 'out', event: 'Stop', external: true, cwd: dir });
+  await manager.rename('out', 'Elsewhere');
+  assert.equal(manager.list()[0].title, 'Elsewhere');
+  manager.adoptTitles('out', { customTitle: 'Renamed there', aiTitle: null });
+  assert.equal(manager.list()[0].name, 'Renamed there');
+  assert.ok(!fs.existsSync(path.join(dir, 'sessions.json')));
+});
+
 test('a session can be named when it is created or launched, and an overlong name refuses the launch and leaves nothing behind', async () => {
   const { dir, manager } = setup();
   const plain = await manager.create({ cwd: dir, name: ' Spike ' });

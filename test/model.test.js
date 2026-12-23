@@ -63,6 +63,10 @@ test('a card is titled by the name the user gave, else the number and action lab
   assert.equal(cardTitle(sess('a', { action: 'fix' }), ACTION_LABELS), 'Fix');
   assert.equal(cardTitle(sess('a', { action: 'gone', key: '7' }), ACTION_LABELS), '#7 \u00b7 gone');
   assert.equal(cardTitle(sess('a', { prompt: 'hello' }), ACTION_LABELS), 'plain session');
+  assert.equal(cardTitle(sess('a', { aiTitle: 'Fix the login' }), ACTION_LABELS), 'Fix the login');
+  assert.equal(cardTitle(sess('a', { aiTitle: 'Fix the login', external: true }), ACTION_LABELS), 'Fix the login');
+  assert.equal(cardTitle(sess('a', { aiTitle: 'Fix the login', name: 'Billing' }), ACTION_LABELS), 'Billing');
+  assert.equal(cardTitle(sess('a', { aiTitle: 'Review it', action: 'review', key: '42' }), ACTION_LABELS), '#42 · Review');
 });
 
 test('the repo folder name comes from either kind of separator', () => {

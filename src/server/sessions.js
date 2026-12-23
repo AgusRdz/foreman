@@ -42,6 +42,9 @@ function cleanName(name) {
   return trimmed;
 }
 
+// A transcript is written by claude, not typed here, so it is made one line and cut instead of refused.
+const transcriptTitle = (text) => (typeof text === 'string' ? text.replace(/[\s\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, NAME_MAX) : '');
+
 const isLive = (s) => s.state !== 'ended';
 const samePath = (a, b) => (process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b);
 
@@ -54,6 +57,7 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
   function titleOf(s) {
     if (s.name) return s.name;
     if (s.action) return `${s.action}${s.key ? ` #${s.key}` : ''}: ${s.repo}`;
+    if (s.aiTitle) return s.aiTitle;
     return s.prompt ? `${path.basename(s.cwd)}: ${s.prompt.slice(0, TITLE_PROMPT_MAX)}` : path.basename(s.cwd);
   }
   const view = (s) => ({ ...s, title: titleOf(s) });
@@ -196,10 +200,24 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
     },
 
     async rename(id, name) {
-      if (!registry.get(id)) throw fail(404, 'unknown session');
+      if (!find(id)) throw fail(404, 'unknown session');
       const clean = cleanName(name);
       if (clean === undefined) throw fail(400, 'name must be text');
       patch(id, { name: clean || undefined });
+    },
+
+    // A /rename typed in the session names it here too, but only once: a name given here afterwards is not undone until
+    // the next /rename. claudeName remembers the last one taken.
+    adoptTitles(id, { customTitle, aiTitle }) {
+      const session = find(id);
+      if (!session) return;
+      const custom = transcriptTitle(customTitle);
+      const ai = transcriptTitle(aiTitle);
+      const fields = {
+        ...(custom && custom !== session.claudeName && { name: custom, claudeName: custom }),
+        ...(ai && ai !== session.aiTitle && { aiTitle: ai }),
+      };
+      if (Object.keys(fields).length) patch(id, fields);
     },
 
     async kill(id) {
