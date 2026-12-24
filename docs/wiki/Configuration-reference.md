@@ -36,6 +36,10 @@ hand while foreman runs; a value foreman cannot use is refused with the reason.
 | `terminal.writingTools` | `false` | the system's writing and dictation tools in the terminal |
 | `showExternalSessions` | `true` | list sessions started outside foreman |
 | `desktopSessions` | `4` | sessions a desktop holds, 1 to 16 |
+| `dismissEnded` | `null` | minutes after which a session that ended with `exit` or Kill leaves the list, 0 to 1440; `null` keeps it |
+| `cleanup.sessionTemp` | `false` | remove Claude's temp files of a session when it is dismissed |
+| `cleanup.worktreeBranches` | `false` | delete a worktree's branch when you remove the worktree |
+| `cleanup.serverLogs` | `false` | keep the server's logs under 5 MB |
 | `updates.check` | `true` | check GitHub for a newer release, at start and every 12 hours |
 | `port` | `7430` | 1024 to 65535 |
 
@@ -67,7 +71,7 @@ Everything is under `~/.foreman`, or `FOREMAN_HOME`:
 | `pastes/` | images pasted into a terminal; the next paste deletes those older than a day |
 | `host.token` | the secret the server uses to talk to the pty-host |
 | `server.pid` | the running server |
-| `server.out.log`, `server.err.log` | output of an autostarted server |
+| `server.out.log`, `server.err.log` | output of an autostarted server; with `cleanup.serverLogs`, the part before 5 MB is in `.1` |
 | `notifier/` | foreman's notifier app for macOS, built on this Mac |
 | `update.log` | output of an update started from the page |
 | `bin/` | the installed release; replaced by `foreman update` |

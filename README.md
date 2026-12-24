@@ -29,12 +29,18 @@ foreman runs on your machine only, on `127.0.0.1`, under your own `claude`, `gh`
 - **Know when you are needed.** One notification when a session waits for you, a sound if you like, a count on the app
   icon, and `Alt+J` to jump to the next one waiting.
 - **Desktops.** Up to 16 sessions side by side, each in its own terminal, on up to nine desktops.
-- **Your pull requests as an inbox.** GitHub and GitLab review requests and your own, with buttons that start a session
-  on one: a review, a fix, whatever your actions say.
+- **Your pull requests as an inbox.** GitHub and GitLab review requests, your own, and the issues assigned to you, with
+  buttons that start a session on one: a review, a fix, whatever your actions say. An action's prompt can be a Claude
+  Code skill, such as `/review-pr {url}`.
 - **Actions, schedules and auto-review.** Named prompts that start a session, on demand or on a cron schedule, and
   reviews that start by themselves when a pull request is ready, each with the model, effort and permission mode you
   choose.
-- **Worktrees** for sessions that need a checkout of their own, and a **Changes** tab with what each session did.
+- **Worktrees** for sessions that need a checkout of their own, removed from Settings when nothing in them would be
+  lost, and a **Changes** tab with what each session did.
+- **The images you paste** as thumbnails beside a session's tabs, larger when you point at one or at an `[Image #N]` in
+  the terminal.
+- **Tidy by choice.** Sessions that end with `exit` or Kill can leave the list by themselves, and Settings can clear what
+  a dismissed session left in Claude's temp folder, a removed worktree's branch and old server logs.
 - **Sessions survive restarts.** They live in their own process, through a server restart and an update, and foreman
   tells you when a new release is out and installs it in one click.
 - **Yours to shape.** Twelve themes or your own, terminal fonts installed in one click, ligatures, your own sounds, and
@@ -98,7 +104,8 @@ scoop bucket add foreman https://github.com/AgusRdz/foreman; scoop install forem
 foreman install-hooks && foreman install-autostart
 ```
 
-The full name `agusrdz/foreman/foreman` matters: Homebrew's own `foreman` is another tool.
+The full name `agusrdz/foreman/foreman` matters: Homebrew's own `foreman` is another tool. When a release listens to
+more of Claude Code's hooks, the header says so, and **Install hooks** in Settings, Integrations adds them.
 
 **WSL**: see [Getting started](https://github.com/AgusRdz/foreman/wiki/Getting-started).
 
