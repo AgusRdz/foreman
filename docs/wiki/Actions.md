@@ -23,5 +23,16 @@ An action with no placeholders, or with only `{key}`, can also start from New se
 - **Isolated**: the session runs in its own git worktree, named after the action and the number, so several reviews of
   one repository can run at once. A non-isolated action waits until the repository has no other live session.
 - **Folder**: the action always opens there, also from the Inbox (even with no local clone) and from schedules.
+- **Model**, **Effort** and **Permission mode**: how `claude` starts, wherever the action starts: Inbox, New session,
+  schedules and auto-review. Default leaves each to Claude Code.
+
+| Option | In `config.json` | Flag | Values |
+| - | - | - | - |
+| Model | `model` | `--model` | `fable`, `opus`, `sonnet`, `haiku` or any model name |
+| Effort | `effort` | `--effort` | `low`, `medium`, `high`, `xhigh`, `max` |
+| Permission mode | `permissionMode` | `--permission-mode` | `manual`, `acceptEdits`, `plan`, `auto`, `dontAsk` |
+
+`dontAsk` denies what is not already allowed instead of asking, which suits schedules and auto-review: nothing waits on a
+question nobody will answer. `bypassPermissions` is not offered, and a `config.json` that has it is refused.
 
 An action that applies to review requests can be the one [auto-review](Auto-review.md) runs.

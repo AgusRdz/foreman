@@ -32,7 +32,8 @@ foreman runs on your machine only, on `127.0.0.1`, under your own `claude`, `gh`
 - **Your pull requests as an inbox.** GitHub and GitLab review requests and your own, with buttons that start a session
   on one: a review, a fix, whatever your actions say.
 - **Actions, schedules and auto-review.** Named prompts that start a session, on demand or on a cron schedule, and
-  reviews that start by themselves when a pull request is ready.
+  reviews that start by themselves when a pull request is ready, each with the model, effort and permission mode you
+  choose.
 - **Worktrees** for sessions that need a checkout of their own, and a **Changes** tab with what each session did.
 - **Sessions survive restarts.** They live in their own process, through a server restart and an update, and foreman
   tells you when a new release is out and installs it in one click.

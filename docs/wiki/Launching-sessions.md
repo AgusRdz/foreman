@@ -11,6 +11,8 @@
 2. Pick **Plain session**, or an [action](Actions.md) that needs no inbox item. An action whose prompt uses only `{key}`
    asks for the number.
 3. Optionally, give the session a name.
+4. Optionally, open **Options** to choose the model, effort and permission mode of this launch. They start from those of
+   the [action](Actions.md#options), or from Claude Code's defaults, and choosing another action starts them again.
 
 The box under it shows the command that will start. The star on a repository adds it to **Favorites**, the tab the dialog
 then opens on. In the filter box, up and down move, `Enter` chooses, and left and right switch tabs while it is empty.
@@ -58,6 +60,8 @@ folder it was started from. The list needs git 2.36 or later.
 
 Resuming an ended session starts `claude --resume` in the directory the session really ran in, which for an isolated
 action is a worktree, and falls back to the folder it was started from if that is gone.
+It passes the model, effort and permission mode the session was launched with again, so one changed later in the
+terminal, with `/model` for example, goes back to what it was.
 
 ## The plan, not the API
 
