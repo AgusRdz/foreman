@@ -2,6 +2,9 @@ services:
   dev:
     build: .
     working_dir: /app
+    # Kept running by make up, so make shell, test and build go into it.
+    command: sleep infinity
+    init: true
     volumes:
       - .:/app
       # Linux builds of node-pty stay in the container, apart from any the host has.

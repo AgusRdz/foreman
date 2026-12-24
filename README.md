@@ -333,17 +333,22 @@ with `FOREMAN_HOME` and `FOREMAN_PORT` gives you a second, separate foreman.
 ## Development
 
 Node can stay off the host: the `Makefile` runs it in the `dev` container from `docker-compose.yml`, which keeps its
-own Linux `node_modules` in a volume and installs them on first use.
+own Linux `node_modules` in a volume.
 
 ```sh
-make test               # npm test in the container
-make npm CMD="install"  # any npm command; make npx CMD="..." for npx
-make shell              # a shell in the container
-make build              # the Linux release of this machine's architecture, in dist/
+make install       # builds the container and installs the dependencies
+make up            # starts the container; make down stops it
+make shell         # a shell in the container
+make logs          # the container's output
+make test          # the tests
+make build         # the Linux release of this machine's architecture, in dist/
+make build-macos   # both macOS releases, built on Linux as the release workflow does, in dist/
+make uninstall     # removes the container, its image and its volumes
 ```
 
-`make npm` refuses the scripts that run foreman (`start`, `stop`, `install-hooks`, `doctor` and the autostart ones):
-foreman starts `claude` and receives its hooks, so it has to run on the host. With Node on the host, `npm install` and
+The container only holds Node: foreman starts `claude` and receives its hooks, so it runs on the host, from a release
+or with Node there. `make npm CMD="..."` and `make npx CMD="..."` pass a command on, for a shell function that sends
+npm to make, and refuse the scripts that would run foreman in the container. With Node on the host, `npm install` and
 `npm test` work as well.
 
 Tests use `node --test` and synthetic fixtures only; the frontend is plain modules with no build step.
