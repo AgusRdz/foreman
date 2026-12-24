@@ -36,7 +36,7 @@ For readable text, aim for 4.5:1 or more: `--text`, `--muted` and `--accent` on 
 
 ## Terminal fonts
 
-Settings, Sessions sets the terminal's font, its size (8 to 32) and its line height (1 to 2). The font is any font
+Settings, Appearance sets the terminal's font, its size (8 to 32) and its line height (1 to 2). The font is any font
 installed on the computer, written as in CSS, such as `"JetBrains Mono", monospace`; empty is the default.
 
 **Fonts for the terminal** lists four free monospaced fonts, each with whether it is installed:
@@ -57,3 +57,9 @@ before writing anything, and installs it for your user only:
 
 **Use** puts the font in the Font box; Save applies it. A browser may need a restart to see a font installed while it
 was open.
+
+### Ligatures
+
+Fonts such as these four draw `=>`, `!=`, `===` or `->` as one symbol. The terminal shows these ligatures by default;
+**Ligatures**, under the font, turns them off, for seeing each character as typed. Two limits, as in other terminals: a
+ligature does not span a change of color, and the cursor on one covers half of it.

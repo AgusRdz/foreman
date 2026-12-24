@@ -114,9 +114,11 @@ export function createTerminal(host, { onInput, onResize, onError }) {
     },
     focus: () => term.focus(),
     paint() { term.options.theme = readTermTheme(); },
-    // The terminal part of the config: its font, and whether writing tools may offer themselves.
-    setOptions({ fontFamily, fontSize, lineHeight, writingTools: tools }) {
+    // The terminal part of the config: its font, ligatures, and whether writing tools may offer themselves. The browser
+    // draws ligatures itself, from runs of text in one style, so turning them off is a class for the stylesheet.
+    setOptions({ fontFamily, fontSize, lineHeight, ligatures, writingTools: tools }) {
       Object.assign(term.options, { fontFamily: fontFamily || defaultFont, fontSize, lineHeight });
+      host.classList.toggle('no-ligatures', ligatures === false);
       writingTools(tools === true);
       refit();
     },

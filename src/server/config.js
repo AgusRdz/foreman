@@ -34,7 +34,7 @@ export const defaultConfig = () => ({
   },
   theme: { mode: 'system', light: 'light', dark: 'dark' },
   notifications: { system: true, sound: true, waitingSound: 'nudge', doneSound: 'settle' },
-  terminal: { fontFamily: '', fontSize: 14, lineHeight: 1, writingTools: false },
+  terminal: { fontFamily: '', fontSize: 14, lineHeight: 1, ligatures: true, writingTools: false },
   showExternalSessions: true,
   desktopSessions: 4,
 });
@@ -199,7 +199,7 @@ function validateTerminal(raw = {}) {
   const { fontFamily = '', fontSize = 14, lineHeight = 1 } = raw;
   if (typeof fontFamily !== 'string' || fontFamily.length > FONT_MAX) throw fail(`terminal.fontFamily must be a list of fonts, up to ${FONT_MAX} characters`);
   if (typeof lineHeight !== 'number' || !(lineHeight >= 1 && lineHeight <= 2)) throw fail('terminal.lineHeight must be a number from 1 to 2');
-  return { fontFamily: fontFamily.trim(), fontSize: whole(fontSize, 'terminal.fontSize', 14, 8, 32), lineHeight, writingTools: flag(raw.writingTools, 'terminal.writingTools', false) };
+  return { fontFamily: fontFamily.trim(), fontSize: whole(fontSize, 'terminal.fontSize', 14, 8, 32), lineHeight, ligatures: flag(raw.ligatures, 'terminal.ligatures', true), writingTools: flag(raw.writingTools, 'terminal.writingTools', false) };
 }
 
 function validateNotifications(raw = {}) {

@@ -397,3 +397,4 @@ kbd { padding: 0 5px; border: 1px solid var(--line); border-radius: 4px; font-si
 .fonts { display: flex; flex-direction: column; gap: 6px; }
 .font-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .font-row .font-name { flex: 1; min-width: 160px; font-size: 15px; }
+.no-ligatures .xterm-rows { font-variant-ligatures: none; font-feature-settings: "calt" 0, "liga" 0; }

@@ -24,7 +24,7 @@ test('a full config round trips and unknown fields are dropped from the output',
   assert.deepEqual(validateConfig(input), {
     port: 7500, roots: [abs], actions: [action()],
     inbox: { github: { enabled: true }, gitlab: { enabled: true, host: 'git.example.org' }, pollMinutes: 10, activeHours: null },
-    schedules: [], autoReview: defaultConfig().autoReview, notifications: defaultConfig().notifications, terminal: { fontFamily: '', fontSize: 14, lineHeight: 1, writingTools: false }, showExternalSessions: true, desktopSessions: 4, theme: { mode: 'system', light: 'light', dark: 'dark' },
+    schedules: [], autoReview: defaultConfig().autoReview, notifications: defaultConfig().notifications, terminal: { fontFamily: '', fontSize: 14, lineHeight: 1, ligatures: true, writingTools: false }, showExternalSessions: true, desktopSessions: 4, theme: { mode: 'system', light: 'light', dark: 'dark' },
   });
 });
 
@@ -59,7 +59,9 @@ test('the inbox may refresh only in some hours, checked like those of auto-revie
 });
 
 test('the terminal font, size and line height are checked', () => {
-  assert.deepEqual(validateConfig({ terminal: { fontFamily: ' "Fira Code" ', fontSize: 12, lineHeight: 1.25 } }).terminal, { fontFamily: '"Fira Code"', fontSize: 12, lineHeight: 1.25, writingTools: false });
+  assert.deepEqual(validateConfig({ terminal: { fontFamily: ' "Fira Code" ', fontSize: 12, lineHeight: 1.25 } }).terminal, { fontFamily: '"Fira Code"', fontSize: 12, lineHeight: 1.25, ligatures: true, writingTools: false });
+  assert.equal(validateConfig({ terminal: { ligatures: false } }).terminal.ligatures, false);
+  bad({ terminal: { ligatures: 1 } }, /terminal.ligatures/);
   assert.equal(validateConfig({ terminal: { writingTools: true } }).terminal.writingTools, true);
   bad({ terminal: { writingTools: 'yes' } }, /terminal.writingTools/);
   bad({ terminal: { fontSize: 40 } }, /terminal\.fontSize/);

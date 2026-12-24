@@ -218,12 +218,14 @@ changed elsewhere asks you to reload first.
   or Paper White; Dark, Dusk, or Harmonia Dark, Moonlit, Aurora, Noir, Dark High Contrast or OLED True Black; or [your
   own](#custom-themes). The Harmonia ones come from [harmonia-terminal](https://github.com/AgusRdz/harmonia-terminal),
   ANSI colors included, and every theme keeps text, buttons, pills and the terminal at 4.5:1 or more. It applies at once,
-  terminal included; Save keeps it. A config that names Paper, a theme foreman had before, gets Paper White.
-- **Sessions**: the terminal's font, size and line height, whether sessions started outside foreman are listed, and how
-  many sessions one desktop holds. **Fonts for the terminal** lists Cascadia Code, Fira Code, JetBrains Mono and Victor
-  Mono: **Install** downloads one that is missing, from a pinned commit of Google Fonts, checks its SHA-256 and installs
-  it for your user only (`~/Library/Fonts`, `~/.local/share/fonts` or your own Windows fonts), and **Use** puts it in the
-  Font box. The system's writing and dictation tools are off in the terminal, so their button does not sit at the
+  terminal included; Save keeps it. A config that names Paper, a theme foreman had before, gets Paper White. Under it,
+  the terminal's font, size and line height, and its ligatures (`=>` and `!=` drawn as one symbol, in fonts that have
+  them; on by default), which apply when you save. **Fonts for the terminal** lists Cascadia Code, Fira Code, JetBrains
+  Mono and Victor Mono: **Install** downloads one that is missing, from a pinned commit of Google Fonts, checks its
+  SHA-256 and installs it for your user only (`~/Library/Fonts`, `~/.local/share/fonts` or your own Windows fonts), and
+  **Use** puts it in the Font box.
+- **Sessions**: whether sessions started outside foreman are listed, and how many sessions one desktop holds. The
+  system's writing and dictation tools are off in the terminal, so their button does not sit at the
   cursor; a switch turns them on, for dictating a prompt to Claude. **Quit foreman** stops the server from the page: closing the window does not, and leaves
   your sessions and their notifications going. **Quit and end every session** also stops the pty-host, after asking;
   each conversation can be resumed later. Both are in the palette too. After a quit, foreman starts again with

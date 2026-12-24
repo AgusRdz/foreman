@@ -183,7 +183,7 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
       const picked = draft.theme[scheme];
       return all.some(([id]) => id === picked) ? all : [...all, [picked, `${picked} (not found: the plain one is used)`]];
     };
-    return panel('Appearance', 'Applies at once; Save keeps it.',
+    return el('div', {}, panel('Appearance', 'Applies at once; Save keeps it.',
       field('Mode', select([['system', 'Follow the system'], ['light', 'Light'], ['dark', 'Dark']], draft.theme.mode, set('mode'))),
       el('div', { class: 'row' },
         field('Light theme', select(choices(LIGHT, 'light'), draft.theme.light, set('light'))),
@@ -191,23 +191,26 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
       el('p', { class: 'muted' }, 'Your own themes go in ', el('code', {}, own.folder), ', one file each. Start from the ',
         el('a', { href: '/theme-template.css', download: 'my-theme.css' }, 'template'), '.'),
       own.themes.filter((t) => t.problem).map((t) => el('p', { class: 'status-error' }, `${t.id}.css is not offered: ${t.problem}.`)),
-      el('button', { type: 'button', class: 'btn', onclick: () => readThemes().catch((err) => say(err.message, 'error')) }, 'Look for new themes'));
-  }
-
-  const sessionsTab = () => el('div', {},
+      el('button', { type: 'button', class: 'btn', onclick: () => readThemes().catch((err) => say(err.message, 'error')) }, 'Look for new themes')),
     panel('Terminal', 'Applies to every session when you save.',
       field('Font', text(() => draft.terminal.fontFamily, (v) => { draft.terminal.fontFamily = v; }, { placeholder: '"JetBrains Mono", monospace' }), 'A font installed on this computer; empty for the default.'),
       el('div', { class: 'row' },
         field('Size (8 to 32)', number(() => draft.terminal.fontSize, (v) => { draft.terminal.fontSize = v; }, { min: 8, max: 32 })),
         field('Line height (1 to 2)', number(() => draft.terminal.lineHeight, (v) => { draft.terminal.lineHeight = v; }, { min: 1, max: 2, step: 0.05 }))),
-      check('Writing and dictation tools of the system in the terminal', () => draft.terminal.writingTools, (on) => { draft.terminal.writingTools = on; }),
-      el('p', { class: 'muted' }, 'Off by default, so their button does not sit at the cursor; on, it offers dictation, for saying a prompt to Claude instead of typing it.')),
+      check('Ligatures, such as => and != drawn as one symbol, in fonts that have them', () => draft.terminal.ligatures, (on) => { draft.terminal.ligatures = on; })),
     panel('Fonts for the terminal', 'Free monospaced fonts, installed for your user only, each checked against its SHA-256. Use puts it in the Font box above.',
       el('div', { class: 'fonts' }, fonts.map((f) => el('div', { class: 'font-row' },
         el('span', { class: 'font-name', style: `font-family: "${f.family}", monospace` }, f.family),
         el('span', { class: 'muted' }, f.installed ? 'installed' : 'not installed'),
         !f.installed && el('button', { type: 'button', class: 'btn sm', disabled: installing.has(f.id), onclick: () => installFont(f) }, installing.has(f.id) ? 'Installing\u2026' : 'Install'),
-        el('button', { type: 'button', class: 'btn sm', onclick: () => { draft.terminal.fontFamily = `"${f.family}", monospace`; render(); } }, 'Use'))))),
+        el('button', { type: 'button', class: 'btn sm', onclick: () => { draft.terminal.fontFamily = `"${f.family}", monospace`; render(); } }, 'Use'))))));
+  }
+
+
+  const sessionsTab = () => el('div', {},
+    panel('Terminal', null,
+      check('Writing and dictation tools of the system in the terminal', () => draft.terminal.writingTools, (on) => { draft.terminal.writingTools = on; }),
+      el('p', { class: 'muted' }, 'Off by default, so their button does not sit at the cursor; on, it offers dictation, for saying a prompt to Claude instead of typing it.')),
     panel('Session list', null, check('Show sessions started outside foreman', () => draft.showExternalSessions, (on) => { draft.showExternalSessions = on; })),
     panel('Desktops', null,
       field('Sessions on one desktop (1 to 16)', number(() => draft.desktopSessions, (v) => { draft.desktopSessions = v; }, { min: 1, max: 16 }),
