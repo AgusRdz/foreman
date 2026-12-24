@@ -146,6 +146,17 @@ test('a session that ends cleanly is removed when Settings says, and one that fa
   await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(hookFirst.manager.list(), [], 'SessionEnd before the exit still counts the 0');
 
+  const killing = setup({ dismissEnded: 0 });
+  const { id: killed } = await killing.manager.create({ cwd: killing.dir });
+  const { id: restarted } = await killing.manager.create({ cwd: killing.dir });
+  await killing.manager.kill(killed);
+  await killing.manager.kill(restarted, { restart: true });
+  killing.manager.exited(killed, 129);
+  killing.manager.exited(restarted, 129);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(killing.manager.list().map((s) => s.id), [restarted], 'a Kill counts as clean, the kill of a Restart does not');
+  assert.equal(killing.manager.list()[0].killed, undefined);
+
   const atOnce = setup({ dismissEnded: 0 });
   const { id } = await atOnce.manager.create({ cwd: atOnce.dir });
   atOnce.manager.exited(id, 0);

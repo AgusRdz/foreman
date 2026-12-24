@@ -188,7 +188,7 @@ const detail = createDetail($('detail-card'), {
   onUnpark: guard((s) => api('POST', `/api/sessions/${s.id}/unpark`, {})),
   onRestart: guard(async (s) => {
     if (sessions.find((x) => x.id === s.id)?.state !== 'ended') {
-      await api('POST', `/api/sessions/${s.id}/kill`, {});
+      await api('POST', `/api/sessions/${s.id}/kill`, { restart: true });
       await untilEnded(s.id);
     }
     await api('POST', `/api/sessions/${s.id}/resume`, terminalSize());

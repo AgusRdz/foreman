@@ -214,6 +214,7 @@ export function createApp({ manager, changes, worktrees, skills, favorites, conf
       if (action === 'resume') return sendJson(res, 200, await manager.resume(id, body));
       if (action === 'rename') await manager.rename(id, body.name);
       else if (action === 'park') manager.park(id, body.reason);
+      else if (action === 'kill') await manager.kill(id, { restart: body.restart === true });
       else await manager[action](id);
       return sendJson(res, 200, { ok: true });
     }

@@ -89,7 +89,7 @@ function workspaceOf(s) {
 const isLive = (s) => s.state !== 'ended';
 const samePath = (a, b) => (process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b);
 
-const withoutEnd = ({ endedAt, exitCode, waitingSince, parked, background, stopped, ...rest }) => rest;
+const withoutEnd = ({ endedAt, exitCode, waitingSince, parked, background, stopped, killed, ...rest }) => rest;
 
 export function createSessionManager({ registry, getHost, getConfig, port, env, resolveClaude, newId, now, onChange, onWaiting = () => {}, running = async () => null, exitWait = EXIT_WAIT_MS }) {
   // Sessions started outside foreman, known only by their hooks and only while they live.
@@ -272,8 +272,12 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
       if (Object.keys(fields).length) patch(id, fields);
     },
 
-    async kill(id) {
-      if (!registry.get(id)) throw fail(404, 'unknown session');
+    // A kill I asked for ends the session as cleanly as exit does, for Settings to remove it; one for Restart does not,
+    // since the session comes straight back.
+    async kill(id, { restart = false } = {}) {
+      const session = registry.get(id);
+      if (!session) throw fail(404, 'unknown session');
+      if (!restart && isLive(session)) patch(id, { killed: true });
       (await getHost()).kill(id);
     },
 
@@ -323,11 +327,12 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
       if (getConfig().dismissEnded === 0) this.sweepEnded();
     },
 
-    // Settings may forget a session that ended cleanly, at once or some minutes after; one that failed stays, to be read.
+    // Settings may forget a session that ended cleanly, with exit or a Kill, at once or some minutes after; one that failed
+    // by itself stays, to be read.
     async sweepEnded() {
       const minutes = getConfig().dismissEnded;
       if (minutes === null || minutes === undefined) return;
-      const due = registry.all().filter((s) => s.state === 'ended' && s.exitCode === 0 && Date.parse(s.endedAt) + minutes * 60_000 <= now());
+      const due = registry.all().filter((s) => s.state === 'ended' && (s.exitCode === 0 || s.killed) && Date.parse(s.endedAt) + minutes * 60_000 <= now());
       for (const s of due) await this.dismiss(s.id).catch(() => {});
     },
 
