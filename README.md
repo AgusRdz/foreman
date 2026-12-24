@@ -57,6 +57,11 @@ gh attestation verify foreman-darwin-arm64.tar.gz --repo AgusRdz/foreman
 `npm run install-hooks`, `npm start`, `npm run doctor`, and so on (`npm run stop -- --all`). A checkout updates with
 `git pull` and `npm install`, not `foreman update`.
 
+To have foreman in a window of its own, with its icon in the Dock or the taskbar and no browser around it, install the
+page as an app: in Chrome, Edge or Brave, **Install foreman** in the address bar or the menu; in Safari, **File, Add to
+Dock**. The app is the page at that address, so it works while the server runs, and changing the port means
+installing it again. In its own window the `Alt` shortcuts no longer meet the browser's.
+
 Open the address in a browser. The session list is always on the left; the area beside it shows the **Inbox** (your pull
 and merge requests, and what is shown when no session is selected), the selected **session**, or **Settings**. The header
 holds the sidebar toggle, how many sessions are waiting or working, the usage meter, and the Inbox, Settings and New session

@@ -515,3 +515,14 @@ test('pasting an image removes the pasted ones older than a day, and no other fi
   assert.deepEqual([left.length, left.includes('mine.png'), left.includes('20260101-000000-000.png')], [3, true, false]);
   s.stop();
 });
+
+test('the app manifest and its icons are served with their types, so the page installs as an app', async () => {
+  const s = await start();
+  fs.writeFileSync(path.join(publicDir, 'manifest.webmanifest'), '{}');
+  assert.equal((await s.call('GET', '/manifest.webmanifest')).headers.get('content-type'), 'application/manifest+json');
+  for (const name of ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png']) {
+    fs.writeFileSync(path.join(publicDir, name), 'png');
+    assert.equal((await s.call('GET', `/${name}`)).headers.get('content-type'), 'image/png', name);
+  }
+  s.stop();
+});

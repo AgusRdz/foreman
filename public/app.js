@@ -100,6 +100,8 @@ function setTheme(next) {
   applyTheme(pickTheme(theme, ownThemes, prefersDark.matches));
   term.paint();
   desk.paint();
+  // Installed as an app, its window's title bar takes this color, so it follows the header's.
+  document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.querySelector('header.top')).backgroundColor;
 }
 prefersDark.addEventListener('change', () => setTheme(theme));
 // The colors of a changed file only arrive with a new copy of the stylesheet.
