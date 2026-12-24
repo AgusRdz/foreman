@@ -304,15 +304,14 @@ body.sidebar-collapsed .session.selected .rail-pos { color: var(--text); }
 
 /* ---- settings ---- */
 .settings { overflow-y: auto; container-type: inline-size; }
-/* With room for two panels side by side, a tab of several fills two columns, and one alone takes the whole width. */
-@container (min-width: 1240px) {
-  .settings .page { max-width: none; }
+/* Settings takes the whole width. With room for two panels side by side, a tab of several fills two columns. */
+@container (min-width: 980px) {
   .settings .page > div:not(.savebar) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; align-items: start; }
 }
 .subtabs { display: flex; gap: 2px; padding: 0 20px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); z-index: 1; }
 .subtabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 10px 12px; color: var(--muted); }
 .subtabs button[aria-selected="true"] { border-bottom-color: var(--accent); color: var(--text); font-weight: 600; }
-.page { max-width: 900px; padding: 16px 20px; }
+.page { padding: 16px 20px; }
 .panel { margin-bottom: 16px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
 .panel h2 { margin: 0 0 4px; font-size: 14px; }
 .panel > p.muted { margin: 0 0 10px; font-size: 12px; }
