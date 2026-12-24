@@ -20,7 +20,7 @@ The chips above the list filter by how a session was started: plain, or by one o
 sessions come first, in the order they were opened, so a session keeps its place and its `Alt` number. Ended ones follow
 under **Ended**.
 
-When a turn ends but subagents or shells it started still run, the session shows **working · N in background**.
+When a turn ends but subagents or shells it started still run, the session shows **working, N in background**.
 
 ## Groups
 
@@ -39,7 +39,7 @@ Selecting a card shows, over the terminal:
   **Resume** and **Dismiss** (forgets it)
 - **Add to desktop**, which puts it on a [desktop](Desktops.md)
 - the folder it runs in
-- the context line, such as `Context 131.8k of 1M (13%) · 2.5k out · model`. The window is 1M tokens for current models,
+- the context line, such as `Context 131.8k of 1M (13%), 2.5k out, model`. The window is 1M tokens for current models,
   and 200K for Haiku and the generations before 4.6, or when the model id ends in `[1m]`.
 - what the session asks while it waits for you, and your last prompt
 

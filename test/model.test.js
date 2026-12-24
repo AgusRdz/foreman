@@ -24,13 +24,13 @@ test('only prompts that use nothing but {key} can start from a bare key, and tho
 test('the inbox status line says whether auto-review is on, how many reviews run, and why it is paused', () => {
   assert.equal(autoReviewLine(null), null);
   assert.equal(autoReviewLine({ enabled: false, running: 0, maxParallel: 2, paused: null }), 'Auto-review: off');
-  assert.equal(autoReviewLine({ enabled: true, running: 1, maxParallel: 2, paused: null }), 'Auto-review: on \u00b7 1/2 running');
-  assert.equal(autoReviewLine({ enabled: true, running: 0, maxParallel: 2, paused: '5h usage 82%' }), 'Auto-review: on \u00b7 0/2 running \u00b7 paused: 5h usage 82%');
+  assert.equal(autoReviewLine({ enabled: true, running: 1, maxParallel: 2, paused: null }), 'Auto-review: 1 of 2 running');
+  assert.equal(autoReviewLine({ enabled: true, running: 0, maxParallel: 2, paused: '5h usage 82%' }), 'Auto-review: 0 of 2 running, paused: 5h usage 82%');
 });
 
 test('the header meter shows both windows, rounds them, and says so when the numbers could not be read', () => {
-  assert.equal(usageLabel({ fiveHour: 12.4, sevenDay: 34 }), '5h 12% \u00b7 7d 34%');
-  assert.equal(usageLabel({ fiveHour: 12, sevenDay: null }), '5h 12% \u00b7 7d ?');
+  assert.equal(usageLabel({ fiveHour: 12.4, sevenDay: 34 }), '5h 12%, 7d 34%');
+  assert.equal(usageLabel({ fiveHour: 12, sevenDay: null }), '5h 12%, 7d ?');
   assert.equal(usageLabel({ fiveHour: null, sevenDay: null, error: 'claude failed' }), 'usage unavailable');
   assert.equal(usageLabel(null), '');
 });
@@ -46,11 +46,11 @@ const T = { input: 200_000, output: 2_500, cacheRead: 52_000_000, cacheCreation:
 test('the card shows the context percent, and the detail line spells out the context, the output and the model', () => {
   assert.equal(contextPercent(T), '13%');
   assert.equal(contextPercent(undefined), '');
-  assert.equal(contextLine(T), 'Context 131.8k of 1M (13%) \u00b7 2.5k out \u00b7 claude-opus-5-1');
-  assert.equal(contextLine({ ...T, context: 950, window: 200_000, percent: 0, output: 40, model: null }), 'Context 950 of 200k (0%) \u00b7 40 out');
-  assert.equal(contextLine({ ...T, context: 999_960 }), 'Context 1M of 1M (13%) \u00b7 2.5k out \u00b7 claude-opus-5-1');
+  assert.equal(contextLine(T), 'Context 131.8k of 1M (13%), 2.5k out, claude-opus-5-1');
+  assert.equal(contextLine({ ...T, context: 950, window: 200_000, percent: 0, output: 40, model: null }), 'Context 950 of 200k (0%), 40 out');
+  assert.equal(contextLine({ ...T, context: 999_960 }), 'Context 1M of 1M (13%), 2.5k out, claude-opus-5-1');
   assert.equal(contextLine(undefined), '');
-  assert.equal(tokenDetail(T), 'context 131.8k of 1M \u00b7 input 200k \u00b7 output 2.5k \u00b7 cache write 900k \u00b7 cache read 52M \u00b7 claude-opus-5-1');
+  assert.equal(tokenDetail(T), 'context 131.8k of 1M, input 200k, output 2.5k, cache write 900k, cache read 52M, claude-opus-5-1');
   assert.equal(tokenDetail(undefined), '');
 });
 
@@ -59,14 +59,14 @@ const sess = (id, extra) => ({ id, state: 'idle', cwd: 'C:\\work\\widgets', crea
 
 test('a card is titled by the name the user gave, else the number and action label, else the action, else as a plain session', () => {
   assert.equal(cardTitle(sess('a', { name: 'Billing', action: 'review', key: '42' }), ACTION_LABELS), 'Billing');
-  assert.equal(cardTitle(sess('a', { action: 'review', key: '42' }), ACTION_LABELS), '#42 \u00b7 Review');
+  assert.equal(cardTitle(sess('a', { action: 'review', key: '42' }), ACTION_LABELS), '#42 Review');
   assert.equal(cardTitle(sess('a', { action: 'fix' }), ACTION_LABELS), 'Fix');
-  assert.equal(cardTitle(sess('a', { action: 'gone', key: '7' }), ACTION_LABELS), '#7 \u00b7 gone');
+  assert.equal(cardTitle(sess('a', { action: 'gone', key: '7' }), ACTION_LABELS), '#7 gone');
   assert.equal(cardTitle(sess('a', { prompt: 'hello' }), ACTION_LABELS), 'plain session');
   assert.equal(cardTitle(sess('a', { aiTitle: 'Fix the login' }), ACTION_LABELS), 'Fix the login');
   assert.equal(cardTitle(sess('a', { aiTitle: 'Fix the login', external: true }), ACTION_LABELS), 'Fix the login');
   assert.equal(cardTitle(sess('a', { aiTitle: 'Fix the login', name: 'Billing' }), ACTION_LABELS), 'Billing');
-  assert.equal(cardTitle(sess('a', { aiTitle: 'Review it', action: 'review', key: '42' }), ACTION_LABELS), '#42 · Review');
+  assert.equal(cardTitle(sess('a', { aiTitle: 'Review it', action: 'review', key: '42' }), ACTION_LABELS), '#42 Review');
 });
 
 test('the repo folder name comes from either kind of separator', () => {
@@ -158,14 +158,14 @@ test('the inbox view has a chip per enabled source with its count and sections h
   const view = inboxView(SNAP, {});
   assert.deepEqual(view.chips, [{ source: 'github', label: 'GitHub', count: 3 }, { source: 'gitlab', label: 'GitLab', count: 0 }]);
   assert.deepEqual(view.blocks.map((b) => [b.source, b.error, b.sections.map((x) => [x.heading, x.items.map((i) => i.key)])]), [
-    ['github', undefined, [['GitHub \u00b7 Review requested \u00b7 2', ['2', '3']], ['GitHub \u00b7 Mine \u00b7 1', ['1']]]],
+    ['github', undefined, [['GitHub: review requested (2)', ['2', '3']], ['GitHub: mine (1)', ['1']]]],
     ['gitlab', 'glab failed', []],
   ]);
 });
 
 test('with one source enabled the section headings carry no source name, and an empty section is left out', () => {
   const one = { enabled: ['github'], errors: {}, items: [item('github', 'mine', '1')] };
-  assert.deepEqual(inboxView(one, {}).blocks[0].sections.map((x) => x.heading), ['Mine \u00b7 1']);
+  assert.deepEqual(inboxView(one, {}).blocks[0].sections.map((x) => x.heading), ['Mine (1)']);
   assert.deepEqual(inboxView({ enabled: [], errors: {}, items: [] }, {}), { chips: [], blocks: [] });
 });
 
@@ -244,8 +244,8 @@ test('the repository list filters by name or path, and a root counts the clones 
 });
 
 test('the branch line compares with the default branch, or says there is none', () => {
-  assert.equal(branchLine({ branch: 'feat', base: 'origin/main', ahead: 3, behind: 0 }), 'feat \u00b7 3 ahead, 0 behind origin/main');
-  assert.match(branchLine({ branch: null, base: null }), /^detached HEAD .* against HEAD$/);
+  assert.equal(branchLine({ branch: 'feat', base: 'origin/main', ahead: 3, behind: 0 }), 'feat: 3 ahead, 0 behind origin/main');
+  assert.match(branchLine({ branch: null, base: null }), /^detached HEAD: .* against HEAD$/);
 });
 
 test('diff lines are told apart, and every line of an untracked file is an added one', () => {
@@ -287,7 +287,7 @@ test('snoozed items leave the list and its counts, and come last when shown', ()
   const view = (ui) => inboxView(snapshot, ui);
   assert.equal(view({}).chips[0].count, 1);
   const [section] = view({}).blocks[0].sections;
-  assert.deepEqual([section.heading, section.items.map((i) => i.key), section.snoozed], ['Review requested \u00b7 1', ['2'], 1]);
+  assert.deepEqual([section.heading, section.items.map((i) => i.key), section.snoozed], ['Review requested (1)', ['2'], 1]);
   assert.deepEqual(view({ showSnoozed: true }).blocks[0].sections[0].items.map((i) => i.key), ['2', '1']);
   assert.equal(inboxView({ ...snapshot, items: [it('1', { snoozed: true })] }, {}).blocks[0].sections.length, 1);
 });
@@ -297,12 +297,12 @@ test('the summary counts what happened after the last look, or since the start f
   const at = (m) => `2026-01-01T00:${m}:00.000Z`;
   const activity = { prompts: 3, edits: 4, files: [{ path: '/a', at: at(10) }, { path: '/b', at: at(50) }], commits: 1, tests: 2, lastTest: 'passed', subagents: 0, skill: { name: 'review', at: at(10) } };
   assert.deepEqual(sinceLooked({ activity }, null, now), {
-    text: 'Since it started \u00b7 3 prompts \u00b7 4 edits in 2 files \u00b7 1 commit \u00b7 tests 2\u00d7 (last passed) \u00b7 last skill review', title: '/a\n/b',
+    text: 'Since it started: 3 prompts, 4 edits in 2 files, 1 commit, tests 2\u00d7 (last passed), last skill review', title: '/a\n/b',
   });
   const seen = { at: at(37), prompts: 3, edits: 3, commits: 1, tests: 2, subagents: 0 };
-  assert.deepEqual(sinceLooked({ activity }, seen, now), { text: '23m since you last looked \u00b7 1 edit in 1 file', title: '/b' });
+  assert.deepEqual(sinceLooked({ activity }, seen, now), { text: '23m since you last looked: 1 edit in 1 file', title: '/b' });
   assert.equal(hasNews({ activity }, seen), true);
-  assert.equal(sinceLooked({ activity }, { ...seen, edits: 4 }, now).text, '23m since you last looked \u00b7 nothing new');
+  assert.equal(sinceLooked({ activity }, { ...seen, edits: 4 }, now).text, '23m since you last looked: nothing new');
   assert.equal(hasNews({ activity }, { ...seen, edits: 4 }), false);
   assert.equal(hasNews({}, null), false);
 });
@@ -325,7 +325,7 @@ test('a park goes stale after two working days, weekends aside', () => {
 test('the context warns from 80% and alarms from 90%, and subagents have their share of the output', () => {
   assert.deepEqual([79, 80, 89, 90].map((percent) => contextTone({ percent })), ['', 'warn', 'warn', 'bad']);
   assert.match(contextLine({ context: 1000, window: 1_000_000, percent: 0, output: 31000, subagentOutput: 4000 }), /31k out, 4k of it by subagents$/);
-  assert.equal(stateLabel({ state: 'working', background: 2 }), 'working \u00b7 2 in background');
+  assert.equal(stateLabel({ state: 'working', background: 2 }), 'working, 2 in background');
   assert.equal(stateLabel({ state: 'idle', background: 0 }), 'idle');
 });
 

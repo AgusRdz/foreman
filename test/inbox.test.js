@@ -34,7 +34,8 @@ test('a refresh gathers items from every provider, newest first, each mapped to 
   const gh = { source: 'github', list: async () => ({ items: [item('github', 'review', 1), item('github', 'mine', 3, { remote: 'example.com/other/repo' })] }) };
   const gl = { source: 'gitlab', list: async () => ({ items: [item('gitlab', 'review', 2)] }) };
   const { inbox, state } = setup({ providers: [gh, gl] });
-  assert.deepEqual(inbox.snapshot(), { items: [], errors: {}, enabled: [], refreshedAt: null, refreshing: false });
+  // Before the first answer the sources are already known as on, with nothing loaded yet.
+  assert.deepEqual(inbox.snapshot(), { items: [], errors: {}, enabled: ['github', 'gitlab'], pending: ['github', 'gitlab'], refreshedAt: null, refreshing: false });
   await inbox.refresh();
   const snap = inbox.snapshot();
   assert.deepEqual(snap.items.map((i) => [i.key, i.clone]), [['3', null], ['2', '/code/widgets'], ['1', '/code/widgets']]);

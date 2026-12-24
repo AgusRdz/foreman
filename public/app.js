@@ -33,7 +33,8 @@ let kind = 'all';
 const onChanges = new Set();
 let socket = null;
 let config = { actions: [], roots: [], schedules: [] };
-let inboxSnapshot = { items: [], errors: {}, enabled: [], refreshedAt: null, refreshing: false };
+// Null until the server sends the first one: until then the Inbox does not know, rather than knowing there is nothing.
+let inboxSnapshot = null;
 let autoReviewStatus = null;
 const seen = createSeen();
 const toaster = createToaster($('toasts'));
@@ -532,10 +533,10 @@ function paletteItems() {
     ...(here ? [...(isOutside(selectedId) ? [] : [{ label: `Show ${other[0]}`, run: () => showTab(other[0]) }]), ...detail.commands()].map((c) => ({ group: 'This session', ...c })) : []),
     ...[...listed, ...sessions.filter((s) => !listed.includes(s))].filter((s) => !here || s.id !== selectedId).map((s) => {
       const at = listed.indexOf(s);
-      return { group: 'Session', label: cardTitle(s, config.actions), detail: `${s.parked ? `parked: ${s.parked.reason}` : s.state} \u00b7 ${s.actualCwd ?? s.cwd}`, hint: at >= 0 && at < 9 && `Alt+${at + 1}`, run: () => pick(s.id) };
+      return { group: 'Session', label: cardTitle(s, config.actions), detail: `${s.parked ? `parked: ${s.parked.reason}` : s.state}, ${s.actualCwd ?? s.cwd}`, hint: at >= 0 && at < 9 && `Alt+${at + 1}`, run: () => pick(s.id) };
     }),
-    ...inboxSnapshot.items.map((item) => ({
-      group: 'Inbox', typedOnly: true, label: `${itemKey(item)} ${item.title}`, detail: `${item.repo} \u00b7 ${item.kind === 'mine' ? 'mine' : 'review requested'}`,
+    ...(inboxSnapshot?.items ?? []).map((item) => ({
+      group: 'Inbox', typedOnly: true, label: `${itemKey(item)} ${item.title}`, detail: `${item.repo}, ${item.kind === 'mine' ? 'mine' : 'review requested'}`,
       run: () => { showInbox(); inbox.reveal(item); },
     })),
     ...keyOnlyActions(config.actions).map((a) => ({ group: 'Launch', label: a.label || a.id, run: () => openNew(a) })),

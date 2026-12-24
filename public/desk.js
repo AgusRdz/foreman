@@ -203,7 +203,7 @@ export function createDesk(root, { send, onOpen, onFocus, onError, limit }) {
       tab.node.classList.toggle('on', here);
       if (here) tab.name.setAttribute('aria-current', 'true');
       else tab.name.removeAttribute('aria-current');
-      tab.name.title = `${i < 9 ? `Ctrl+Alt+${i + 1} · ` : ''}F2 to rename`;
+      tab.name.title = `${i < 9 ? `Ctrl+Alt+${i + 1}; ` : ''}F2 to rename`;
       tab.label.textContent = desk.name;
       tab.news.hidden = here || !desk.ids.some((id) => byId.get(id)?.state === 'waiting' && !byId.get(id)?.parked);
       tab.closer.hidden = state.desks.length < 2;
@@ -232,7 +232,7 @@ export function createDesk(root, { send, onOpen, onFocus, onError, limit }) {
       tile.dot.className = `dot ${s.state}`;
       tile.name.textContent = cardTitle(s, actions);
       tile.name.title = s.actualCwd ?? s.cwd;
-      tile.info.textContent = `${repoName(s)} · ${s.state === 'waiting' && s.asks ? `asks: ${s.asks}` : stateLabel(s)}`;
+      tile.info.textContent = `${repoName(s)}, ${s.state === 'waiting' && s.asks ? `asks: ${s.asks}` : stateLabel(s)}`;
       return tile.node;
     });
     if (nodes.some((node, i) => grid.children[i] !== node) || grid.children.length !== nodes.length) grid.replaceChildren(...nodes);

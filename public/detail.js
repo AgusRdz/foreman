@@ -84,8 +84,8 @@ export function createDetail(root, { onRename, onRestart, onKill, onDismiss, onP
         s.external && el('p', { class: 'sub plain' }, 'Started outside foreman: its terminal is the one where you opened it.'),
         t && el('p', { class: `sub ${contextTone(t)}`, title: tokenDetail(t) }, contextLine(t)),
         el('p', { class: 'sub plain', title: since.title }, since.text),
-        s.parked && el('p', { class: 'sub plain' }, el('strong', {}, 'Parked: '), `${s.parked.reason} \u00b7 ${ageLabel(s.parked.at)}`),
-        s.state === 'waiting' && el('p', { class: 'sub asks' }, el('strong', {}, 'Asks: '), `${s.asks ?? 'your answer in the terminal'} \u00b7 ${ageLabel(s.waitingSince)}`),
+        s.parked && el('p', { class: 'sub plain' }, el('strong', {}, 'Parked: '), `${s.parked.reason} (${ageLabel(s.parked.at)})`),
+        s.state === 'waiting' && el('p', { class: 'sub asks' }, el('strong', {}, 'Asks: '), `${s.asks ?? 'your answer in the terminal'} (${ageLabel(s.waitingSince)})`),
         s.lastPrompt && el('p', { class: 'sub last-prompt', title: s.lastPrompt }, el('strong', {}, 'Your last prompt: '), s.lastPrompt),
       ].filter(Boolean));
   }

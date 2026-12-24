@@ -19,14 +19,14 @@ export const reviewActions = (actions) => actions.filter((a) => a.appliesTo.some
 export function autoReviewLine(status) {
   if (!status) return null;
   if (!status.enabled) return 'Auto-review: off';
-  return `Auto-review: on \u00b7 ${status.running}/${status.maxParallel} running${status.paused ? ` \u00b7 paused: ${status.paused}` : ''}`;
+  return `Auto-review: ${status.running} of ${status.maxParallel} running${status.paused ? `, paused: ${status.paused}` : ''}`;
 }
 
 export function usageLabel(usage) {
   if (!usage) return '';
   if (usage.fiveHour === null && usage.sevenDay === null) return 'usage unavailable';
   const percent = (value) => (value === null ? '?' : `${Math.round(value)}%`);
-  return `5h ${percent(usage.fiveHour)} \u00b7 7d ${percent(usage.sevenDay)}`;
+  return `5h ${percent(usage.fiveHour)}, 7d ${percent(usage.sevenDay)}`;
 }
 
 // 131800 reads "131.8k" and a million "1M"; a figure that rounds up to the next unit moves to it.
@@ -43,13 +43,13 @@ export const contextPercent = (t) => (t ? `${t.percent}%` : '');
 export const contextTone = (t) => (!t || t.percent < 80 ? '' : t.percent < 90 ? 'warn' : 'bad');
 
 export const contextLine = (t) => (t
-  ? `Context ${compactCount(t.context)} of ${compactCount(t.window)} (${t.percent}%) \u00b7 ${compactCount(t.output)} out${t.subagentOutput ? `, ${compactCount(t.subagentOutput)} of it by subagents` : ''}${t.model ? ` \u00b7 ${t.model}` : ''}`
+  ? `Context ${compactCount(t.context)} of ${compactCount(t.window)} (${t.percent}%), ${compactCount(t.output)} out${t.subagentOutput ? `, ${compactCount(t.subagentOutput)} of it by subagents` : ''}${t.model ? `, ${t.model}` : ''}`
   : '');
 
 // What was served from the prompt cache is told apart from the tokens the model had to read or write fresh.
 export const tokenDetail = (t) => (t
   ? [`context ${compactCount(t.context)} of ${compactCount(t.window)}`, `input ${compactCount(t.input)}`, `output ${compactCount(t.output)}`,
-    `cache write ${compactCount(t.cacheCreation)}`, `cache read ${compactCount(t.cacheRead)}`, ...(t.model ? [t.model] : [])].join(' \u00b7 ')
+    `cache write ${compactCount(t.cacheCreation)}`, `cache read ${compactCount(t.cacheRead)}`, ...(t.model ? [t.model] : [])].join(', ')
   : '');
 
 // ---- sessions ----------------------------------------------------------------------------------------------------
@@ -64,7 +64,7 @@ export function cardTitle(s, actions) {
   if (!s.action && s.aiTitle) return s.aiTitle;
   if (s.external) return repoName(s);
   if (!s.action) return 'plain session';
-  return `${s.key ? `#${s.key} \u00b7 ` : ''}${labelOf(actions, s.action)}`;
+  return `${s.key ? `#${s.key} ` : ''}${labelOf(actions, s.action)}`;
 }
 
 export const repoName = (s) => s.cwd.replace(/[\\/]+$/, '').split(/[\\/]/).pop();
@@ -142,7 +142,7 @@ export const stateCounts = (sessions) => ({
   working: sessions.filter((s) => s.state === 'working' && !s.parked).length,
 });
 
-export const stateLabel = (s) => (s.state === 'working' && s.background ? `working \u00b7 ${s.background} in background` : s.state);
+export const stateLabel = (s) => (s.state === 'working' && s.background ? `working, ${s.background} in background` : s.state);
 
 const DAY_MS = 86_400_000;
 
@@ -176,7 +176,7 @@ export function sinceLooked(session, seen, now = Date.now()) {
     n.tests > 0 && `tests ${n.tests}\u00d7${activity.lastTest === 'unknown' ? '' : ` (last ${activity.lastTest})`}`,
     some(n.subagents, 'subagent'), activity.skill && after(activity.skill.at) && `last skill ${activity.skill.name}`,
   ].filter(Boolean);
-  return { text: `${seen ? `${ageLabel(seen.at, now)} since you last looked` : 'Since it started'} \u00b7 ${parts.join(' \u00b7 ') || 'nothing new'}`, title: files.join('\n') };
+  return { text: `${seen ? `${ageLabel(seen.at, now)} since you last looked` : 'Since it started'}: ${parts.join(', ') || 'nothing new'}`, title: files.join('\n') };
 }
 
 // ---- inbox -------------------------------------------------------------------------------------------------------
@@ -216,7 +216,7 @@ export function inboxView({ enabled, errors, items }, { source = null, query = '
         const all = items.filter((i) => i.source === id && i.kind === kind && (!needle || matches(i, needle)));
         const found = all.filter((i) => !i.snoozed);
         const snoozed = all.filter((i) => i.snoozed);
-        return { kind, heading: `${multi ? `${SOURCE_LABELS[id]} \u00b7 ` : ''}${label} \u00b7 ${found.length}`, items: showSnoozed ? [...found, ...snoozed] : found, snoozed: snoozed.length };
+        return { kind, heading: `${multi ? `${SOURCE_LABELS[id]}: ` : ''}${multi ? label.toLowerCase() : label} (${found.length})`, items: showSnoozed ? [...found, ...snoozed] : found, snoozed: snoozed.length };
       }).filter((section) => section.items.length || section.snoozed),
     })),
   };
@@ -271,7 +271,7 @@ export function clonesUnder(root, repos) {
 
 export function branchLine({ branch, base, ahead, behind }) {
   const name = branch ?? 'detached HEAD';
-  return base ? `${name} \u00b7 ${ahead} ahead, ${behind} behind ${base}` : `${name} \u00b7 no default branch found, showing changes against HEAD`;
+  return base ? `${name}: ${ahead} ahead, ${behind} behind ${base}` : `${name}: no default branch found, showing changes against HEAD`;
 }
 
 // An untracked file has no diff header, so there every line is an added one, even "+++".

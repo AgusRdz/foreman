@@ -129,7 +129,8 @@ function draw() {
   const { roots: { kindsRoot, cardsRoot }, props: { sessions, actions, tokens, selectedId, kind, hasNews, onKind, onSelect } } = latest;
   if (editing && !sessions.some((s) => s.id === editing)) editing = null;
   const kinds = launchKinds(sessions, actions);
-  patch(kindsRoot, kinds.map((k) => el('button', { type: 'button', class: `pill${k.id === kind ? ' on' : ''}`, onclick: () => onKind(k.id) }, `${k.label} ${k.count}`)));
+  // With one kind of session, All and that kind are the same list: no chips.
+  patch(kindsRoot, kinds.length > 2 ? kinds.map((k) => el('button', { type: 'button', class: `pill${k.id === kind ? ' on' : ''}`, onclick: () => onKind(k.id) }, `${k.label} ${k.count}`)) : []);
   const { live, parked, ended, all } = listedSessions(sessions, kind);
   const news = (s) => s.id !== selectedId && hasNews(s);
   const drawCard = (s, extra = '') => card(s, { position: all.indexOf(s), actions, tokens, selected: s.id === selectedId, news: news(s), onSelect, extra });

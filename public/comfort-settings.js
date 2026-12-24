@@ -115,7 +115,7 @@ export function comfortPanel(draft, render) {
     };
     const slider = (key, label, step) => {
       readouts[key] = el('output', {}, state.values[key]);
-      return el('label', { class: 'field comfort-slider' }, el('span', {}, label, ' ', readouts[key], key === 'fontSize' ? [' · x-height ', readouts.angle] : []),
+      return el('label', { class: 'field comfort-slider' }, el('span', {}, label, ' ', readouts[key], key === 'fontSize' ? [', x-height ', readouts.angle] : []),
         el('input', { type: 'range', min: LIMITS[key][0], max: LIMITS[key][1], step, value: state.values[key], oninput: (ev) => { state.values[key] = Number(ev.target.value); redraw(); } }));
     };
     readouts.angle = el('output', {});

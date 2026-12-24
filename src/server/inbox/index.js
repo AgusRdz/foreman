@@ -19,7 +19,9 @@ export function createInbox({ getConfig, getProviders, repos, snoozed, findRenam
       })
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
     const errors = Object.fromEntries(Object.entries(results).filter(([, r]) => r.error).map(([source, r]) => [source, r.error]));
-    return { items, errors, enabled: Object.keys(results), refreshedAt, refreshing };
+    // The sources turned on, answered or not: before the first answer the Inbox is loading, not empty.
+    const enabled = [...new Set([...getProviders().map((p) => p.source), ...Object.keys(results)])];
+    return { items, errors, enabled, pending: enabled.filter((source) => !(source in results)), refreshedAt, refreshing };
   }
 
   function schedule() {

@@ -19,7 +19,7 @@ export function createSchedulesSection({ say, hasSession, onSession }) {
     const saved = info[s.id];
     if (!saved) return node.replaceChildren(el('span', { class: 'muted' }, 'Save to run it now or see its history.'));
     const last = saved.last ? `Last run ${ageLabel(saved.last.at)} ago: ${saved.last.result}` : 'Never run';
-    const next = saved.nextRun ? ` \u00b7 next ${when(saved.nextRun)}` : '';
+    const next = saved.nextRun ? `, next ${when(saved.nextRun)}` : '';
     return node.replaceChildren(
       el('span', { class: 'muted', title: saved.last ? when(saved.last.at) : '' }, `${last}${next}`),
       el('button', {
@@ -54,7 +54,7 @@ export function createSchedulesSection({ say, hasSession, onSession }) {
         try {
           const { runs } = await api('POST', '/api/schedules/preview', { cron: s.cron, timezone: s.timezone });
           preview.className = 'muted';
-          preview.textContent = `Next: ${runs.map(when).join(' \u00b7 ')}`;
+          preview.textContent = `Next: ${runs.map(when).join(', ')}`;
         } catch (err) {
           preview.className = 'status-error';
           preview.textContent = err.message;

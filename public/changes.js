@@ -33,9 +33,9 @@ export function createChanges(root, { onClose }) {
     return [
       bar(branchLine(data)),
       data.shared && el('p', { class: 'note' }, 'Another session is working in this checkout; these changes may not all be this session\u2019s.'),
-      data.commits.length > 0 && el('h2', {}, `Commits ahead \u00b7 ${data.commits.length}`),
+      data.commits.length > 0 && el('h2', {}, `Commits ahead (${data.commits.length})`),
       data.commits.map((c) => el('div', { class: 'commit' }, el('span', { class: 'mono muted' }, c.hash), el('span', { class: 'subject', title: c.subject }, c.subject), el('span', { class: 'muted' }, ageLabel(c.at)))),
-      el('h2', {}, `Changed files \u00b7 ${data.fileCount}`),
+      el('h2', {}, `Changed files (${data.fileCount})`),
       data.files.map((f, i) => el('button', { type: 'button', class: `changed${i === cursor ? ' chosen' : ''}`, onclick: () => { cursor = i; show(f); } },
         el('span', { class: 'path mono', title: f.path }, f.path),
         f.state !== 'committed' && el('span', { class: 'tag' }, f.state),

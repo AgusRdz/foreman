@@ -48,7 +48,7 @@ export function createInbox(root, { onRefresh, onLaunch, onShow, onSnooze }) {
   function itemRow(item) {
     const buttons = choicesOf(item).map(({ action, running, run }, i) => (running
       ? el('button', { type: 'button', class: 'btn sm', onclick: run }, 'Show session')
-      : el('button', { type: 'button', class: `btn sm${i === 0 ? ' primary' : ' ghost'}`, title: action.prompt, onclick: run }, action.label || action.id)));
+      : el('button', { type: 'button', class: `btn sm${i === 0 ? ' lead' : ' ghost'}`, title: action.prompt, onclick: run }, action.label || action.id)));
     return el('div', { class: `item${item.url === ui.at ? ' at' : ''}${item.snoozed ? ' snoozed' : ''}`, onclick: () => { if (ui.at !== item.url) mark(item); } },
       el('span', { class: 'key' }, itemKey(item)),
       el('div', { class: 'main' },
@@ -59,7 +59,7 @@ export function createInbox(root, { onRefresh, onLaunch, onShow, onSnooze }) {
           el('span', { class: 'tag' }, ageLabel(item.updatedAt)),
           item.draft && el('span', { class: 'tag' }, 'draft'),
           item.ci !== 'none' && el('span', { class: `tag ci-${item.ci}` }, `CI ${item.ci}`),
-          choicesOf(item).filter((c) => c.running?.parked).slice(0, 1).map((c) => el('span', { class: 'tag' }, `parked \u00b7 ${c.running.parked.reason}`)),
+          choicesOf(item).filter((c) => c.running?.parked).slice(0, 1).map((c) => el('span', { class: 'tag' }, `parked: ${c.running.parked.reason}`)),
           reviewTags(item).map(([label, tone]) => el('span', { class: `tag ${tone}` }, label)),
           item.oldOrigin && el('span', { class: 'tag warn', title: `The project was renamed or moved. In ${item.clone} run: git remote set-url origin <new url>` }, 'origin uses old path'),
           !item.clone && el('span', { class: 'tag muted' }, 'no local clone'))),
@@ -74,6 +74,12 @@ export function createInbox(root, { onRefresh, onLaunch, onShow, onSnooze }) {
   function draw() {
     if (!state) return;
     const { snapshot, autoReview } = state;
+    if (!snapshot) {
+      chips.replaceChildren();
+      synced.textContent = '';
+      list.replaceChildren(el('p', { class: 'placeholder' }, 'Loading pull and merge requests\u2026'));
+      return;
+    }
     const view = inboxView(snapshot, ui);
     if (ui.source && !view.chips.some((c) => c.source === ui.source)) ui.source = null;
     chips.replaceChildren(...view.chips.map((c) => el('button', {
@@ -94,7 +100,9 @@ export function createInbox(root, { onRefresh, onLaunch, onShow, onSnooze }) {
       ]),
     ]);
     rows = view.blocks.flatMap((b) => b.sections.flatMap((s) => s.items));
-    const empty = !view.chips.length ? 'No source is enabled. Turn GitHub or GitLab on under Settings, Integrations.' : 'Nothing matches.';
+    // Before the first answer from gh or glab there is nothing to match yet, which is not the same as nothing there.
+    const loading = view.chips.length && snapshot.pending?.length > 0;
+    const empty = !view.chips.length ? 'No source is enabled. Turn GitHub or GitLab on under Settings, Integrations.' : loading ? 'Loading pull and merge requests\u2026' : 'Nothing matches.';
     list.replaceChildren(...(view.blocks.some((b) => b.sections.length) ? sections : [...sections, el('p', { class: 'placeholder' }, empty)]));
   }
 
