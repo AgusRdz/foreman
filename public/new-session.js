@@ -1,3 +1,4 @@
+import { api } from './api.js';
 import { el } from './dom.js';
 import { launchOptionFields } from './form.js';
 import { ageLabel } from './keys.js';
@@ -65,6 +66,8 @@ export function openNewSession(dialog, { repos, roots, actions, sessions = [], a
   const preview = el('div', { class: 'preview mono' });
   const error = el('div', { class: 'error', role: 'alert' });
   const launch = el('button', { type: 'submit', class: 'btn primary' }, 'Launch');
+  const include = el('div', { class: 'include-note muted', hidden: true });
+  const included = new Map();
 
   const inFolder = () => choice.tab === 'folders' && !choice.action?.cwd;
   const offersWorktree = () => Boolean(choice.path) && !inFolder() && !choice.action?.isolated && !choice.action?.cwd;
@@ -90,6 +93,30 @@ export function openNewSession(dialog, { repos, roots, actions, sessions = [], a
     choice.action = item;
     choice.options = launchOptions(item);
     drawOptions();
+  }
+
+  // A worktree gets none of the files git ignores, such as .env, unless .worktreeinclude names them for Claude to copy.
+  const inWorktree = () => Boolean(choice.path) && !inFolder() && !choice.action?.cwd && (choice.action?.isolated || (offersWorktree() && choice.worktree));
+  function drawInclude() {
+    const repo = choice.path;
+    if (!inWorktree()) return void (include.hidden = true);
+    if (!included.has(repo)) {
+      included.set(repo, api('GET', `/api/worktree-include?repo=${encodeURIComponent(repo)}`).catch(() => ({ missing: [] })));
+      included.get(repo).then(() => repo === choice.path && drawInclude());
+      return void (include.hidden = true);
+    }
+    included.get(repo).then(({ missing }) => {
+      if (repo !== choice.path || !inWorktree()) return;
+      include.hidden = missing.length === 0;
+      include.replaceChildren(
+        el('span', {}, `${missing.join(', ')} ${missing.length === 1 ? 'stays' : 'stay'} out of a new worktree.`),
+        el('button', { type: 'button', class: 'btn sm', onclick: async () => {
+          const next = api('POST', '/api/worktree-include', { repo });
+          included.set(repo, next);
+          await next.catch((err) => { error.textContent = err.message; });
+          include.replaceChildren(el('span', {}, `Claude copies ${missing.join(', ')} into each new worktree, from .worktreeinclude.`));
+        } }, 'Copy into worktrees'));
+    });
   }
 
   const drawPreview = () => { preview.textContent = commandPreview(choice.action, choice.key, offersWorktree() && choice.worktree, choice.options); };
@@ -172,6 +199,7 @@ export function openNewSession(dialog, { repos, roots, actions, sessions = [], a
     picker.hidden = Boolean(fixed);
     placeLabel.textContent = fixed ? 'Opens in' : 'Repository';
     worktree.hidden = !offersWorktree();
+    drawInclude();
     drawExisting();
     const path = fixed ?? choice.path;
     chosen.className = `chosen-repo${path ? '' : ' empty'}`;
@@ -202,6 +230,7 @@ export function openNewSession(dialog, { repos, roots, actions, sessions = [], a
     el('h3', { id: 'new-title' }, 'New session'),
     el('div', { class: 'field' }, placeLabel, picker, chosen, existing),
     worktree,
+    include,
     el('div', { class: 'field' }, el('span', { class: 'lbl' }, 'Action'), chips),
     keyField,
     el('label', { class: 'field' }, el('span', { class: 'lbl' }, 'Name'), nameInput),

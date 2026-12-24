@@ -25,6 +25,10 @@ nothing; **Nothing matches** means nothing fits the filter.
 When a project was renamed or moved, a clone with the old address is still found, and the item says **origin uses old
 path**.
 
+Tick the box before an item's number, or press `x` on it, to pick several: a bar above the list then offers the actions
+every picked item has, with how many each would start, and starts one session per item, each in the list without
+opening it. An item already running that action is left out.
+
 **Snooze** hides a review request until it changes in any way. The **snoozed** button next to the heading shows the
 hidden ones.
 
@@ -37,4 +41,5 @@ hidden ones.
 | `Enter` | run the first action, or show the session already working on it |
 | `o` | open in the browser |
 | `s` | snooze a review request |
+| `x` | pick the marked item, to run one action on several |
 | `r` | refresh |

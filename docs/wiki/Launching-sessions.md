@@ -35,8 +35,14 @@ ticked for you (you can untick it), and if the launch is still refused, foreman 
 in a worktree.
 
 The first time, foreman adds `.claude/worktrees/` to the repository's `.git/info/exclude`, so the main checkout does not
-list it as untracked. Besides removing a worktree when you ask, that is the only thing foreman itself writes in a
-repository.
+list it as untracked. Besides removing a worktree when you ask, and `.worktreeinclude` when you press its button, that is
+the only thing foreman itself writes in a repository.
+
+A new worktree has none of the files git ignores, such as a `.env`. Claude Code copies the ones the repository's
+`.worktreeinclude` names. When a repository has a `.env` that git ignores and `.worktreeinclude` does not name, New
+session (with a worktree) and Settings, Repositories, Worktrees say so, and **Copy into worktrees** adds it to that file,
+keeping every line already there. foreman installs no dependencies: that is for the session to do, with the project's
+own tool.
 
 ### Removing worktrees
 

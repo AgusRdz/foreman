@@ -34,6 +34,7 @@ import { createSkills } from './skills.js';
 import { createTokenMeter } from './tokens.js';
 import { createUsageReader } from './usage.js';
 import { createWorktreeCleanup } from './worktree-cleanup.js';
+import { createWorktreeInclude } from './worktree-include.js';
 
 const PRUNE_MS = 10_000;
 const LOG_CHECK_MS = 60 * 60_000;
@@ -137,7 +138,7 @@ const link = createHostLink({
 });
 const updates = createUpdateWatch({ current: version, binary: isBinary, manager: packageManager, exe: process.execPath, home, enabled: () => currentConfig().updates.check });
 updates.start();
-app = createApp({ manager, changes, worktrees, skills: createSkills({ dir: path.join(os.homedir(), '.claude', 'skills') }), images: claudeImages, favorites: createFavorites(path.join(home, 'favorite-repos.json')), configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks: () => hooksFacts(settingsFile, hookSignature), installHooks: () => installHooksFile(settingsFile, hookCommand(hookEntry)), openHost: link.open, publicDir, vendor, home, updates, onQuit: () => shutdown() });
+app = createApp({ manager, changes, worktrees, worktreeInclude: createWorktreeInclude({ getRepos: () => repos.list(), getSessions: () => manager.list() }), skills: createSkills({ dir: path.join(os.homedir(), '.claude', 'skills') }), images: claudeImages, favorites: createFavorites(path.join(home, 'favorite-repos.json')), configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks: () => hooksFacts(settingsFile, hookSignature), installHooks: () => installHooksFile(settingsFile, hookCommand(hookEntry)), openHost: link.open, publicDir, vendor, home, updates, onQuit: () => shutdown() });
 
 // A foreman already on the port is not a failure: autostart restarts a server that fails, and would keep trying.
 app.server.on('error', async (err) => {

@@ -58,7 +58,7 @@ function sendFile(res, file) {
   });
 }
 
-export function createApp({ manager, changes, worktrees, skills, images, favorites, configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks, installHooks, openHost, publicDir, vendor, home, onQuit = () => {}, updates = null, fonts = { installed: installedFamilies, install: installFont }, bodyLimit = 64 * 1024, imageLimit = 15 * 1024 * 1024 }) {
+export function createApp({ manager, changes, worktrees, worktreeInclude, skills, images, favorites, configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks, installHooks, openHost, publicDir, vendor, home, onQuit = () => {}, updates = null, fonts = { installed: installedFamilies, install: installFont }, bodyLimit = 64 * 1024, imageLimit = 15 * 1024 * 1024 }) {
   const server = http.createServer();
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4 * INPUT_MAX });
   const themesDir = path.join(home, 'themes');
@@ -112,6 +112,7 @@ export function createApp({ manager, changes, worktrees, skills, images, favorit
       if (pathname === '/api/config') return sendJson(res, 200, configView(configStore.read()));
       if (pathname === '/api/repos') return sendJson(res, 200, await repoList(url.searchParams.has('refresh')));
       if (pathname === '/api/worktrees') return sendJson(res, 200, await worktrees.list());
+      if (pathname === '/api/worktree-include') return sendJson(res, 200, await worktreeInclude.check(url.searchParams.get('repo')));
       if (pathname === '/api/skill') return sendJson(res, 200, skills.find(url.searchParams.get('name')));
       if (pathname === '/api/claude-images') return sendJson(res, 200, images.list(url.searchParams.get('session')));
       if (pathname === '/api/claude-image') {
@@ -173,6 +174,7 @@ export function createApp({ manager, changes, worktrees, skills, images, favorit
       }
       return sendJson(res, 200, hooks());
     }
+    if (pathname === '/api/worktree-include') return sendJson(res, 200, await worktreeInclude.add((await jsonBody(req)).repo));
     if (pathname === '/api/worktrees/remove') {
       return sendJson(res, 200, { ok: true, ...await worktrees.remove((await jsonBody(req)).path) });
     }

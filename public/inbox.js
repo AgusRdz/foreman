@@ -6,8 +6,10 @@ import { actionsFor, autoReviewLine, inboxView, itemKey, reviewTags, sessionFor,
 const SOURCE_ICONS = { github: 'pull-request', gitlab: 'merge' };
 
 // The filter box lives across redraws so a snapshot arriving while you type never takes the focus or the text away.
-export function createInbox(root, { onRefresh, onLaunch, onShow, onSnooze }) {
+export function createInbox(root, { onRefresh, onLaunch, onLaunchMany = () => {}, onShow, onSnooze }) {
   const ui = { source: null, query: '', showSnoozed: false, at: null };
+  // The items picked to run one action on all of them, by link.
+  const picked = new Set();
   let state = null;
   let rows = [];
 
@@ -21,7 +23,35 @@ export function createInbox(root, { onRefresh, onLaunch, onShow, onSnooze }) {
   const refresh = el('button', { type: 'button', class: 'btn icon', title: 'Refresh now', 'aria-label': 'Refresh now', onclick: () => onRefresh() }, icon('refresh'));
   const auto = el('span', { class: 'muted', role: 'status' });
   const list = el('div', { class: 'items' });
-  root.append(el('div', { class: 'bar' }, chips, input, el('span', { class: 'spacer' }), auto, synced, refresh), list);
+  const batch = el('div', { class: 'batch', role: 'toolbar', 'aria-label': 'Picked items', hidden: true });
+  root.append(el('div', { class: 'bar' }, chips, input, el('span', { class: 'spacer' }), auto, synced, refresh), batch, list);
+
+  // The picked items still listed, and the actions every one of them offers, with how many would start: one already
+  // running that action is left out.
+  function drawBatch(items) {
+    const chosen = items.filter((i) => picked.has(i.url));
+    for (const url of [...picked]) if (!items.some((i) => i.url === url)) picked.delete(url);
+    batch.hidden = chosen.length === 0;
+    if (!chosen.length) return batch.replaceChildren();
+    const offers = chosen.map((item) => choicesOf(item));
+    const common = offers[0].filter(({ action }) => offers.every((o) => o.some((c) => c.action.id === action.id)));
+    batch.replaceChildren(
+      el('span', {}, `${chosen.length} selected`),
+      ...(common.length ? common.map(({ action }) => {
+        const free = chosen.filter((item) => !sessionFor(state.sessions, item, action));
+        return el('button', {
+          type: 'button', class: 'btn sm', disabled: free.length === 0, title: free.length < chosen.length ? `${chosen.length - free.length} already running it` : action.prompt,
+          onclick: () => { picked.clear(); draw(); onLaunchMany(action, free); },
+        }, `${action.label || action.id} (${free.length})`);
+      }) : [el('span', { class: 'muted' }, 'No action applies to all of them')]),
+      el('button', { type: 'button', class: 'btn sm ghost', onclick: () => { picked.clear(); draw(); } }, 'Clear'));
+  }
+
+  function pick(item, on) {
+    if (on) picked.add(item.url);
+    else picked.delete(item.url);
+    draw();
+  }
 
   // What can be run on an item, first the one Enter runs.
   function choicesOf(item) {
@@ -50,7 +80,12 @@ export function createInbox(root, { onRefresh, onLaunch, onShow, onSnooze }) {
       ? el('button', { type: 'button', class: 'btn sm', onclick: run }, 'Show session')
       : el('button', { type: 'button', class: `btn sm${i === 0 ? ' lead' : ' ghost'}`, title: action.prompt, onclick: run }, action.label || action.id)));
     return el('div', { class: `item${item.url === ui.at ? ' at' : ''}${item.snoozed ? ' snoozed' : ''}`, onclick: () => { if (ui.at !== item.url) mark(item); } },
-      el('span', { class: 'key' }, itemKey(item)),
+      el('span', { class: 'key' },
+        el('input', {
+          type: 'checkbox', class: 'pick', checked: picked.has(item.url), 'aria-label': `Pick ${itemKey(item)} ${item.title}`, title: 'Pick it to run one action on several (x)',
+          onclick: (ev) => ev.stopPropagation(), onchange: (ev) => pick(item, ev.target.checked),
+        }),
+        itemKey(item)),
       el('div', { class: 'main' },
         el('a', { href: item.url, target: '_blank', rel: 'noopener noreferrer', class: 'title', title: item.title }, item.title),
         el('div', { class: 'tags' },
@@ -100,6 +135,7 @@ export function createInbox(root, { onRefresh, onLaunch, onShow, onSnooze }) {
       ]),
     ]);
     rows = view.blocks.flatMap((b) => b.sections.flatMap((s) => s.items));
+    drawBatch(snapshot.items);
     // Before the first answer from gh or glab there is nothing to match yet, which is not the same as nothing there.
     const loading = view.chips.length && snapshot.pending?.length > 0;
     const empty = !view.chips.length ? 'No source is enabled. Turn GitHub or GitLab on under Settings, Integrations.' : loading ? 'Loading the inbox\u2026'
@@ -130,6 +166,7 @@ export function createInbox(root, { onRefresh, onLaunch, onShow, onSnooze }) {
       else if (!item) return false;
       else if (ev.key === 'o') window.open(item.url, '_blank', 'noopener,noreferrer');
       else if (ev.key === 's' && item.kind === 'review') snooze(item);
+      else if (ev.key === 'x') pick(item, !picked.has(item.url));
       // A focused button or link already answers Enter with a click.
       else if (ev.key === 'Enter' && !['BUTTON', 'A'].includes(ev.target.tagName)) choicesOf(item)[0]?.run();
       else return false;

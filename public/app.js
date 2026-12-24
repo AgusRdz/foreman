@@ -245,7 +245,25 @@ const inbox = createInbox($('inbox-view'), {
   onShow: (id) => select(id),
   onSnooze: guard((url, snoozed) => api('POST', '/api/inbox/snooze', { url, snoozed })),
   onLaunch: guard((action, { key, url, repo, title, clone }) => launchItem({ action: action.id, item: { key, url, repo, title }, repo: clone })),
+  onLaunchMany: guard(launchMany),
 });
+
+// One action on several items, each in its own session, one after the other; none is opened, and the list shows them.
+async function launchMany(action, items) {
+  const failed = [];
+  let started = 0;
+  for (const item of items) {
+    const { key, url, repo, title, clone } = item;
+    try {
+      await api('POST', '/api/launch', { action: action.id, item: { key, url, repo, title }, repo: clone, ...terminalSize() });
+      started += 1;
+    } catch (err) {
+      failed.push(`${itemKey(item)}: ${err.message}`);
+    }
+  }
+  if (started) toaster.show({ title: `${action.label || action.id}: ${started === 1 ? 'a session started' : `${started} sessions started`}` });
+  if (failed.length) showError(`${failed.length === 1 ? 'One did not start' : `${failed.length} did not start`}: ${failed.join('; ')}`);
+}
 
 const settings = createSettings($('settings-view'), {
   folderDialog: $('folder-dialog'),
