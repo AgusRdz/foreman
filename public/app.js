@@ -121,8 +121,8 @@ function setOwnThemes(themes) {
 }
 
 function applyTerminal(font) {
-  term.setFont(font);
-  desk.setFont(font);
+  term.setOptions(font);
+  desk.setOptions(font);
 }
 
 // The pane has no size while its view is hidden, so the view is laid out invisibly for the moment of measuring.

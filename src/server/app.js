@@ -5,6 +5,7 @@ import path from 'node:path';
 import { WebSocketServer } from 'ws';
 import { stamp } from '../stamp.js';
 import { listFolders } from './folders.js';
+import { FONTS, installFont, installedFamilies } from './fonts.js';
 import { readSounds, soundFile } from './sounds.js';
 import { readThemes } from './themes.js';
 import { checkRequest, readBody } from './security.js';
@@ -57,7 +58,7 @@ function sendFile(res, file) {
   });
 }
 
-export function createApp({ manager, changes, favorites, configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks, openHost, publicDir, vendor, home, onQuit = () => {}, bodyLimit = 64 * 1024, imageLimit = 15 * 1024 * 1024 }) {
+export function createApp({ manager, changes, favorites, configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks, openHost, publicDir, vendor, home, onQuit = () => {}, fonts = { installed: installedFamilies, install: installFont }, bodyLimit = 64 * 1024, imageLimit = 15 * 1024 * 1024 }) {
   const server = http.createServer();
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4 * INPUT_MAX });
   const themesDir = path.join(home, 'themes');
@@ -119,6 +120,10 @@ export function createApp({ manager, changes, favorites, configStore, repos, inb
       if (pathname === '/api/hooks') return sendJson(res, 200, hooks());
       if (pathname === '/api/themes') return sendJson(res, 200, { folder: themesDir, themes: readThemes(themesDir).map(({ css, ...theme }) => theme) });
       if (pathname === '/api/sounds') return sendJson(res, 200, { folder: soundsDir, sounds: readSounds(soundsDir) });
+      if (pathname === '/api/fonts') {
+        const have = fonts.installed();
+        return sendJson(res, 200, FONTS.map(({ id, family }) => ({ id, family, installed: have.has(id) })));
+      }
       if (pathname === '/api/auto-review') return sendJson(res, 200, autoReview.status());
       const changed = SESSION_CHANGES.exec(pathname);
       if (changed) return sendJson(res, 200, changed[2] === 'changes' ? await changes.list(changed[1]) : await changes.diff(changed[1], url.searchParams.get('file')));
@@ -159,6 +164,10 @@ export function createApp({ manager, changes, favorites, configStore, repos, inb
       sendJson(res, 202, { quitting: true });
       setTimeout(onQuit, QUIT_DELAY_MS);
       return undefined;
+    }
+    if (pathname === '/api/fonts/install') {
+      const { id } = await jsonBody(req);
+      return sendJson(res, 200, { installed: await fonts.install(id) });
     }
     if (pathname === '/api/inbox/refresh') {
       await inbox.refresh();

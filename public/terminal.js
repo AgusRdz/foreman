@@ -36,9 +36,11 @@ export function createTerminal(host, { onInput, onResize, onError }) {
   });
 
   term.open(host);
-  // A terminal takes commands, not prose: the field xterm types through asks the system and the browser for no writing
-  // tools or suggestions, whose button would otherwise sit at the cursor.
-  host.querySelector('.xterm-helper-textarea')?.setAttribute('writingsuggestions', 'false');
+  // A terminal takes commands more than prose: unless Settings turns them on, the field xterm types through asks the
+  // system and the browser for no writing or dictation tools, whose button would otherwise sit at the cursor.
+  const field = host.querySelector('.xterm-helper-textarea');
+  const writingTools = (on) => (on ? field?.removeAttribute('writingsuggestions') : field?.setAttribute('writingsuggestions', 'false'));
+  writingTools(false);
   term.onData((data) => shown && onInput(shown, data));
   term.onResize(({ cols, rows }) => shown && onResize(shown, cols, rows));
 
@@ -112,8 +114,10 @@ export function createTerminal(host, { onInput, onResize, onError }) {
     },
     focus: () => term.focus(),
     paint() { term.options.theme = readTermTheme(); },
-    setFont({ fontFamily, fontSize, lineHeight }) {
+    // The terminal part of the config: its font, and whether writing tools may offer themselves.
+    setOptions({ fontFamily, fontSize, lineHeight, writingTools: tools }) {
       Object.assign(term.options, { fontFamily: fontFamily || defaultFont, fontSize, lineHeight });
+      writingTools(tools === true);
       refit();
     },
     dispose() {

@@ -31,6 +31,8 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
   let saved = '';
   let own = { folder: '', themes: [] };
   let ownSounds = { folder: '', sounds: [] };
+  let fonts = [];
+  const installing = new Set();
   const saveButton = el('button', { type: 'submit', class: 'btn primary' }, 'Save');
   const discardButton = el('button', { type: 'button', class: 'btn', onclick: discard }, 'Discard');
   const barStatus = el('span', {});
@@ -46,6 +48,24 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
   async function readSounds() {
     ownSounds = await api('GET', '/api/sounds');
     render();
+  }
+  async function readFonts() {
+    fonts = await api('GET', '/api/fonts');
+    render();
+  }
+  async function installFont(font) {
+    installing.add(font.id);
+    render();
+    try {
+      await api('POST', '/api/fonts/install', { id: font.id });
+      await readFonts();
+      say(`${font.family} is installed. If the terminal does not show it yet, restart the browser.`);
+    } catch (err) {
+      say(err.message, 'error');
+    } finally {
+      installing.delete(font.id);
+      render();
+    }
   }
 
   function discard() {
@@ -71,6 +91,7 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
     refreshRepos().catch((err) => say(err.message, 'error'));
     readThemes().catch((err) => say(err.message, 'error'));
     readSounds().catch((err) => say(err.message, 'error'));
+    readFonts().catch((err) => say(err.message, 'error'));
     return config;
   }
 
@@ -178,7 +199,15 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
       field('Font', text(() => draft.terminal.fontFamily, (v) => { draft.terminal.fontFamily = v; }, { placeholder: '"JetBrains Mono", monospace' }), 'A font installed on this computer; empty for the default.'),
       el('div', { class: 'row' },
         field('Size (8 to 32)', number(() => draft.terminal.fontSize, (v) => { draft.terminal.fontSize = v; }, { min: 8, max: 32 })),
-        field('Line height (1 to 2)', number(() => draft.terminal.lineHeight, (v) => { draft.terminal.lineHeight = v; }, { min: 1, max: 2, step: 0.05 })))),
+        field('Line height (1 to 2)', number(() => draft.terminal.lineHeight, (v) => { draft.terminal.lineHeight = v; }, { min: 1, max: 2, step: 0.05 }))),
+      check('Writing and dictation tools of the system in the terminal', () => draft.terminal.writingTools, (on) => { draft.terminal.writingTools = on; }),
+      el('p', { class: 'muted' }, 'Off by default, so their button does not sit at the cursor; on, it offers dictation, for saying a prompt to Claude instead of typing it.')),
+    panel('Fonts for the terminal', 'Free monospaced fonts, installed for your user only, each checked against its SHA-256. Use puts it in the Font box above.',
+      el('div', { class: 'fonts' }, fonts.map((f) => el('div', { class: 'font-row' },
+        el('span', { class: 'font-name', style: `font-family: "${f.family}", monospace` }, f.family),
+        el('span', { class: 'muted' }, f.installed ? 'installed' : 'not installed'),
+        !f.installed && el('button', { type: 'button', class: 'btn sm', disabled: installing.has(f.id), onclick: () => installFont(f) }, installing.has(f.id) ? 'Installing\u2026' : 'Install'),
+        el('button', { type: 'button', class: 'btn sm', onclick: () => { draft.terminal.fontFamily = `"${f.family}", monospace`; render(); } }, 'Use'))))),
     panel('Session list', null, check('Show sessions started outside foreman', () => draft.showExternalSessions, (on) => { draft.showExternalSessions = on; })),
     panel('Desktops', null,
       field('Sessions on one desktop (1 to 16)', number(() => draft.desktopSessions, (v) => { draft.desktopSessions = v; }, { min: 1, max: 16 }),

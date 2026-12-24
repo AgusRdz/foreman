@@ -100,7 +100,7 @@ export function createDesk(root, { send, onOpen, onFocus, onError, limit }) {
       onResize: (sid, cols, rows) => send({ type: 'resize', id: sid, cols, rows }),
       onError,
     });
-    if (font) tile.term.setFont(font);
+    if (font) tile.term.setOptions(font);
   }
 
   function drop(id) {
@@ -300,9 +300,9 @@ export function createDesk(root, { send, onOpen, onFocus, onError, limit }) {
     paint() {
       for (const tile of tiles.values()) tile.term?.paint();
     },
-    setFont(next) {
+    setOptions(next) {
       font = next;
-      for (const tile of tiles.values()) tile.term?.setFont(next);
+      for (const tile of tiles.values()) tile.term?.setOptions(next);
     },
   };
 }
