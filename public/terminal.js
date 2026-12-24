@@ -21,6 +21,8 @@ export function createTerminal(host, { onInput, onResize, onError }) {
   term.loadAddon(fit);
   term.loadAddon(new Unicode11Addon.Unicode11Addon());
   term.loadAddon(new WebLinksAddon.WebLinksAddon((_ev, uri) => openLink(uri)));
+  // Images Claude shows inline, in iTerm2's protocol or as sixels; a desktop holds many terminals, so each keeps less.
+  term.loadAddon(new ImageAddon.ImageAddon({ iipSupport: true, sixelSupport: true, storageLimit: 32 }));
   term.unicode.activeVersion = '11';
   let shown = null;
 

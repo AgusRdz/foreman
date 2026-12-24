@@ -88,6 +88,8 @@ const vendor = {
   'addon-fit.js': '@xterm/addon-fit/lib/addon-fit.js',
   'addon-web-links.js': '@xterm/addon-web-links/lib/addon-web-links.js',
   'addon-unicode11.js': '@xterm/addon-unicode11/lib/addon-unicode11.js',
+  'addon-image.js': '@xterm/addon-image/lib/addon-image.js',
+  'addon-image.js.LICENSE.txt': '@xterm/addon-image/lib/addon-image.js.LICENSE.txt',
 };
 for (const [file, from] of Object.entries(vendor)) copy(path.join(modules, from), path.join(out, 'vendor', file));
 // The release carries foreman's license, and the notices of the MIT packages it bundles, as their license asks.

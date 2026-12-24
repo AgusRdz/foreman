@@ -28,6 +28,7 @@ export const vendor = {
   '/vendor/addon-fit.js': vendorFile('addon-fit.js', '@xterm/addon-fit/lib/addon-fit.js'),
   '/vendor/addon-web-links.js': vendorFile('addon-web-links.js', '@xterm/addon-web-links/lib/addon-web-links.js'),
   '/vendor/addon-unicode11.js': vendorFile('addon-unicode11.js', '@xterm/addon-unicode11/lib/addon-unicode11.js'),
+  '/vendor/addon-image.js': vendorFile('addon-image.js', '@xterm/addon-image/lib/addon-image.js'),
 };
 
 // Homebrew and Scoop keep each version in a folder named after it, which the next upgrade removes; what outlives an
