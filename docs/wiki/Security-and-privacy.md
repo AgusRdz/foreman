@@ -37,7 +37,7 @@ and not at all when they are turned off.
 - `~/.foreman`, its own state ([files](Configuration-reference.md#files))
 - `~/.claude/settings.json`, its hooks, with a `.bak` copy
 - in a repository, only `.claude/worktrees/` for a session in a [worktree](Launching-sessions.md#worktrees), and that
-  folder in `.git/info/exclude`
+  folder in `.git/info/exclude`; a worktree is removed only when you press its button
 - with autostart, its launch agent, Startup file or shortcut
 - a font you install, in your own fonts folder
 - on macOS, its notifier app in `~/.foreman/notifier`, compiled on your Mac from source in foreman, signed ad hoc and

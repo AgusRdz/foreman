@@ -4,7 +4,7 @@ import { launchPlan } from '../src/server/actions.js';
 import {
   actionsFor, autoReviewLine, cardTitle, clonesUnder, commandPreview, contextLine, contextPercent, filterRepos, filterSessions, inboxView, itemKey,
   keyOnlyActions, kindOf, lastActivityAt, launchBlocker, launchKinds, needsKey, nextWaiting, plainActions, branchLine, diffLineKind, rankItems, reviewTags, soundEvent, contextTone, hasNews, isStale, sinceLooked, stateLabel, cronWords, repoName, reviewActions, sessionFor, splitSessions,
-  stateCounts, syncLabel, tokenDetail, usageLabel, groupByWorkspace, groupState, sessionsHere, holdsCheckout,
+  stateCounts, syncLabel, tokenDetail, usageLabel, groupByWorkspace, groupState, sessionsHere, holdsCheckout, worktreeLoss,
 } from '../public/model.js';
 
 const act = (id, prompt, appliesTo = []) => ({ id, label: id, prompt, appliesTo, isolated: false });
@@ -343,4 +343,9 @@ test('a cron reads in words, and one with no short wording gives none', () => {
     '0 9 * * 1#2': null, '1-5 9 * * *': null, 'x': null,
   };
   for (const [cron, text] of Object.entries(words)) assert.equal(cronWords(cron), text, cron);
+});
+
+test('removing a worktree warns about ignored files and the sessions that ran there', () => {
+  assert.equal(worktreeLoss({ ended: [] }), 'Remove it? Files git ignores, such as .env, go too.');
+  assert.match(worktreeLoss({ ended: ['Review', 'Fix'] }), /Review, Fix will no longer resume there\.$/);
 });

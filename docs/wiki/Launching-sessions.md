@@ -32,9 +32,27 @@ An action that is not isolated needs the repository to itself. When a session al
 ticked for you (you can untick it), and if the launch is still refused, foreman offers to show that session or to start
 in a worktree.
 
-A worktree stays on disk after its session ends; `git worktree remove` deletes it. The first time, foreman adds
-`.claude/worktrees/` to the repository's `.git/info/exclude`, so the main checkout does not list it as untracked. That is
-the only thing foreman itself writes in a repository.
+The first time, foreman adds `.claude/worktrees/` to the repository's `.git/info/exclude`, so the main checkout does not
+list it as untracked. Besides removing a worktree when you ask, that is the only thing foreman itself writes in a
+repository.
+
+### Removing worktrees
+
+A worktree stays on disk after its session ends. Settings, Repositories lists the ones in `.claude/worktrees` of your
+repositories, and of those your sessions ran in, with a **Remove** button on each that can go. foreman keeps one, and
+says why, when:
+
+- a session is using it, started here or in any terminal
+- it has uncommitted or untracked files
+- it has commits that are on no other branch and no remote
+- it is locked by something other than a Claude session that has ended
+
+The branch stays after the worktree goes. The commits matter all the same: Claude Code starts that branch afresh when a
+worktree of the same name is made again. After a squash merge the original commits are on no other branch, so foreman
+keeps the worktree; `git worktree remove` deletes it by hand.
+
+Files git ignores, such as `node_modules` or a `.env`, go with the worktree. A session that ran in it then resumes in the
+folder it was started from. The list needs git 2.36 or later.
 
 ## Resuming
 
