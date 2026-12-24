@@ -57,8 +57,8 @@ Selecting a card shows, over the terminal:
   and 200K for Haiku and the generations before 4.6, or when the model id ends in `[1m]`.
 - what the session asks while it waits for you, and your last prompt
 
-In the terminal, web links open in a new tab, what Claude copies in its fullscreen mode reaches your clipboard, an image
-you paste goes to Claude, and `Shift+Enter` is a line break instead of sending the prompt.
+In the terminal, web links open in a new tab, selecting text copies it, what Claude copies in its fullscreen mode reaches
+your clipboard, an image you paste goes to Claude, and `Shift+Enter` is a line break instead of sending the prompt.
 
 ### Images you paste
 

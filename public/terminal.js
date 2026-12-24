@@ -73,6 +73,15 @@ export function createTerminal(host, { onInput, onResize, onError }) {
     return action === null;
   });
 
+  // Selecting copies, once the button is up rather than at every step of the drag, which may end outside the terminal.
+  host.addEventListener('mousedown', (down) => {
+    if (down.button !== 0) return;
+    document.addEventListener('mouseup', () => {
+      if (!shown || !term.hasSelection()) return;
+      navigator.clipboard.writeText(term.getSelection()).catch((err) => onError(`Could not copy: ${err.message}`));
+    }, { capture: true, once: true });
+  }, true);
+
   host.addEventListener('paste', async (ev) => {
     const image = [...(ev.clipboardData?.items ?? [])].find((item) => item.type.startsWith('image/'));
     if (!image) return;
