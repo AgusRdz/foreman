@@ -1,5 +1,6 @@
 import { api } from './api.js';
 import { autoReviewSection } from './auto-review-settings.js';
+import { comfortPanel } from './comfort-settings.js';
 import { el } from './dom.js';
 import { openFolderChooser } from './folder-chooser.js';
 import { activeHours, check, field, number, panel, select, text } from './form.js';
@@ -205,13 +206,17 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
       el('div', { class: 'row' },
         field('Size (8 to 32)', number(() => draft.terminal.fontSize, (v) => { draft.terminal.fontSize = v; }, { min: 8, max: 32 })),
         field('Line height (1 to 2)', number(() => draft.terminal.lineHeight, (v) => { draft.terminal.lineHeight = v; }, { min: 1, max: 2, step: 0.05 }))),
+      el('div', { class: 'row' },
+        field('Letter spacing (0 to 4)', number(() => draft.terminal.letterSpacing, (v) => { draft.terminal.letterSpacing = v; }, { min: 0, max: 4 }), 'Pixels between letters.'),
+        field('Weight', select([300, 400, 500, 600, 700].map((w) => [String(w), w === 400 ? '400 (regular)' : String(w)]), String(draft.terminal.fontWeight), (v) => { draft.terminal.fontWeight = Number(v); }), 'In fonts that have it; the four below do.')),
       check('Ligatures, such as => and != drawn as one symbol, in fonts that have them', () => draft.terminal.ligatures, (on) => { draft.terminal.ligatures = on; })),
     panel('Fonts for the terminal', 'Free monospaced fonts, installed for your user only, each checked against its SHA-256. Use puts it in the Font box above.',
       el('div', { class: 'fonts' }, fonts.map((f) => el('div', { class: 'font-row' },
         el('span', { class: 'font-name', style: `font-family: "${f.family}", monospace` }, f.family),
         el('span', { class: 'muted' }, f.installed ? 'installed' : 'not installed'),
         !f.installed && el('button', { type: 'button', class: 'btn sm', disabled: installing.has(f.id), onclick: () => installFont(f) }, installing.has(f.id) ? 'Installing\u2026' : 'Install'),
-        el('button', { type: 'button', class: 'btn sm', onclick: () => { draft.terminal.fontFamily = `"${f.family}", monospace`; render(); } }, 'Use'))))));
+        el('button', { type: 'button', class: 'btn sm', onclick: () => { draft.terminal.fontFamily = `"${f.family}", monospace`; render(); } }, 'Use'))))),
+      comfortPanel(draft, render));
   }
 
 

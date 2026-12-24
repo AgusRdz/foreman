@@ -401,3 +401,18 @@ kbd { padding: 0 5px; border: 1px solid var(--line); border-radius: 4px; font-si
    ligatures at any letter-spacing but zero; asking for the features by name keeps them. */
 .xterm-rows, .xterm-rows span { font-feature-settings: "liga" 1, "calt" 1; }
 .no-ligatures .xterm-rows, .no-ligatures .xterm-rows span { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+
+/* ---- find your size ---- */
+.comfort-test { display: flex; flex-direction: column; gap: 2px; margin: 8px 0; }
+.comfort-line { display: flex; align-items: baseline; gap: 14px; text-align: left; background: var(--term-bg); color: var(--term-fg); border: 1px solid transparent; border-radius: 6px; padding: 4px 10px; cursor: pointer; white-space: nowrap; overflow: hidden; }
+.comfort-line:hover { border-color: var(--line); }
+.comfort-line.picked { border-color: var(--accent); }
+.comfort-size { font: 12px system-ui, sans-serif; color: var(--muted); min-width: 36px; }
+.comfort-conditions { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 16px; margin: 6px 0 10px; }
+.comfort-result ul { margin: 8px 0; padding-left: 20px; }
+.comfort-sliders { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px 20px; margin: 8px 0 12px; }
+.comfort-slider output { color: var(--accent); font-variant-numeric: tabular-nums; }
+.comfort-compare { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin-bottom: 12px; }
+.comfort-compare h4 { margin: 0 0 6px; font-size: 13px; color: var(--muted); font-weight: 600; }
+.comfort-sample { background: var(--term-bg); color: var(--term-fg); border-radius: 6px; padding: 10px 12px; overflow: auto; white-space: pre; min-height: 120px; font-feature-settings: "liga" 1, "calt" 1; }
+@media (max-width: 900px) { .comfort-compare { grid-template-columns: minmax(0, 1fr); } }

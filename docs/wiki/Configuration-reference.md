@@ -29,6 +29,8 @@ hand while foreman runs; a value foreman cannot use is refused with the reason.
 | `terminal.fontFamily` | `""` | a CSS font list |
 | `terminal.fontSize` | `14` | 8 to 32 |
 | `terminal.lineHeight` | `1` | 1 to 2 |
+| `terminal.letterSpacing` | `0` | pixels between letters, 0 to 4 |
+| `terminal.fontWeight` | `400` | 300, 400, 500, 600 or 700 |
 | `terminal.ligatures` | `true` | ligatures in fonts that have them |
 | `terminal.writingTools` | `false` | the system's writing and dictation tools in the terminal |
 | `showExternalSessions` | `true` | list sessions started outside foreman |

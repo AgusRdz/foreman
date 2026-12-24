@@ -10,7 +10,7 @@ elsewhere, by hand or from another tab, asks you to reload first.
 | [Actions](Actions.md) | named prompts that start a session |
 | [Schedules](Schedules.md) | actions or commands on a cron schedule |
 | [Auto-review](Auto-review.md) | reviews that start by themselves |
-| Appearance | light, dark or system, and a [theme](Themes-and-fonts.md) for each; the terminal's font, size, line height and ligatures; [fonts to install](Themes-and-fonts.md#terminal-fonts) |
+| Appearance | light, dark or system, and a [theme](Themes-and-fonts.md) for each; the terminal's font, size, line height, letter spacing, weight and ligatures; [fonts to install](Themes-and-fonts.md#terminal-fonts); [Find your size](Themes-and-fonts.md#find-your-size) |
 | Sessions | the system's writing and dictation tools in the terminal (off by default); whether sessions started outside foreman are listed; how many sessions a [desktop](Desktops.md) holds; [Quit](The-app.md#quitting) |
 | [Notifications](Notifications-and-sounds.md) | notifications, sounds, your own sounds |
 | Integrations | GitHub and GitLab for the [Inbox](Inbox.md), how often and when to poll; the health checklist (`foreman doctor` and autostart); the server port, which takes effect after a restart |
