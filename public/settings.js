@@ -281,17 +281,18 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
         ?? el('button', { type: 'button', class: 'btn sm', onclick: ask }, 'Allow'));
   }
 
-  const notificationsTab = () => panel('Notifications', null,
+  const notificationsTab = () => el('div', {}, panel('Notifications', null,
     check('System notification when a session waits for you, even with no page open', () => draft.notifications.system, (on) => { draft.notifications.system = on; }),
-    notificationPermission(),
-    check('Sound in this page when a session waits for you or finishes a turn', () => draft.notifications.sound, (on) => { draft.notifications.sound = on; }),
-    soundField('When a session waits for you', 'waitingSound'),
-    soundField('When a session finishes a turn', 'doneSound'),
-    el('p', { class: 'muted' }, 'Your own sounds go in ', el('code', {}, ownSounds.folder), ', one file each, named with lowercase letters, digits and dashes. ',
-      'Short ones work best: 0.3 to 1.5 seconds and under 1 MB. MP3 or WAV play in every browser; OGG and M4A in most. They play a little below full volume, ',
-      'so trim any silence at the start and keep them about as loud as the built-in ones.'),
-    ownSounds.sounds.filter((s) => s.problem).map((s) => el('p', { class: 'status-error' }, `${s.file} is not offered: ${s.problem}.`)),
-    el('button', { type: 'button', class: 'btn', onclick: () => readSounds().catch((err) => say(err.message, 'error')) }, 'Look for new sounds'));
+    notificationPermission()),
+    panel('Sounds', null,
+      check('Sound in this page when a session waits for you or finishes a turn', () => draft.notifications.sound, (on) => { draft.notifications.sound = on; }),
+      soundField('When a session waits for you', 'waitingSound'),
+      soundField('When a session finishes a turn', 'doneSound'),
+      el('p', { class: 'muted' }, 'Your own sounds go in ', el('code', {}, ownSounds.folder), ', one file each, named with lowercase letters, digits and dashes. ',
+        'Short ones work best: 0.3 to 1.5 seconds and under 1 MB. MP3 or WAV play in every browser; OGG and M4A in most. They play a little below full volume, ',
+        'so trim any silence at the start and keep them about as loud as the built-in ones.'),
+      ownSounds.sounds.filter((s) => s.problem).map((s) => el('p', { class: 'status-error' }, `${s.file} is not offered: ${s.problem}.`)),
+      el('button', { type: 'button', class: 'btn', onclick: () => readSounds().catch((err) => say(err.message, 'error')) }, 'Look for new sounds')));
 
   const integrationsTab = () => el('div', {},
     panel('Inbox sources', 'Items with a local clone get the action buttons.',
