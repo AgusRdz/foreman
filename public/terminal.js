@@ -36,6 +36,9 @@ export function createTerminal(host, { onInput, onResize, onError }) {
   });
 
   term.open(host);
+  // A terminal takes commands, not prose: the field xterm types through asks the system and the browser for no writing
+  // tools or suggestions, whose button would otherwise sit at the cursor.
+  host.querySelector('.xterm-helper-textarea')?.setAttribute('writingsuggestions', 'false');
   term.onData((data) => shown && onInput(shown, data));
   term.onResize(({ cols, rows }) => shown && onResize(shown, cols, rows));
 
