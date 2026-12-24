@@ -166,6 +166,9 @@ button.pill.on { color: var(--text); border-color: var(--accent); background: va
 /* ---- layout ---- */
 .work { flex: 1; min-height: 0; display: grid; grid-template-columns: 340px minmax(0, 1fr); }
 body.sidebar-collapsed .work { grid-template-columns: 56px minmax(0, 1fr); }
+/* Narrow windows, and wide ones zoomed in, keep the work area usable: a slimmer list, then the rail on its own. */
+@media (max-width: 900px) { body:not(.sidebar-collapsed) .work { grid-template-columns: 260px minmax(0, 1fr); } }
+.table-wrap { max-width: 100%; overflow-x: auto; }
 .pane { min-width: 0; min-height: 0; position: relative; display: flex; flex-direction: column; }
 .pane > * { flex: 1; min-height: 0; }
 
@@ -202,7 +205,7 @@ body.sidebar-collapsed .group-head { display: none; }
 body.sidebar-collapsed .session.in-group { margin-left: 0; }
 body.sidebar-collapsed .session.folded { display: grid; }
 .sessions .empty { padding: 8px 4px; color: var(--muted); }
-.sessions .divider { margin: 14px 2px 8px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.sessions .divider { margin: 14px 2px 8px; font-size: 12px; font-weight: 600; color: var(--muted); }
 body.sidebar-collapsed .sessions { padding: 14px 6px; }
 body.sidebar-collapsed .sessions .chips, body.sidebar-collapsed .sessions .empty, body.sidebar-collapsed .sessions .divider { display: none; }
 body.sidebar-collapsed .session { grid-template-columns: 1fr; justify-items: center; gap: 4px; padding: 8px 0; }
@@ -227,7 +230,7 @@ body.sidebar-collapsed .session.selected .rail-pos { color: var(--text); }
 .bar { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 10px; margin: 0 -20px 6px; padding: 12px 20px 10px; background: var(--bg); border-bottom: 1px solid var(--line); font-size: 12px; }
 .bar .pill { font-size: 13px; padding: 4px 12px; }
 .bar .filter { width: 320px; }
-.items h2 { margin: 18px 0 8px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.items h2 { margin: 18px 0 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .source-error { margin: 12px 0 0; padding: 6px 10px; border-radius: 8px; background: color-mix(in srgb, var(--waiting) 18%, transparent); color: var(--waiting); }
 .item { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px 12px; margin-bottom: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
 .item.at { border-color: var(--accent); }
@@ -246,7 +249,7 @@ body.sidebar-collapsed .session.selected .rail-pos { color: var(--text); }
 .detail { display: flex; flex-direction: column; gap: 12px; padding: 14px; }
 .card { padding: 12px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
 .card.waiting { border-color: var(--waiting); }
-.card .head { display: flex; align-items: center; gap: 8px; }
+.card .head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 .card .name { font-weight: 700; font-size: 15px; }
 .card .name-input { flex: 1; max-width: 420px; font-weight: 700; }
 .card .state { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; }
@@ -304,7 +307,7 @@ body.sidebar-collapsed .session.selected .rail-pos { color: var(--text); }
 .panel h2 { margin: 0 0 4px; font-size: 14px; }
 .panel > p.muted { margin: 0 0 10px; font-size: 12px; }
 table.grid { width: 100%; border-collapse: collapse; margin: 8px 0 12px; }
-table.grid th { padding: 4px 8px; white-space: nowrap; text-align: left; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+table.grid th { padding: 4px 8px; white-space: nowrap; text-align: left; font-size: 12px; font-weight: 600; color: var(--muted); }
 table.grid td { padding: 6px 8px; border-top: 1px solid var(--line); vertical-align: middle; }
 table.grid .end { text-align: right; white-space: nowrap; }
 .editor { padding: 8px 0; }
@@ -317,7 +320,7 @@ table.grid .end { text-align: right; white-space: nowrap; }
 .field { display: block; margin-bottom: 10px; color: var(--muted); font-size: 12px; }
 .field input, .field textarea, .field select { display: block; width: 100%; margin-top: 4px; }
 .field small { display: block; margin-top: 2px; }
-.field .lbl { display: block; margin-bottom: 6px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+.field .lbl { display: block; margin-bottom: 6px; font-size: 12px; font-weight: 600; }
 .row .field { margin-bottom: 0; }
 .settings fieldset { margin: 0 0 10px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; }
 .settings .card { margin-bottom: 12px; }

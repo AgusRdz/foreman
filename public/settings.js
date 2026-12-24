@@ -19,7 +19,7 @@ const PLACEHOLDER_HELP = '{key} PR/MR number, {url} its link, {repo} owner/name 
 
 const newAction = () => ({ id: '', label: '', prompt: '', appliesTo: [], isolated: true });
 // A column with no title, the buttons', is named for screen readers.
-const table = (headers, rows) => el('table', { class: 'grid' }, el('thead', {}, el('tr', {}, headers.map((h) => el('th', {}, h || el('span', { class: 'sr-only' }, 'Actions'))))), el('tbody', {}, rows));
+const table = (headers, rows) => el('div', { class: 'table-wrap' }, el('table', { class: 'grid' }, el('thead', {}, el('tr', {}, headers.map((h) => el('th', {}, h || el('span', { class: 'sr-only' }, 'Actions'))))), el('tbody', {}, rows)));
 
 export function createSettings(root, { folderDialog, hasSession, onSaved, onSession, onTheme, onThemesChanged, onQuit, onPermission, onUpdate }) {
   let draft = null;

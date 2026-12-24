@@ -61,13 +61,24 @@ $('open-settings').append(icon('settings'));
 $('new-session').append(icon('plus'));
 $('open-desk').append(icon('layout-grid'));
 
-function setCollapsed(collapsed) {
+// Below 640 px wide, a window or a wide one zoomed in, the list shows as the rail whatever was chosen, which is kept
+// for when the window is wide again; the toggle still opens it.
+const narrow = matchMedia('(max-width: 640px)');
+const showCollapsed = (collapsed) => {
   document.body.classList.toggle('sidebar-collapsed', collapsed);
-  localStorage.setItem(COLLAPSED_KEY, collapsed ? '1' : '');
   if (view === 'session') refit();
+};
+function setCollapsed(collapsed) {
+  localStorage.setItem(COLLAPSED_KEY, collapsed ? '1' : '');
+  showCollapsed(collapsed);
 }
-setCollapsed(Boolean(localStorage.getItem(COLLAPSED_KEY)));
-$('sidebar-toggle').onclick = () => setCollapsed(!document.body.classList.contains('sidebar-collapsed'));
+showCollapsed(narrow.matches || Boolean(localStorage.getItem(COLLAPSED_KEY)));
+narrow.addEventListener('change', () => showCollapsed(narrow.matches || Boolean(localStorage.getItem(COLLAPSED_KEY))));
+$('sidebar-toggle').onclick = () => {
+  const collapse = !document.body.classList.contains('sidebar-collapsed');
+  if (narrow.matches) showCollapsed(collapse);
+  else setCollapsed(collapse);
+};
 
 let badge = null;
 function renderPills() {
