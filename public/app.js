@@ -78,6 +78,9 @@ function renderPills() {
   }
   // Asked only while it is undecided, and only when notifications are on in Settings.
   $('notify-allow').hidden = !(config.notifications?.system && 'Notification' in window && Notification.permission === 'default');
+  $('update-available').hidden = !update?.available || update.installing;
+  if (update?.available) $('update-available').textContent = `foreman ${update.latest} is out`;
+  $('install-app').hidden = !canInstallApp();
   // Installed as an app, its icon in the Dock or the taskbar shows how many wait for you; a browser tab has no badge.
   if (waiting !== badge) {
     badge = waiting;
@@ -206,6 +209,7 @@ const settings = createSettings($('settings-view'), {
   onSession: (id) => select(id),
   onQuit: (all) => quitForeman(all),
   onPermission: () => { renderPills(); reportPage(true); },
+  onUpdate: () => offerUpdate(),
 });
 
 function showView(name) {
@@ -258,6 +262,69 @@ function quitForeman(all) {
       el('button', { type: 'button', class: 'btn primary', onclick: () => { dialog.close(); quit(); } }, live === 1 ? 'End it and quit' : 'End them and quit'))));
   return dialog.showModal();
 }
+
+// ---- updates and installing as an app ----------------------------------------------------------------------------
+
+// What the server found on GitHub; it checks by itself, and this reads its answer now and then.
+let update = null;
+async function readUpdate() {
+  update = await api('GET', '/api/update').catch(() => update);
+  renderPills();
+  settings.setUpdate(update);
+}
+setInterval(readUpdate, 30 * 60 * 1000);
+
+// Installing runs foreman update beside the server, which it stops and starts again on the new release; the page then
+// shows that foreman is not running, and loads again on its own when the new one answers.
+function offerUpdate() {
+  if (!update?.available) return;
+  const dialog = $('leave-dialog');
+  const install = guard(async () => {
+    update = await api('POST', '/api/update/install');
+    dialog.close();
+    renderPills();
+  });
+  dialog.replaceChildren(el('div', { class: 'modal' },
+    el('h3', { id: 'leave-title' }, `Update foreman to ${update.latest}?`),
+    el('p', {}, update.canInstall
+      ? `This is ${update.current}. foreman downloads the new release, checks it against its signature, and starts again with it, which takes a few seconds. Your sessions keep running.`
+      : `This is ${update.current}, run from a checkout: update it with git pull and npm install.`),
+    el('footer', {},
+      update.url && el('a', { class: 'btn', href: update.url, target: '_blank', rel: 'noopener' }, 'What is new'),
+      el('button', { type: 'button', class: 'btn', autofocus: true, onclick: () => dialog.close() }, 'Later'),
+      update.canInstall && el('button', { type: 'button', class: 'btn primary', onclick: install }, 'Update now'))));
+  dialog.showModal();
+}
+$('update-available').onclick = offerUpdate;
+
+// Chrome, Edge and Brave say when the page can be installed, and the prompt is theirs; Safari installs from its File
+// menu. Offered until it is installed or turned down; the palette offers it again.
+const INSTALL_KEY = 'foreman.install-app';
+const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const safari = /^((?!chrome|chromium|crios|android|edg|fxios).)*safari/i.test(navigator.userAgent);
+let installPrompt = null;
+const canInstallApp = () => !installed() && !localStorage.getItem(INSTALL_KEY) && Boolean(installPrompt || safari);
+addEventListener('beforeinstallprompt', (ev) => { ev.preventDefault(); installPrompt = ev; renderPills(); });
+addEventListener('appinstalled', () => { installPrompt = null; localStorage.setItem(INSTALL_KEY, 'installed'); renderPills(); });
+async function installApp() {
+  if (installPrompt) {
+    const asked = installPrompt;
+    installPrompt = null;
+    await asked.prompt();
+    const { outcome } = await asked.userChoice;
+    if (outcome !== 'accepted') localStorage.setItem(INSTALL_KEY, 'declined');
+    return renderPills();
+  }
+  const dialog = $('leave-dialog');
+  dialog.replaceChildren(el('div', { class: 'modal' },
+    el('h3', { id: 'leave-title' }, 'Install foreman as an app'),
+    el('p', {}, safari
+      ? 'In Safari, choose File, Add to Dock. foreman then opens in a window of its own, with its icon in the Dock.'
+      : 'In Chrome, Edge or Brave, choose Install foreman in the address bar or the menu. In Safari, File, Add to Dock.'),
+    el('footer', {}, el('button', { type: 'button', class: 'btn primary', autofocus: true, onclick: () => { localStorage.setItem(INSTALL_KEY, 'shown'); dialog.close(); renderPills(); } }, 'Got it'))));
+  dialog.showModal();
+}
+$('install-app').onclick = installApp;
 
 function select(id) {
   if (!leaving(() => select(id))) return;
@@ -460,7 +527,7 @@ function paletteItems() {
     ...keyOnlyActions(config.actions).map((a) => ({ group: 'Launch', label: a.label || a.id, run: () => openNew(a) })),
     ...[
       ['New session', 'Alt+N', () => openNew()], ['Open the inbox', 'Alt+I', showInbox], ['Open the desktop', 'Alt+M', showDesk], ['Go to the next waiting session', 'Alt+J', goToWaiting],
-      ['Open settings', 'Alt+,', () => showView('settings')], ['Show the tour', null, showTour], ['Collapse or expand the sidebar', 'Alt+S', () => $('sidebar-toggle').click()],
+      ['Open settings', 'Alt+,', () => showView('settings')], ['Show the tour', null, showTour], ...(installed() ? [] : [['Install foreman as an app', null, installApp]]), ['Check for updates', null, () => api('POST', '/api/update/check').then((next) => { update = next; renderPills(); settings.setUpdate(update); if (update.available) offerUpdate(); else if (update.problem) showError(update.problem); else toaster.show({ title: `foreman ${update.current} is the latest version` }); })], ['Collapse or expand the sidebar', 'Alt+S', () => $('sidebar-toggle').click()],
       ['Quit foreman (sessions keep running)', null, () => quitForeman(false)], ['Quit foreman and end every session', null, () => quitForeman(true)],
     ].map(([label, hint, run]) => ({ group: 'Command', label, hint, run })),
     ...desk.list().filter((d) => !(view === 'desk' && d.current)).map((d) => ({ group: 'Desktop', label: `Go to desktop: ${d.name}`, hint: d.index < 9 && `Ctrl+Alt+${d.index + 1}`, run: () => goToDesk(d.index) })),
@@ -603,7 +670,7 @@ startTokenMeter({
   isVisible: () => document.visibilityState === 'visible',
 }).refresh();
 const linked = location.hash.startsWith('#session=');
-Promise.all([settings.load(), checkHooks().catch(() => {})]).then(([loaded]) => { config = loaded; setTheme(loaded.theme); applyTerminal(loaded.terminal); renderAll();
+Promise.all([settings.load(), checkHooks().catch(() => {})]).then(([loaded]) => { config = loaded; setTheme(loaded.theme); applyTerminal(loaded.terminal); renderAll(); readUpdate();
   if (!linked && tourSeen() < TOUR_VERSION) showTour(tourSeen() > 0);
 }).catch((err) => showError(err.message));
 renderAll();

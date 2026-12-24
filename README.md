@@ -34,7 +34,8 @@ foreman runs on your machine only, on `127.0.0.1`, under your own `claude`, `gh`
 - **Actions, schedules and auto-review.** Named prompts that start a session, on demand or on a cron schedule, and
   reviews that start by themselves when a pull request is ready.
 - **Worktrees** for sessions that need a checkout of their own, and a **Changes** tab with what each session did.
-- **Sessions survive restarts.** They live in their own process, through a server restart and `foreman update`.
+- **Sessions survive restarts.** They live in their own process, through a server restart and an update, and foreman
+  tells you when a new release is out and installs it in one click.
 - **Yours to shape.** Twelve themes or your own, terminal fonts installed in one click, ligatures, your own sounds, and
   a guide to the text size that suits your eyes and screen.
 
@@ -71,12 +72,10 @@ curl -fsSL https://raw.githubusercontent.com/AgusRdz/foreman/main/scripts/instal
 
 It checks the download against its signed SHA-256 (and its attestation, when `gh` is logged in), installs foreman in
 `~/.foreman/bin`, adds its hooks to Claude Code's settings (keeping a backup) and starts it; on macOS and WSL it also
-starts at every logon. Then open **http://127.0.0.1:7430**.
+starts at every logon. Then it opens **http://127.0.0.1:7430**, where **Install app** puts foreman in a window of
+its own.
 
 **Windows** and **WSL**: see [Getting started](https://github.com/AgusRdz/foreman/wiki/Getting-started).
-
-For a window of its own, install the page as an app: **Install foreman** in Chrome, Edge or Brave, or **File, Add to
-Dock** in Safari.
 
 ## Using it
 

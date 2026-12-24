@@ -20,7 +20,7 @@ const PLACEHOLDER_HELP = '{key} PR/MR number, {url} its link, {repo} owner/name 
 const newAction = () => ({ id: '', label: '', prompt: '', appliesTo: [], isolated: true });
 const table = (headers, rows) => el('table', { class: 'grid' }, el('thead', {}, el('tr', {}, headers.map((h) => el('th', {}, h)))), el('tbody', {}, rows));
 
-export function createSettings(root, { folderDialog, hasSession, onSaved, onSession, onTheme, onThemesChanged, onQuit, onPermission }) {
+export function createSettings(root, { folderDialog, hasSession, onSaved, onSession, onTheme, onThemesChanged, onQuit, onPermission, onUpdate }) {
   let draft = null;
   let version = null;
   let status = null;
@@ -33,6 +33,8 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
   let own = { folder: '', themes: [] };
   let ownSounds = { folder: '', sounds: [] };
   let fonts = [];
+  let update = null;
+  let checking = false;
   const installing = new Set();
   const saveButton = el('button', { type: 'submit', class: 'btn primary' }, 'Save');
   const discardButton = el('button', { type: 'button', class: 'btn', onclick: discard }, 'Discard');
@@ -277,10 +279,32 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
       })),
       ...activeHours('Refresh by itself only during these hours, and not while the screen is locked', draft.inbox, render)),
     health.node,
+    panel('Updates', null,
+      check('Check for new releases of foreman, a minute after it starts and every 12 hours', () => draft.updates.check, (on) => { draft.updates.check = on; }),
+      el('p', { class: 'muted' }, 'It reads the latest release from GitHub, with nothing about you or this computer. Updating is always your choice.'),
+      el('div', { class: 'row' },
+        el('span', {}, !update ? '' : update.problem ? update.problem
+          : update.available ? `foreman ${update.latest} is out; this is ${update.current}.`
+            : update.checkedAt ? `foreman ${update.current} is the latest version.` : `This is foreman ${update.current}.`),
+        el('button', { type: 'button', class: 'btn sm', disabled: checking, onclick: checkNow }, checking ? 'Checking\u2026' : 'Check now'),
+        update?.available && el('button', { type: 'button', class: 'btn sm primary', onclick: () => onUpdate() }, `Update to ${update.latest}`))),
     panel('Port', null,
       field('Server port (empty for 7430)', el('input', {
         type: 'number', min: 1024, max: 65535, value: draft.port ?? '', oninput: (ev) => { draft.port = ev.target.value === '' ? undefined : Number(ev.target.value); },
       }), 'Takes effect after a restart.')));
+
+  async function checkNow() {
+    checking = true;
+    render();
+    try {
+      update = await api('POST', '/api/update/check');
+    } catch (err) {
+      say(err.message, 'error');
+    } finally {
+      checking = false;
+      render();
+    }
+  }
 
   const body = {
     repositories: repositoriesTab, actions: actionsTab, schedules: () => schedules.render(draft, render),
@@ -313,5 +337,8 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
 
   for (const event of ['input', 'change', 'click']) root.addEventListener(event, () => { if (draft) drawBar(); });
 
-  return { load, isDirty, discard, showTab(id) { tab = id; render(); }, refreshSchedules: schedules.refresh };
+  // The page reads what the server found about updates, and passes it on.
+  const setUpdate = (next) => { update = next; if (tab === 'integrations') render(); };
+
+  return { load, isDirty, discard, showTab(id) { tab = id; render(); }, refreshSchedules: schedules.refresh, setUpdate };
 }

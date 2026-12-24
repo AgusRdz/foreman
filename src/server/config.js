@@ -37,6 +37,7 @@ export const defaultConfig = () => ({
   terminal: { fontFamily: '', fontSize: 14, lineHeight: 1, letterSpacing: 0, fontWeight: 400, ligatures: true, writingTools: false },
   showExternalSessions: true,
   desktopSessions: 4,
+  updates: { check: true },
 });
 
 function list(value, name) {
@@ -194,6 +195,11 @@ function validateTheme(raw = {}) {
   return { mode, light: current(light), dark: current(dark) };
 }
 
+function validateUpdates(raw = {}) {
+  if (!isObject(raw)) throw fail('updates must be an object');
+  return { check: flag(raw.check, 'updates.check', true) };
+}
+
 function validateTerminal(raw = {}) {
   if (!isObject(raw)) throw fail('terminal must be an object');
   const { fontFamily = '', fontSize = 14, lineHeight = 1 } = raw;
@@ -235,6 +241,7 @@ export function validateConfig(input) {
     terminal: validateTerminal(input.terminal),
     showExternalSessions: flag(input.showExternalSessions, 'showExternalSessions', true),
     desktopSessions: whole(input.desktopSessions, 'desktopSessions', 4, 1, 16),
+    updates: validateUpdates(input.updates),
     theme: validateTheme(input.theme),
   };
 }

@@ -5,8 +5,14 @@ with its icon in the Dock or the taskbar and no browser around it.
 
 ## Installing it
 
-- **Chrome, Edge or Brave**: **Install foreman**, in the address bar or the menu.
-- **Safari**: **File, Add to Dock**.
+Browsers install an app only when you ask, so it takes one click: the install script opens the page, and **Install
+app** in its header installs it.
+
+- **Chrome, Edge or Brave**: **Install app** shows the browser's own prompt; **Install foreman** in the address bar or
+  the menu does the same.
+- **Safari**: **File, Add to Dock**; **Install app** says so.
+
+Once installed, or turned down, the button goes away; the palette (`Alt+K`) still offers **Install foreman as an app**.
 
 The app is the page at that address. Changing the port means installing it again from the new address.
 
@@ -22,6 +28,14 @@ new server is a newer version, after `foreman update` for instance, the page loa
 you have not saved.
 
 A browser tab does the same.
+
+## Updates
+
+foreman checks GitHub for a newer release a minute after it starts and every 12 hours. When there is one, the header
+says **foreman 0.9.2 is out**: it opens what is new and **Update now**, which installs it as `foreman update` does,
+checked against its signature, and starts foreman again; your sessions keep running, and the page loads the new
+version by itself. Settings, Integrations, Updates turns the check off or runs it now, and so does **Check for updates**
+in the palette. From a checkout, update with `git pull` and `npm install` instead.
 
 ## Quitting
 

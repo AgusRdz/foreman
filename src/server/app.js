@@ -58,7 +58,7 @@ function sendFile(res, file) {
   });
 }
 
-export function createApp({ manager, changes, favorites, configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks, openHost, publicDir, vendor, home, onQuit = () => {}, fonts = { installed: installedFamilies, install: installFont }, bodyLimit = 64 * 1024, imageLimit = 15 * 1024 * 1024 }) {
+export function createApp({ manager, changes, favorites, configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks, openHost, publicDir, vendor, home, onQuit = () => {}, updates = null, fonts = { installed: installedFamilies, install: installFont }, bodyLimit = 64 * 1024, imageLimit = 15 * 1024 * 1024 }) {
   const server = http.createServer();
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4 * INPUT_MAX });
   const themesDir = path.join(home, 'themes');
@@ -120,6 +120,7 @@ export function createApp({ manager, changes, favorites, configStore, repos, inb
       if (pathname === '/api/hooks') return sendJson(res, 200, hooks());
       if (pathname === '/api/themes') return sendJson(res, 200, { folder: themesDir, themes: readThemes(themesDir).map(({ css, ...theme }) => theme) });
       if (pathname === '/api/sounds') return sendJson(res, 200, { folder: soundsDir, sounds: readSounds(soundsDir) });
+      if (pathname === '/api/update') return sendJson(res, 200, updates?.status() ?? null);
       if (pathname === '/api/fonts') {
         const have = fonts.installed();
         return sendJson(res, 200, FONTS.map(({ id, family }) => ({ id, family, installed: have.has(id) })));
@@ -165,6 +166,8 @@ export function createApp({ manager, changes, favorites, configStore, repos, inb
       setTimeout(onQuit, QUIT_DELAY_MS);
       return undefined;
     }
+    if (pathname === '/api/update/check') return sendJson(res, 200, await updates.check());
+    if (pathname === '/api/update/install') return sendJson(res, 202, updates.install());
     if (pathname === '/api/fonts/install') {
       const { id } = await jsonBody(req);
       return sendJson(res, 200, { installed: await fonts.install(id) });

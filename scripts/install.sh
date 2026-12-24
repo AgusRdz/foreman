@@ -67,8 +67,19 @@ else
   echo "There is no autostart on Linux: run $DIR/foreman start after a restart, or add it to your session's startup."
 fi
 
+# The page opens in the browser once the server answers, where Install app puts foreman in a window of its own.
+# FOREMAN_NO_OPEN=1 leaves the browser alone.
+url=http://127.0.0.1:7430
+i=0
+while [ $i -lt 40 ] && ! curl -fs -o /dev/null "$url/api/sessions"; do sleep 0.25; i=$((i + 1)); done
 echo
-echo "foreman is running at http://127.0.0.1:7430. Open it, and install it as an app from the browser to have it in a"
+if [ -z "${FOREMAN_NO_OPEN:-}" ]; then
+  if [ "$os" = darwin ]; then open "$url" 2> /dev/null || true
+  elif grep -qi microsoft /proc/version 2> /dev/null; then cmd.exe /c start "" "http://localhost:7430" > /dev/null 2>&1 || true
+  elif [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v xdg-open > /dev/null; then xdg-open "$url" > /dev/null 2>&1 || true
+  fi
+fi
+echo "foreman is running at $url. Press Install app in its header (or, in Safari, File, Add to Dock) to have it in a"
 echo "window of its own."
 case ":$PATH:" in
   *":$DIR:"*) ;;

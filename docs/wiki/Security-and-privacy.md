@@ -3,9 +3,10 @@
 ## Local only
 
 The server listens on `127.0.0.1` only. foreman runs `claude`, `gh` and `glab` under your own logins and uploads nothing.
-It reaches the internet itself for two things only, each when you ask: GitHub's releases for `foreman update`, and Google
-Fonts' repository at a pinned commit when you install a [font](Themes-and-fonts.md#terminal-fonts). Everything else
-goes through your own `gh` and `glab`.
+It reaches the internet itself for three things only: GitHub's latest release, to tell you when there is a newer one
+(at start and every 12 hours; Settings, Integrations turns it off); a release, when you update; and Google Fonts'
+repository at a pinned commit, when you install a [font](Themes-and-fonts.md#terminal-fonts). None of them sends
+anything about you or your work. Everything else goes through your own `gh` and `glab`.
 
 `foreman doctor` never prints account names or tokens.
 

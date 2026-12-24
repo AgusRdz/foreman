@@ -10,7 +10,7 @@ import { foremanHome } from '../paths.js';
 import { installDir, isBinary, version } from '../runtime.js';
 import { stopServer } from './stop.js';
 
-const LATEST = 'https://api.github.com/repos/AgusRdz/foreman/releases/latest';
+export const LATEST = 'https://api.github.com/repos/AgusRdz/foreman/releases/latest';
 const SUMS = 'SHA256SUMS';
 const SIGNATURE = 'SHA256SUMS.sig';
 const STAGING = '.update';

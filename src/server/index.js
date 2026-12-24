@@ -4,7 +4,8 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { autostartState } from '../autostart.js';
 import { ensureToken, foremanHome, hostPipe, serverPort } from '../paths.js';
-import { hookSignature, isBinary, publicDir, vendor } from '../runtime.js';
+import { hookSignature, isBinary, publicDir, vendor, version } from '../runtime.js';
+import { createUpdateWatch } from './updates.js';
 import { createApp } from './app.js';
 import { createAutoReview } from './auto-review.js';
 import { createChanges } from './changes.js';
@@ -120,7 +121,9 @@ const link = createHostLink({
   onExit: (id, code) => manager.exited(id, code),
   onGone: (id) => manager.exited(id, null),
 });
-app = createApp({ manager, changes, favorites: createFavorites(path.join(home, 'favorite-repos.json')), configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks: () => hooksFacts(settingsFile, hookSignature), openHost: link.open, publicDir, vendor, home, onQuit: () => shutdown() });
+const updates = createUpdateWatch({ current: version, binary: isBinary, exe: process.execPath, home, enabled: () => currentConfig().updates.check });
+updates.start();
+app = createApp({ manager, changes, favorites: createFavorites(path.join(home, 'favorite-repos.json')), configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks: () => hooksFacts(settingsFile, hookSignature), openHost: link.open, publicDir, vendor, home, updates, onQuit: () => shutdown() });
 
 // A foreman already on the port is not a failure: autostart restarts a server that fails, and would keep trying.
 app.server.on('error', async (err) => {
@@ -144,6 +147,7 @@ app.server.listen(port, '127.0.0.1', () => {
 
 const shutdown = () => {
   scheduler.stop();
+  updates.stop();
   fs.rmSync(pidFile, { force: true });
   process.exit(0);
 };

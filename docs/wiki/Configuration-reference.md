@@ -35,6 +35,7 @@ hand while foreman runs; a value foreman cannot use is refused with the reason.
 | `terminal.writingTools` | `false` | the system's writing and dictation tools in the terminal |
 | `showExternalSessions` | `true` | list sessions started outside foreman |
 | `desktopSessions` | `4` | sessions a desktop holds, 1 to 16 |
+| `updates.check` | `true` | check GitHub for a newer release, at start and every 12 hours |
 | `port` | `7430` | 1024 to 65535 |
 
 ## Environment variables
@@ -66,6 +67,7 @@ Everything is under `~/.foreman`, or `FOREMAN_HOME`:
 | `host.token` | the secret the server uses to talk to the pty-host |
 | `server.pid` | the running server |
 | `server.out.log`, `server.err.log` | output of an autostarted server |
+| `update.log` | output of an update started from the page |
 | `bin/` | the installed release; replaced by `foreman update` |
 
 The browser keeps a few things of its own: the desktops, folded groups, and which tour you saw.

@@ -28,9 +28,10 @@ The script:
    workflow ([Security and privacy](Security-and-privacy.md));
 3. unpacks it in `~/.foreman/bin`;
 4. adds foreman's hooks to `~/.claude/settings.json`, keeping the old file as `settings.json.bak`;
-5. on macOS and in WSL, sets up [autostart](#autostart), which also starts foreman right away; on Linux, starts it.
-
-Then open `http://127.0.0.1:7430`. If foreman is already installed, the script says so and points to `foreman update`.
+5. on macOS and in WSL, sets up [autostart](#autostart), which also starts foreman right away; on Linux, starts it;
+6. opens `http://127.0.0.1:7430` in your browser (`FOREMAN_NO_OPEN=1` skips it), where **Install app** puts foreman in
+   a window of its own.
+ If foreman is already installed, the script says so and points to `foreman update`.
 
 ### Windows
 
@@ -107,6 +108,9 @@ and they are not rotated. Autostart holds the path of the foreman executable, th
 shell's `PATH`: install it again after changing any of them.
 
 ## Updating
+
+foreman tells you when a new release is out, in its header, and **Update now** installs it ([The app](The-app.md#updates)).
+From a terminal:
 
 ```sh
 foreman update          # installs the latest release, then starts the server again if it was running
