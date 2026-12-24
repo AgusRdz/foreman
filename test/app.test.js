@@ -526,3 +526,19 @@ test('the app manifest and its icons are served with their types, so the page in
   }
   s.stop();
 });
+
+test('sounds of one\'s own are listed from the sounds folder and served with their audio type, and nothing else is', async () => {
+  const s = await start();
+  const sounds = path.join(s.home, 'sounds');
+  fs.mkdirSync(sounds, { recursive: true });
+  fs.writeFileSync(path.join(sounds, 'ping.mp3'), 'ID3');
+  fs.writeFileSync(path.join(sounds, 'Bad.wav'), 'RIFF');
+  const listed = await (await s.call('GET', '/api/sounds')).json();
+  assert.equal(listed.folder, sounds);
+  assert.deepEqual(listed.sounds.map((x) => [x.id, Boolean(x.problem)]), [['own:Bad', true], ['own:ping', false]]);
+  const ping = await s.call('GET', '/sounds/ping');
+  assert.equal(ping.headers.get('content-type'), 'audio/mpeg');
+  assert.equal(await ping.text(), 'ID3');
+  for (const bad of ['/sounds/gone', '/sounds/Bad', '/sounds/..%2Fconfig']) assert.equal((await s.call('GET', bad)).status, 404, bad);
+  s.stop();
+});

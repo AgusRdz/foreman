@@ -208,10 +208,16 @@ changed elsewhere asks you to reload first.
 - **Appearance**: light, dark or following the system, with one theme for each side: Light, Paper or Harmonia Daybreak; Dark,
   Dusk or Harmonia Moonlit, Aurora or Noir (from [Harmonia](https://github.com/AgusRdz/harmonia-terminal)); or [your
   own](#custom-themes). It applies at once, terminal included; Save keeps it.
-- **Sessions**: the terminal's font, size and line height, and whether sessions started outside foreman are listed.
+- **Sessions**: the terminal's font, size and line height, whether sessions started outside foreman are listed, and how
+  many sessions one desktop holds.
 - **Notifications**: a system notification when a session waits for you, shown even with no page open, and a sound in the page
   when a session waits for you or finishes a turn, with a choice of sound for each. On Windows a click on the notification
   opens that session; macOS shows it as coming from Script Editor and a click does not open foreman. Linux needs `notify-send`.
+  Sounds of your own go in `~/.foreman/sounds`, one file each, named with lowercase letters, digits and dashes, and are
+  offered next to the built-in ones after **Look for new sounds**. Short ones work best: 0.3 to 1.5 seconds and under 1 MB
+  (larger files are not offered). MP3 and WAV play in every browser, OGG and M4A in most. They play a little below full
+  volume, so trim any silence at the start and keep them about as loud as the built-in ones. If the file chosen is gone or
+  cannot play, the built-in default for that event plays instead.
 - **Integrations**: turns GitHub (`gh`) and GitLab (`glab`, with an optional self-hosted host name) on and sets how often to
   poll, and optionally only during some hours and while the screen is unlocked, which also holds back auto-review, since it
   starts from a refresh (items with a local clone get the action buttons); the Health checklist, the same as `foreman doctor`, plus whether
@@ -312,6 +318,7 @@ Everything is under `~/.foreman` (or `FOREMAN_HOME`):
 | `schedules.json`, `schedule-runs/` | schedule history and run logs |
 | `auto-review.json` | pull request heads already reviewed |
 | `themes/` | your own themes |
+| `sounds/` | your own notification sounds |
 | `pastes/` | images pasted into a terminal; the next paste deletes those older than a day |
 | `host.token` | secret the server uses to talk to the pty-host |
 | `server.pid` | the running server |

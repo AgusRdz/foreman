@@ -14,17 +14,35 @@ export const SOUND_OPTIONS = [
 ];
 const VOLUME = 0.16;
 const ATTACK = 0.015;
+// A file is played below full volume, nearer the built-in sounds, which are quiet.
+const OWN_VOLUME = 0.6;
+export const OWN_PREFIX = 'own:';
+// What plays for each event when the sound chosen for it is one of one's own that cannot be played.
+export const DEFAULT_SOUNDS = { waitingSound: 'nudge', doneSound: 'settle' };
 
 let audio = null;
 
-export async function playSound(id) {
+// A sound of one's own plays from its file; one that is gone, or that this browser cannot play, gives way to fallback.
+async function playOwn(name, fallback) {
+  const player = new Audio(`/sounds/${encodeURIComponent(name)}`);
+  player.volume = OWN_VOLUME;
+  try {
+    await player.play();
+  } catch {
+    if (fallback) await playSound(fallback);
+  }
+}
+
+// fallback is the built-in sound to play when id is one of one's own that cannot be played.
+export async function playSound(id, fallback) {
   // Until the page has been clicked or typed in, the browser holds sound back and would play it late.
   if (!navigator.userActivation.hasBeenActive) return;
+  if (id.startsWith(OWN_PREFIX)) return playOwn(id.slice(OWN_PREFIX.length), fallback);
   audio ??= new AudioContext();
   await audio.resume();
   const soften = new BiquadFilterNode(audio, { type: 'lowpass', frequency: 1800 });
   soften.connect(audio.destination);
-  for (const [frequency, at, length] of SOUNDS[id]) {
+  for (const [frequency, at, length] of SOUNDS[id] ?? SOUNDS[fallback] ?? []) {
     const start = audio.currentTime + at;
     const note = new OscillatorNode(audio, { type: 'triangle', frequency });
     const gain = new GainNode(audio, { gain: 0 });

@@ -12,7 +12,7 @@ import { openPalette } from './palette.js';
 import { createSeen } from './seen.js';
 import { listedSessions, renderSessions } from './sessions-list.js';
 import { createSettings } from './settings.js';
-import { playSound } from './sounds.js';
+import { DEFAULT_SOUNDS, playSound } from './sounds.js';
 import { createTerminal } from './terminal.js';
 import { applyTheme, pickTheme } from './themes.js';
 import { createToaster } from './toast.js';
@@ -490,7 +490,7 @@ function connect() {
       seen.keepOnly(sessions);
       desk.keepOnly(sessions);
       const heard = soundEvent(before, sessions);
-      if (heard && config.notifications?.sound) playSound(config.notifications[`${heard}Sound`]);
+      if (heard && config.notifications?.sound) playSound(config.notifications[`${heard}Sound`], DEFAULT_SOUNDS[`${heard}Sound`]);
       const was = before.find((s) => s.id === selectedId)?.state;
       if (view === 'session' && was === 'working' && tabOf(selectedId) === 'changes' && sessions.find((s) => s.id === selectedId)?.state !== 'working') changes.refresh();
       openFromLink();

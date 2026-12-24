@@ -259,3 +259,10 @@ test('how many sessions a desktop holds is a whole number from 1 to 16, 4 when n
   assert.equal(validateConfig({ desktopSessions: 9 }).desktopSessions, 9);
   for (const bad of [0, 17, 2.5, '6']) assert.throws(() => validateConfig({ desktopSessions: bad }), /desktopSessions must be a whole number from 1 to 16/);
 });
+
+test('a notification sound is a built-in one or own:<name>, for a file of your own', () => {
+  assert.equal(validateConfig({ notifications: { waitingSound: 'own:ping' } }).notifications.waitingSound, 'own:ping');
+  for (const bad of ['own:', 'own:Bad Name', 'own:../x', 'chirp']) {
+    assert.throws(() => validateConfig({ notifications: { doneSound: bad } }), /own:<name> for a sound of your own/, bad);
+  }
+});

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { WebSocketServer } from 'ws';
 import { stamp } from '../stamp.js';
 import { listFolders } from './folders.js';
+import { readSounds, soundFile } from './sounds.js';
 import { readThemes } from './themes.js';
 import { checkRequest, readBody } from './security.js';
 import { nextRuns } from './schedules.js';
@@ -20,6 +21,7 @@ const IMAGE_EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif',
 const SESSION_PATH = /^\/api\/sessions\/([\w-]+)\/(resume|kill|rename|dismiss|park|unpark)$/;
 const SESSION_CHANGES = /^\/api\/sessions\/([\w-]+)\/(changes|diff)$/;
 const SCHEDULE_RUNS = /^\/api\/schedules\/([a-z0-9-]+)\/runs(?:\/([\w.-]+))?$/;
+const OWN_SOUND_PATH = /^\/sounds\/([a-z0-9][a-z0-9-]{0,39})$/;
 const SCHEDULE_RUN = /^\/api\/schedules\/([a-z0-9-]+)\/run$/;
 const PREVIEW_COUNT = 5;
 const PASTE_NAME = /^\d{8}-\d{6}-\d{3}\.\w+$/;
@@ -34,6 +36,16 @@ function sendJson(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
+// One of the sounds of one's own, which soundFile found in its folder, or a 404.
+function sendSound(res, sound) {
+  if (!sound) return sendJson(res, 404, { error: 'not found' });
+  return fs.readFile(sound.file, (err, data) => {
+    if (err) return sendJson(res, 404, { error: 'not found' });
+    res.writeHead(200, { 'content-type': sound.type, 'cache-control': 'no-cache' });
+    return res.end(data);
+  });
+}
+
 function sendFile(res, file) {
   fs.readFile(file, (err, data) => {
     if (err) return sendJson(res, 404, { error: 'not found' });
@@ -46,6 +58,7 @@ export function createApp({ manager, changes, favorites, configStore, repos, inb
   const server = http.createServer();
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4 * INPUT_MAX });
   const themesDir = path.join(home, 'themes');
+  const soundsDir = path.join(home, 'sounds');
   const portOf = () => server.address().port;
 
   async function jsonBody(req) {
@@ -100,11 +113,14 @@ export function createApp({ manager, changes, favorites, configStore, repos, inb
       if (pathname === '/api/doctor') return sendJson(res, 200, await doctor.check());
       if (pathname === '/api/hooks') return sendJson(res, 200, hooks());
       if (pathname === '/api/themes') return sendJson(res, 200, { folder: themesDir, themes: readThemes(themesDir).map(({ css, ...theme }) => theme) });
+      if (pathname === '/api/sounds') return sendJson(res, 200, { folder: soundsDir, sounds: readSounds(soundsDir) });
       if (pathname === '/api/auto-review') return sendJson(res, 200, autoReview.status());
       const changed = SESSION_CHANGES.exec(pathname);
       if (changed) return sendJson(res, 200, changed[2] === 'changes' ? await changes.list(changed[1]) : await changes.diff(changed[1], url.searchParams.get('file')));
       const runs = SCHEDULE_RUNS.exec(pathname);
       if (runs) return sendRuns(res, runs[1], runs[2]);
+      const sound = OWN_SOUND_PATH.exec(pathname);
+      if (sound) return sendSound(res, soundFile(soundsDir, sound[1]));
       if (pathname === '/themes.css') {
         res.writeHead(200, { 'content-type': TYPES['.css'], 'cache-control': 'no-cache' });
         return res.end(readThemes(themesDir).map((t) => t.css ?? '').join(''));

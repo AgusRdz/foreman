@@ -4,6 +4,7 @@ import path from 'node:path';
 import { expandHome } from '../paths.js';
 import { isReviewAction, placeholdersOf } from './actions.js';
 import { cronProblem } from './schedules.js';
+import { OWN_SOUND } from './sounds.js';
 import { DARK_THEMES, LIGHT_THEMES, THEME_NAME } from './themes.js';
 
 export const KINDS = ['github-review', 'github-mine', 'gitlab-review', 'gitlab-mine'];
@@ -200,7 +201,7 @@ function validateNotifications(raw = {}) {
   if (!isObject(raw)) throw fail('notifications must be an object');
   const { waitingSound = 'nudge', doneSound = 'settle' } = raw;
   for (const [name, value] of Object.entries({ waitingSound, doneSound })) {
-    if (!SOUNDS.includes(value)) throw fail(`notifications.${name} must be one of ${SOUNDS.join(', ')}`);
+    if (!SOUNDS.includes(value) && !OWN_SOUND.test(value)) throw fail(`notifications.${name} must be one of ${SOUNDS.join(', ')}, or own:<name> for a sound of your own`);
   }
   return { system: flag(raw.system, 'notifications.system', true), sound: flag(raw.sound, 'notifications.sound', true), waitingSound, doneSound };
 }

@@ -6,7 +6,7 @@ import { activeHours, check, field, number, panel, select, text } from './form.j
 import { createHealthSection } from './health-settings.js';
 import { clonesUnder } from './model.js';
 import { createSchedulesSection } from './schedules-settings.js';
-import { SOUND_OPTIONS, playSound } from './sounds.js';
+import { DEFAULT_SOUNDS, OWN_PREFIX, SOUND_OPTIONS, playSound } from './sounds.js';
 import { DARK, LIGHT } from './themes.js';
 
 const TABS = [['repositories', 'Repositories'], ['actions', 'Actions'], ['schedules', 'Schedules'], ['auto-review', 'Auto-review'], ['sessions', 'Sessions'], ['appearance', 'Appearance'], ['notifications', 'Notifications'], ['integrations', 'Integrations']];
@@ -30,6 +30,7 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
   let newRoot = '';
   let saved = '';
   let own = { folder: '', themes: [] };
+  let ownSounds = { folder: '', sounds: [] };
   const saveButton = el('button', { type: 'submit', class: 'btn primary' }, 'Save');
   const discardButton = el('button', { type: 'button', class: 'btn', onclick: discard }, 'Discard');
   const barStatus = el('span', {});
@@ -40,6 +41,10 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
   async function readThemes() {
     own = await api('GET', '/api/themes');
     onThemesChanged(own.themes);
+    render();
+  }
+  async function readSounds() {
+    ownSounds = await api('GET', '/api/sounds');
     render();
   }
 
@@ -65,6 +70,7 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
     health.refresh();
     refreshRepos().catch((err) => say(err.message, 'error'));
     readThemes().catch((err) => say(err.message, 'error'));
+    readSounds().catch((err) => say(err.message, 'error'));
     return config;
   }
 
@@ -178,15 +184,27 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
       field('Sessions on one desktop (1 to 16)', number(() => draft.desktopSessions, (v) => { draft.desktopSessions = v; }, { min: 1, max: 16 }),
         'Each one is a live terminal, so more than 4 can slow the page down, and the tiles get small on a laptop screen. A desktop that already holds more keeps them.')));
 
+  // The built-in sounds, then those of your own that can be played, and the chosen one if it is gone.
+  const soundChoices = (name) => {
+    const all = [...SOUND_OPTIONS, ...ownSounds.sounds.filter((s) => !s.problem).map((s) => [s.id, `${s.name} (yours)`])];
+    const picked = draft.notifications[name];
+    const fallback = SOUND_OPTIONS.find(([id]) => id === DEFAULT_SOUNDS[name])[1];
+    return all.some(([id]) => id === picked) ? all : [...all, [picked, `${picked.slice(OWN_PREFIX.length)} (not found: ${fallback} plays)`]];
+  };
   const soundField = (label, name) => el('div', { class: 'row add' },
-    field(label, select(SOUND_OPTIONS, draft.notifications[name], (v) => { draft.notifications[name] = v; playSound(v); })),
-    el('button', { type: 'button', class: 'btn', 'aria-label': `Play: ${label}`, onclick: () => playSound(draft.notifications[name]) }, 'Play'));
+    field(label, select(soundChoices(name), draft.notifications[name], (v) => { draft.notifications[name] = v; playSound(v, DEFAULT_SOUNDS[name]); })),
+    el('button', { type: 'button', class: 'btn', 'aria-label': `Play: ${label}`, onclick: () => playSound(draft.notifications[name], DEFAULT_SOUNDS[name]) }, 'Play'));
 
   const notificationsTab = () => panel('Notifications', null,
     check('System notification when a session waits for you, even with no page open', () => draft.notifications.system, (on) => { draft.notifications.system = on; }),
     check('Sound in this page when a session waits for you or finishes a turn', () => draft.notifications.sound, (on) => { draft.notifications.sound = on; }),
     soundField('When a session waits for you', 'waitingSound'),
-    soundField('When a session finishes a turn', 'doneSound'));
+    soundField('When a session finishes a turn', 'doneSound'),
+    el('p', { class: 'muted' }, 'Your own sounds go in ', el('code', {}, ownSounds.folder), ', one file each, named with lowercase letters, digits and dashes. ',
+      'Short ones work best: 0.3 to 1.5 seconds and under 1 MB. MP3 or WAV play in every browser; OGG and M4A in most. They play a little below full volume, ',
+      'so trim any silence at the start and keep them about as loud as the built-in ones.'),
+    ownSounds.sounds.filter((s) => s.problem).map((s) => el('p', { class: 'status-error' }, `${s.file} is not offered: ${s.problem}.`)),
+    el('button', { type: 'button', class: 'btn', onclick: () => readSounds().catch((err) => say(err.message, 'error')) }, 'Look for new sounds'));
 
   const integrationsTab = () => el('div', {},
     panel('Inbox sources', 'Items with a local clone get the action buttons.',
