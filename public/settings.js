@@ -38,7 +38,15 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
   const barStatus = el('span', {});
   const bar = el('div', { class: 'row savebar' }, saveButton, discardButton, barStatus);
 
-  const say = (text, kind = 'ok', reload = false) => { status = { text, kind, reload }; render(); };
+  // A message that something worked goes away by itself, a long one later; an error stays until something changes it.
+  let fading = null;
+  const say = (text, kind = 'ok', reload = false) => {
+    const shown = { text, kind, reload };
+    status = shown;
+    clearTimeout(fading);
+    if (kind === 'ok') fading = setTimeout(() => { if (status === shown) { status = null; drawBar(); } }, Math.max(3000, text.length * 60));
+    render();
+  };
   const isDirty = () => draft !== null && JSON.stringify(draft) !== saved;
   async function readThemes() {
     own = await api('GET', '/api/themes');
