@@ -58,6 +58,25 @@ export function createClaudeImages({ getSessionIds, roots = tempRoots(), maxByte
       return { file: real, type, bytes: stat.size };
     },
 
+    // Claude's temp folders of one session, <temp>/claude*/<project>/<session id>, removed once it is dismissed: its
+    // images and the output of its tasks. The conversation itself is in Claude's transcript and can still be resumed.
+    removeSession(sessionId) {
+      if (typeof sessionId !== 'string' || !/^[\w-]{8,64}$/.test(sessionId)) return 0;
+      let removed = 0;
+      for (const root of new Set(roots.map(realOr).filter(Boolean))) {
+        for (const top of children(root).filter((name) => name.startsWith('claude'))) {
+          for (const project of children(path.join(root, top))) {
+            const folder = path.join(root, top, project, sessionId);
+            const real = realOr(folder);
+            if (!real || !isInside(root, real) || path.basename(real) !== sessionId || !fs.statSync(real).isDirectory()) continue;
+            fs.rmSync(real, { recursive: true, force: true });
+            removed += 1;
+          }
+        }
+      }
+      return removed;
+    },
+
     // The images of one session, by their number: Claude keeps them in <temp>/claude*/<project>/<session id>/images.
     list(sessionId) {
       if (!getSessionIds().includes(sessionId)) throw fail(404, 'unknown session');

@@ -41,8 +41,11 @@ and not at all when they are turned off.
 - `~/.foreman`, its own state ([files](Configuration-reference.md#files))
 - `~/.claude/settings.json`, its hooks, with a `.bak` copy
 - in a repository, only `.claude/worktrees/` for a session in a [worktree](Launching-sessions.md#worktrees), and that
-  folder in `.git/info/exclude`; a worktree is removed only when you press its button
+  folder in `.git/info/exclude`; a worktree is removed only when you press its button, and its branch with it only when
+  Settings, Sessions, Cleanup says so
 - with autostart, its launch agent, Startup file or shortcut
+- what Settings, Sessions, Cleanup turns on, and nothing of it otherwise: a dismissed session's folders in Claude's temp
+  folder are removed, and the server's logs past 5 MB are kept as `.1` and emptied
 - a font you install, in your own fonts folder
 - on macOS, its notifier app in `~/.foreman/notifier`, compiled on your Mac from source in foreman, signed ad hoc and
   registered with macOS so it can ask for notification permission

@@ -24,7 +24,7 @@ test('a full config round trips and unknown fields are dropped from the output',
   assert.deepEqual(validateConfig(input), {
     port: 7500, roots: [abs], actions: [action()],
     inbox: { github: { enabled: true }, gitlab: { enabled: true, host: 'git.example.org' }, pollMinutes: 10, activeHours: null },
-    schedules: [], autoReview: defaultConfig().autoReview, notifications: defaultConfig().notifications, terminal: { fontFamily: '', fontSize: 14, lineHeight: 1, letterSpacing: 0, fontWeight: 400, ligatures: true, writingTools: false, screenReader: false }, showExternalSessions: true, desktopSessions: 4, dismissEnded: null, updates: { check: true }, theme: { mode: 'system', light: 'light', dark: 'dark' },
+    schedules: [], autoReview: defaultConfig().autoReview, notifications: defaultConfig().notifications, terminal: { fontFamily: '', fontSize: 14, lineHeight: 1, letterSpacing: 0, fontWeight: 400, ligatures: true, writingTools: false, screenReader: false }, showExternalSessions: true, desktopSessions: 4, dismissEnded: null, cleanup: { sessionTemp: false, worktreeBranches: false, serverLogs: false }, updates: { check: true }, theme: { mode: 'system', light: 'light', dark: 'dark' },
   });
 });
 
@@ -299,4 +299,11 @@ test('an action may set a model, an effort and a permission mode, and never one 
   bad({ actions: [action({ permissionMode: 'bypassPermissions' })] }, /actions\[0\]\.permissionMode/);
   bad({ actions: [action({ effort: 'huge' })] }, /actions\[0\]\.effort/);
   bad({ actions: [action({ model: '--x' })] }, /actions\[0\]\.model/);
+});
+
+test('each cleanup is off until turned on, and only true or false', () => {
+  assert.deepEqual(validateConfig({}).cleanup, { sessionTemp: false, worktreeBranches: false, serverLogs: false });
+  assert.deepEqual(validateConfig({ cleanup: { sessionTemp: true } }).cleanup, { sessionTemp: true, worktreeBranches: false, serverLogs: false });
+  bad({ cleanup: { serverLogs: 'yes' } }, /cleanup\.serverLogs/);
+  bad({ cleanup: [] }, /cleanup must be an object/);
 });

@@ -14,7 +14,7 @@ const ACTIONS = [
 ];
 const ITEM = { key: '42', url: 'https://example.com/octo/widgets/pull/42', repo: 'octo/widgets', title: 'T' };
 
-function setup({ onWaiting, running, showExternalSessions = true, claude = '/bin/claude', ptys = [], actions = ACTIONS, dismissEnded = null, exitWait } = {}) {
+function setup({ onWaiting, running, showExternalSessions = true, claude = '/bin/claude', ptys = [], actions = ACTIONS, dismissEnded = null, exitWait, onDismissed } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'foreman-sess-'));
   const calls = [];
   const host = {
@@ -38,6 +38,7 @@ function setup({ onWaiting, running, showExternalSessions = true, claude = '/bin
     running,
     onChange: () => changes.push(manager.list().map((s) => `${s.id}:${s.state}`)),
     exitWait,
+    onDismissed,
   });
   return { dir, calls, host, manager, changes, tick: (ms) => { now += ms; } };
 }
@@ -608,4 +609,13 @@ test('a plain session takes options too, and one that is not allowed starts noth
   await assert.rejects(manager.launchAction({ action: 'digest', repo: dir, options }), { status: 400, message: /permissionMode/ });
   for (const odd of [null, 'opus', []]) await assert.rejects(manager.create({ cwd: dir, options: odd }), { status: 400, message: /options/ });
   assert.equal(calls.length, 1);
+});
+
+test('dismissing a session tells the server, which may clear what Claude kept for it', async () => {
+  const dismissed = [];
+  const { dir, manager } = setup({ ptys: [{ id: 'id-1', alive: false }], onDismissed: (id) => dismissed.push(id) });
+  const { id } = await manager.create({ cwd: dir });
+  manager.exited(id, 0);
+  await manager.dismiss(id);
+  assert.deepEqual(dismissed, [id]);
 });

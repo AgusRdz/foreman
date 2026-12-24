@@ -150,7 +150,7 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
 
   const schedules = createSchedulesSection({ say, hasSession, onSession });
   const health = createHealthSection({ onHooks });
-  const worktrees = createWorktreesSection();
+  const worktrees = createWorktreesSection({ deletesBranches: () => draft?.cleanup?.worktreeBranches === true });
 
   function addRoot(path) {
     const root = path.trim();
@@ -159,7 +159,7 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
     render();
   }
 
-  const repositoriesTab = () => el('div', {}, panel('Repositories', 'Folders searched, three levels deep, for git repositories. Foreman finds the local clone of an inbox item there and offers the folders in New session.',
+  const repositoriesTab = () => (worktrees.redraw(), el('div', {}, panel('Repositories', 'Folders searched, three levels deep, for git repositories. Foreman finds the local clone of an inbox item there and offers the folders in New session.',
     table(['Folder', 'Clones found', ''], draft.roots.length
       ? draft.roots.map((r, i) => el('tr', {},
         el('td', { class: 'mono' }, r),
@@ -173,7 +173,7 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
         onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); addRoot(newRoot); } },
       }),
       el('button', { type: 'button', class: 'btn', onclick: () => openFolderChooser(folderDialog, { start: newRoot, onChoose: addRoot }) }, 'Browse…'),
-      el('button', { type: 'button', class: 'btn', onclick: () => addRoot(newRoot) }, 'Add folder'))), worktrees.node);
+      el('button', { type: 'button', class: 'btn', onclick: () => addRoot(newRoot) }, 'Add folder'))), worktrees.node));
 
   const actionEditor = (a) => el('div', { class: 'editor' },
     el('div', { class: 'row' },
@@ -278,6 +278,13 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
       check('Show sessions started outside foreman', () => draft.showExternalSessions, (on) => { draft.showExternalSessions = on; }),
       field('When a session ends cleanly, with exit or Kill', select(dismissChoices(draft.dismissEnded), draft.dismissEnded === null ? '' : String(draft.dismissEnded), (v) => { draft.dismissEnded = v === '' ? null : Number(v); }),
         'An exit code of 0 or a Kill counts; a session that fails by itself stays, so you can read why.')),
+    panel('Cleanup', 'What sessions and worktrees leave behind. Each is off until you turn it on.',
+      check('Remove Claude\u2019s temp files of a session when it is dismissed', () => draft.cleanup.sessionTemp, (on) => { draft.cleanup.sessionTemp = on; }),
+      el('p', { class: 'muted' }, 'Its pasted images and the output of its tasks, in Claude\u2019s temp folder, which Windows never clears. The conversation can still be resumed with claude --resume.'),
+      check('Delete a worktree\u2019s branch when you remove the worktree', () => draft.cleanup.worktreeBranches, (on) => { draft.cleanup.worktreeBranches = on; }),
+      el('p', { class: 'muted' }, 'Settings, Repositories removes a worktree only when its commits are on another branch or a remote, so the branch holds nothing else. The default branch, main and master are never deleted.'),
+      check('Keep the server\u2019s logs under 5 MB', () => draft.cleanup.serverLogs, (on) => { draft.cleanup.serverLogs = on; }),
+      el('p', { class: 'muted' }, 'server.out.log and server.err.log, checked when foreman starts and every hour; the part before is kept as .1.')),
     panel('Desktops', null,
       field('Sessions on one desktop (1 to 16)', number(() => draft.desktopSessions, (v) => { draft.desktopSessions = v; }, { min: 1, max: 16 }),
         'Each one is a live terminal, so more than 4 can slow the page down, and the tiles get small on a laptop screen. A desktop that already holds more keeps them.')),

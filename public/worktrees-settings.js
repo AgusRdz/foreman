@@ -4,14 +4,15 @@ import { panel } from './form.js';
 import { repoName, worktreeLoss } from './model.js';
 
 // The worktrees sessions left behind. Drawn in place and kept across redraws of the form, like the health checks.
-export function createWorktreesSection() {
+export function createWorktreesSection({ deletesBranches = () => false } = {}) {
   let trees = null;
   let error = '';
   // The path being asked about, and the one being removed.
   let confirming = null;
   let removing = null;
   const body = el('div', {});
-  const node = panel('Worktrees', 'Checkouts that sessions made in .claude/worktrees and that stay after they end. One can be removed when no session uses it and nothing in it would be lost; its branch stays.', body);
+  const node = panel('Worktrees', 'Checkouts that sessions made in .claude/worktrees and that stay after they end. One can be removed when no session uses it and nothing in it would be lost.', body);
+  const branchNote = () => el('p', { class: 'muted' }, deletesBranches() ? 'Its branch is deleted with it (Settings, Sessions, Cleanup).' : 'Its branch stays; Settings, Sessions, Cleanup can delete it too.');
 
   const button = (label, onclick, props = {}) => el('button', { type: 'button', class: 'btn ghost sm', onclick, ...props }, label);
 
@@ -29,6 +30,7 @@ export function createWorktreesSection() {
       el('td', { class: 'muted' }, confirming === t.path ? worktreeLoss(t) : t.keep ? `kept: ${t.keep}` : 'can be removed'),
       el('td', { class: 'end' }, actions(t))));
     body.replaceChildren(...[
+      branchNote(),
       error && el('p', { class: 'status-error', role: 'alert' }, error),
       trees === null && !error && el('p', { class: 'muted' }, 'Looking…'),
       trees?.length === 0 && el('p', { class: 'muted' }, 'No worktrees.'),
@@ -71,5 +73,5 @@ export function createWorktreesSection() {
   }
 
   draw();
-  return { node, refresh };
+  return { node, refresh, redraw: draw };
 }

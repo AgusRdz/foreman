@@ -49,7 +49,8 @@ says why, when:
 - it has commits that are on no other branch and no remote
 - it is locked by something other than a Claude session that has ended
 
-The branch stays after the worktree goes. The commits matter all the same: Claude Code starts that branch afresh when a
+The branch stays after the worktree goes, unless Settings, Sessions, Cleanup deletes it too; it never deletes the
+default branch, `main` or `master`. The commits matter all the same: Claude Code starts that branch afresh when a
 worktree of the same name is made again. After a squash merge the original commits are on no other branch, so foreman
 keeps the worktree; `git worktree remove` deletes it by hand.
 

@@ -39,6 +39,7 @@ export const defaultConfig = () => ({
   showExternalSessions: true,
   desktopSessions: 4,
   dismissEnded: null,
+  cleanup: { sessionTemp: false, worktreeBranches: false, serverLogs: false },
   updates: { check: true },
 });
 
@@ -216,6 +217,15 @@ function validateTerminal(raw = {}) {
   };
 }
 
+function validateCleanup(raw = {}) {
+  if (!isObject(raw)) throw fail('cleanup must be an object');
+  return {
+    sessionTemp: flag(raw.sessionTemp, 'cleanup.sessionTemp', false),
+    worktreeBranches: flag(raw.worktreeBranches, 'cleanup.worktreeBranches', false),
+    serverLogs: flag(raw.serverLogs, 'cleanup.serverLogs', false),
+  };
+}
+
 function validateNotifications(raw = {}) {
   if (!isObject(raw)) throw fail('notifications must be an object');
   const { waitingSound = 'nudge', doneSound = 'settle' } = raw;
@@ -245,6 +255,7 @@ export function validateConfig(input) {
     showExternalSessions: flag(input.showExternalSessions, 'showExternalSessions', true),
     desktopSessions: whole(input.desktopSessions, 'desktopSessions', 4, 1, 16),
     dismissEnded: input.dismissEnded === null ? null : whole(input.dismissEnded, 'dismissEnded', null, 0, 1440),
+    cleanup: validateCleanup(input.cleanup),
     updates: validateUpdates(input.updates),
     theme: validateTheme(input.theme),
   };

@@ -33,7 +33,7 @@ export function parseWorktrees(text) {
 
 // The worktrees in .claude/worktrees of the repositories foreman knows, and the removal of those nothing would be lost
 // with. running gives the folders of every claude on the computer, for the sessions foreman does not list.
-export function createWorktreeCleanup({ getRepos, getSessions, running, isAlive }) {
+export function createWorktreeCleanup({ getRepos, getSessions, running, isAlive, getConfig = () => ({}) }) {
   // Only commits no other branch and no remote has count: Claude Code starts the branch afresh when a worktree of the
   // same name is made again, so what only that branch holds would be lost.
   async function ownCommits(dir, branch) {
@@ -85,6 +85,15 @@ export function createWorktreeCleanup({ getRepos, getSessions, running, isAlive 
     return found.sort((a, b) => a.repo.localeCompare(b.repo) || a.name.localeCompare(b.name));
   }
 
+  // A removed worktree's branch, when Settings asks for it. Removal already needed its commits to be on another branch or
+  // a remote, so nothing is lost; the default branch, main and master are never touched, and git refuses one checked out.
+  async function deleteBranch({ repo, branch }) {
+    if (!branch || ['main', 'master'].includes(branch)) return false;
+    const recorded = await ask(repo, ['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD']);
+    if (recorded && recorded.replace(/^origin\//, '') === branch) return false;
+    return ask(repo, ['branch', '-D', '--', branch]).then((out) => out !== null);
+  }
+
   return {
     list: async () => (await find()).map(({ path: dir, repo, name, branch, keep, ended }) => ({ path: dir, repo, name, branch, keep, ended })),
 
@@ -101,6 +110,7 @@ export function createWorktreeCleanup({ getRepos, getSessions, running, isAlive 
         if (tree.lock !== null) await ask(tree.repo, ['worktree', 'lock', '--reason', tree.lock, tree.path]);
         throw err;
       }
+      return { branchDeleted: getConfig().cleanup?.worktreeBranches === true && await deleteBranch(tree) };
     },
   };
 }

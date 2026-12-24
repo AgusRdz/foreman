@@ -27,6 +27,7 @@ import { createRegistry } from './registry.js';
 import { createRepoIndex } from './repos.js';
 import { resolveExecutable } from './resolve.js';
 import { createScheduler } from './schedules.js';
+import { rotateLogs } from './logs.js';
 import { screenLocked } from './screen.js';
 import { createSessionManager } from './sessions.js';
 import { createSkills } from './skills.js';
@@ -35,6 +36,7 @@ import { createUsageReader } from './usage.js';
 import { createWorktreeCleanup } from './worktree-cleanup.js';
 
 const PRUNE_MS = 10_000;
+const LOG_CHECK_MS = 60 * 60_000;
 
 const home = foremanHome();
 const port = serverPort();
@@ -87,9 +89,11 @@ const manager = createSessionManager({
     notifier.waiting(session);
   },
   running: () => runningSessions(processesDir),
+  onDismissed: (id) => { if (currentConfig().cleanup.sessionTemp) claudeImages.removeSession(id); },
 });
+const claudeImages = createClaudeImages({ getSessionIds: () => manager.list().map((s) => s.id) });
 const changes = createChanges({ getSessions: () => manager.list() });
-const worktrees = createWorktreeCleanup({ getRepos: () => repos.list(), getSessions: () => manager.list(), running: () => runningFolders(processesDir), isAlive });
+const worktrees = createWorktreeCleanup({ getRepos: () => repos.list(), getSessions: () => manager.list(), running: () => runningFolders(processesDir), isAlive, getConfig: currentConfig });
 const tokens = createTokenMeter({ getSessions: () => manager.list(), onTitles: (id, titles) => manager.adoptTitles(id, titles) });
 const settingsFile = path.join(os.homedir(), '.claude', 'settings.json');
 const doctor = createDoctor({
@@ -133,7 +137,7 @@ const link = createHostLink({
 });
 const updates = createUpdateWatch({ current: version, binary: isBinary, manager: packageManager, exe: process.execPath, home, enabled: () => currentConfig().updates.check });
 updates.start();
-app = createApp({ manager, changes, worktrees, skills: createSkills({ dir: path.join(os.homedir(), '.claude', 'skills') }), images: createClaudeImages({ getSessionIds: () => manager.list().map((s) => s.id) }), favorites: createFavorites(path.join(home, 'favorite-repos.json')), configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks: () => hooksFacts(settingsFile, hookSignature), installHooks: () => installHooksFile(settingsFile, hookCommand(hookEntry)), openHost: link.open, publicDir, vendor, home, updates, onQuit: () => shutdown() });
+app = createApp({ manager, changes, worktrees, skills: createSkills({ dir: path.join(os.homedir(), '.claude', 'skills') }), images: claudeImages, favorites: createFavorites(path.join(home, 'favorite-repos.json')), configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks: () => hooksFacts(settingsFile, hookSignature), installHooks: () => installHooksFile(settingsFile, hookCommand(hookEntry)), openHost: link.open, publicDir, vendor, home, updates, onQuit: () => shutdown() });
 
 // A foreman already on the port is not a failure: autostart restarts a server that fails, and would keep trying.
 app.server.on('error', async (err) => {
@@ -152,6 +156,9 @@ app.server.listen(port, '127.0.0.1', () => {
   inbox.start().catch(report('inbox'));
   scheduler.start();
   setInterval(() => { manager.pruneOutside(); manager.sweepEnded(); }, PRUNE_MS).unref();
+  const keepLogsSmall = () => { if (currentConfig().cleanup.serverLogs) rotateLogs(home); };
+  keepLogsSmall();
+  setInterval(keepLogsSmall, LOG_CHECK_MS).unref();
   manager.reconcile().catch((err) => console.error(`foreman: could not reach the pty-host: ${err.message}`));
 });
 

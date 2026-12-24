@@ -91,7 +91,7 @@ const samePath = (a, b) => (process.platform === 'win32' ? a.toLowerCase() === b
 
 const withoutEnd = ({ endedAt, exitCode, waitingSince, parked, background, stopped, killed, ...rest }) => rest;
 
-export function createSessionManager({ registry, getHost, getConfig, port, env, resolveClaude, newId, now, onChange, onWaiting = () => {}, running = async () => null, exitWait = EXIT_WAIT_MS }) {
+export function createSessionManager({ registry, getHost, getConfig, port, env, resolveClaude, newId, now, onChange, onWaiting = () => {}, running = async () => null, exitWait = EXIT_WAIT_MS, onDismissed = () => {} }) {
   // Sessions started outside foreman, known only by their hooks and only while they live.
   const outside = new Map();
   const find = (id) => registry.get(id) ?? outside.get(id);
@@ -290,6 +290,7 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
       if ((await host.list()).some((p) => p.id === id && !p.alive)) host.kill(id);
       registry.remove(id);
       onChange();
+      onDismissed(id);
     },
 
     hook(event) {

@@ -57,3 +57,15 @@ test('a session\'s images are listed by number, as links the same store hands ov
   assert.throws(() => store.list('other-session'), { status: 404 });
   fs.rmSync(outside, { recursive: true });
 });
+
+test('a dismissed session\'s temp folders go, and nothing beside them', () => {
+  const { temp, images, store, outside } = setup();
+  const other = path.join(temp, 'claude-501', '-Users-me-dev-app', 'other-session-id', 'images');
+  fs.mkdirSync(other, { recursive: true });
+  assert.equal(store.removeSession(ID), 1);
+  assert.equal(fs.existsSync(path.dirname(images)), false);
+  assert.ok(fs.existsSync(other));
+  assert.equal(store.removeSession('../..'), 0);
+  assert.ok(fs.existsSync(path.join(outside, ID)), 'a folder outside the temp roots stays');
+  fs.rmSync(outside, { recursive: true });
+});

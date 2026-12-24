@@ -169,8 +169,7 @@ export function createApp({ manager, changes, worktrees, skills, images, favorit
       return sendJson(res, 200, hooks());
     }
     if (pathname === '/api/worktrees/remove') {
-      await worktrees.remove((await jsonBody(req)).path);
-      return sendJson(res, 200, { ok: true });
+      return sendJson(res, 200, { ok: true, ...await worktrees.remove((await jsonBody(req)).path) });
     }
     if (pathname === '/api/launch') return sendJson(res, 201, await manager.launchAction(await jsonBody(req)));
     if (pathname === '/api/inbox/snooze') {

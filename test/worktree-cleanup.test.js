@@ -8,7 +8,7 @@ import { createWorktreeCleanup, parseWorktrees } from '../src/server/worktree-cl
 
 const env = { ...process.env, GIT_CONFIG_GLOBAL: os.devNull, GIT_CONFIG_NOSYSTEM: '1' };
 
-function setup() {
+function setup(config = {}) {
   const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'foreman-wt-')));
   const gitIn = (cwd) => (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd, env, stdio: 'pipe', encoding: 'utf8' });
   const git = gitIn(dir);
@@ -27,7 +27,7 @@ function setup() {
     gitIn(at(name))('commit', '-qm', `add ${file}`);
   };
   const state = { sessions: [], running: [], alive: [] };
-  const cleanup = createWorktreeCleanup({ getRepos: async () => [{ path: dir }], getSessions: () => state.sessions, running: async () => state.running, isAlive: (pid) => state.alive.includes(pid) });
+  const cleanup = createWorktreeCleanup({ getRepos: async () => [{ path: dir }], getSessions: () => state.sessions, running: async () => state.running, isAlive: (pid) => state.alive.includes(pid), getConfig: () => config });
   const keep = async (name) => (await cleanup.list()).find((t) => t.name === name)?.keep;
   return { dir, git, at, add, commit, state, cleanup, keep };
 }
@@ -112,4 +112,22 @@ test('the listing of git is read with its branch, its lock and whether the folde
     { path: path.resolve('/r/a b'), branch: null, lock: '', gone: false },
     { path: path.resolve('/r/c'), branch: 'x/y', lock: 'by me', gone: true },
   ]);
+});
+
+test('with Settings asking, a removed worktree takes its branch along, but never the default one', async () => {
+  const { git, at, add, cleanup } = setup({ cleanup: { worktreeBranches: true } });
+  add('review-2');
+  assert.deepEqual(await cleanup.remove(at('review-2')), { branchDeleted: true });
+  assert.doesNotMatch(git('branch'), /worktree-review-2/);
+  git('checkout', '-q', '-b', 'side');
+  git('worktree', 'add', '-q', at('on-main'), 'main');
+  assert.deepEqual(await cleanup.remove(at('on-main')), { branchDeleted: false });
+  assert.match(git('branch'), /\bmain\b/);
+});
+
+test('without it, the branch stays', async () => {
+  const { git, at, add, cleanup } = setup();
+  add('review-3');
+  assert.deepEqual(await cleanup.remove(at('review-3')), { branchDeleted: false });
+  assert.match(git('branch'), /worktree-review-3/);
 });
