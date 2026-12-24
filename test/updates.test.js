@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -43,6 +44,22 @@ test('installing starts foreman update on its own, once, with its output in upda
   watch.install();
   assert.deepEqual(runs, [{ exe: '/x/foreman', args: ['update'], detached: true }]);
   assert.ok(fs.existsSync(path.join(dir, 'update.log')));
+});
+
+test('an update that ends while this server still runs failed: the page hears why and may try again', async () => {
+  const dir = home();
+  const children = [];
+  const watch = createUpdateWatch({
+    current: '0.9.1', binary: true, exe: '/x/foreman', home: dir, fetchImpl: release('v0.9.2'),
+    run: () => { const child = new EventEmitter(); child.unref = () => {}; children.push(child); return child; },
+  });
+  await watch.check();
+  watch.install();
+  children[0].emit('exit', 1);
+  assert.equal(watch.status().installing, false);
+  assert.match(watch.status().problem, /The update failed \(exit code 1\); .*update\.log says why/);
+  assert.equal(watch.install().problem, null);
+  assert.equal(children.length, 2);
 });
 
 test('installing is refused from a checkout, and when up to date', async () => {

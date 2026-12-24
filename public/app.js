@@ -280,10 +280,15 @@ function quitForeman(all) {
 
 // What the server found on GitHub; it checks by itself, and this reads its answer now and then.
 let update = null;
+const UPDATED_KEY = 'foreman.updating-to';
 async function readUpdate() {
   update = await api('GET', '/api/update').catch(() => update);
   renderPills();
   settings.setUpdate(update);
+  // The page an update reloaded says that it worked.
+  const wanted = sessionStorage.getItem(UPDATED_KEY);
+  if (wanted && update?.current === wanted) toaster.show({ title: `foreman ${wanted} is running` });
+  if (wanted && update) sessionStorage.removeItem(UPDATED_KEY);
 }
 setInterval(readUpdate, 30 * 60 * 1000);
 
@@ -294,8 +299,9 @@ function offerUpdate() {
   const dialog = $('leave-dialog');
   const install = guard(async () => {
     update = await api('POST', '/api/update/install');
-    dialog.close();
     renderPills();
+    settings.setUpdate(update);
+    showUpdating(dialog, update.latest);
   });
   dialog.replaceChildren(el('div', { class: 'modal' },
     el('h3', { id: 'leave-title' }, `Update foreman to ${update.latest}?`),
@@ -310,6 +316,42 @@ function offerUpdate() {
   dialog.showModal();
 }
 $('update-available').onclick = offerUpdate;
+
+// While foreman update runs: what it does now, until the new server's hello reloads the page, or why it failed.
+function showUpdating(dialog, latest) {
+  sessionStorage.setItem(UPDATED_KEY, latest);
+  const status = el('p', { role: 'status' }, 'Downloading the release and checking its signature\u2026');
+  dialog.replaceChildren(el('div', { class: 'modal' },
+    el('h3', { id: 'leave-title' }, el('span', { class: 'dot working', 'aria-hidden': 'true' }), ` Updating foreman to ${latest}`),
+    status,
+    el('p', { class: 'muted' }, 'foreman then starts again with it, and this page reloads on its own. Your sessions keep running.')));
+  if (!dialog.open) dialog.showModal();
+  const poll = setInterval(async () => {
+    let now;
+    try {
+      now = await api('GET', '/api/update');
+    } catch {
+      status.textContent = `Starting foreman ${latest}\u2026`;
+      return;
+    }
+    if (now.installing) return;
+    clearInterval(poll);
+    if (now.current === latest) {
+      status.textContent = `foreman ${latest} is running. Reloading\u2026`;
+      location.reload();
+      return;
+    }
+    sessionStorage.removeItem(UPDATED_KEY);
+    update = now;
+    renderPills();
+    settings.setUpdate(update);
+    status.className = 'status-error';
+    status.setAttribute('role', 'alert');
+    status.textContent = now.problem ?? 'The update stopped before foreman started again.';
+    dialog.querySelector('.modal').append(el('footer', {}, el('button', { type: 'button', class: 'btn', onclick: () => dialog.close() }, 'Close')));
+  }, 2000);
+  dialog.addEventListener('close', () => clearInterval(poll), { once: true });
+}
 
 // Chrome, Edge and Brave say when the page can be installed, and the prompt is theirs; Safari installs from its File
 // menu. Offered until it is installed or turned down; the palette offers it again.

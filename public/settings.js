@@ -293,7 +293,7 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
           : update.available ? `foreman ${update.latest} is out; this is ${update.current}.`
             : update.checkedAt ? `foreman ${update.current} is the latest version.` : `This is foreman ${update.current}.`),
         el('button', { type: 'button', class: 'btn sm', disabled: checking, onclick: checkNow }, checking ? 'Checking\u2026' : 'Check now'),
-        update?.available && el('button', { type: 'button', class: 'btn sm primary', onclick: () => onUpdate(update) }, `Update to ${update.latest}`))),
+        update?.available && el('button', { type: 'button', class: 'btn sm primary', disabled: update.installing, onclick: () => onUpdate(update) }, update.installing ? 'Updating\u2026' : `Update to ${update.latest}`))),
     panel('Port', null,
       field('Server port (empty for 7430)', el('input', {
         type: 'number', min: 1024, max: 65535, value: draft.port ?? '', oninput: (ev) => { draft.port = ev.target.value === '' ? undefined : Number(ev.target.value); },

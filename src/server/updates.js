@@ -54,8 +54,13 @@ export function createUpdateWatch({
       if (!state.available) throw Object.assign(new Error('foreman is up to date'), { status: 409 });
       if (state.installing) return state;
       const log = fs.openSync(path.join(home, 'update.log'), 'a');
-      run(exe, ['update'], { detached: true, stdio: ['ignore', log, log], windowsHide: true }).unref();
-      state = { ...state, installing: true };
+      const child = run(exe, ['update'], { detached: true, stdio: ['ignore', log, log], windowsHide: true });
+      child.unref();
+      // A good update stops this server before it ends; one that ends while this server still runs has failed.
+      const failed = (why) => { state = { ...state, installing: false, problem: `The update failed (${why}); ${path.join(home, 'update.log')} says why.` }; };
+      child.on?.('exit', (code) => { if (code !== 0) failed(`exit code ${code}`); });
+      child.on?.('error', (err) => failed(err.message));
+      state = { ...state, installing: true, problem: null };
       return state;
     },
   };

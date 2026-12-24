@@ -344,6 +344,7 @@ dialog { width: 640px; max-width: calc(100vw - 32px); max-height: calc(100vh - 6
 dialog::backdrop { background: var(--scrim); }
 .modal { padding: 20px 22px; }
 .modal h3 { margin: 0 0 4px; font-size: 16px; }
+.modal h3 .dot { vertical-align: middle; margin-right: 4px; }
 .modal .field { margin: 16px 0; }
 .modal .field > input[type="search"] { display: block; width: 100%; margin-top: 8px; }
 .picker { display: flex; flex-direction: column; gap: 10px; }

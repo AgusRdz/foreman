@@ -36,8 +36,9 @@ A browser tab does the same.
 
 foreman checks GitHub for a newer release a minute after it starts and every 12 hours. When there is one, the header
 says **foreman 0.9.2 is out**: it opens what is new and **Update now**, which installs it as `foreman update` does,
-checked against its signature, and starts foreman again; your sessions keep running, and the page loads the new
-version by itself. Settings, Integrations, Updates turns the check off or runs it now, and so does **Check for updates**
+checked against its signature, and starts foreman again; your sessions keep running. The dialog says what it is doing
+until the page loads the new version by itself and says it is running; when the update fails, it says why, and
+`~/.foreman/update.log` has the details. Settings, Integrations, Updates turns the check off or runs it now, and so does **Check for updates**
 in the palette. From a checkout, update with `git pull` and `npm install` instead.
 
 ## Quitting
