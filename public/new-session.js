@@ -183,15 +183,19 @@ export function openNewSession(dialog, { repos, roots, actions, sessions = [], a
   async function start(inWorktree) {
     launch.disabled = true;
     error.replaceChildren();
+    let id;
     try {
-      await onLaunch({ path: choice.path, action: choice.action, key: choice.key, name: choice.name.trim(), worktree: inWorktree, options: choice.options });
-      dialog.close();
+      id = await onLaunch({ path: choice.path, action: choice.action, key: choice.key, name: choice.name.trim(), worktree: inWorktree, options: choice.options });
     } catch (err) {
       syncState();
       error.replaceChildren(err.message, ...(err.session
         ? [el('div', { class: 'row' }, busyButtons(err, { onShow: (id) => { dialog.close(); onShow(id); }, onWorktree: () => start(true) }))]
         : []));
+      return;
     }
+    // Closed first: an open dialog keeps the focus from the session's terminal, and closing gives it back to what had it.
+    dialog.close();
+    onShow(id);
   }
 
   dialog.replaceChildren(el('form', { class: 'modal', onsubmit: (ev) => { ev.preventDefault(); start(offersWorktree() && choice.worktree); } },

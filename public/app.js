@@ -484,7 +484,7 @@ const openNew = guard(async (action) => {
       const created = action
         ? await api('POST', '/api/launch', { action: action.id, repo: path, worktree, options, ...(needsKey(action) && { key }), ...(name && { name }), ...terminalSize() })
         : await api('POST', '/api/sessions', { cwd: path, worktree, options, ...(name && { name }), ...terminalSize() });
-      select(created.id);
+      return created.id;
     },
   });
 });
