@@ -9,6 +9,11 @@ import {
 
 const act = (id, prompt, appliesTo = []) => ({ id, label: id, prompt, appliesTo, isolated: false });
 
+test('removing a worktree warns about ignored files and the sessions that ran there', () => {
+  assert.equal(worktreeLoss({ ended: [] }), 'Remove it? Files git ignores, such as .env, go too.');
+  assert.match(worktreeLoss({ ended: ['Review', 'Fix'] }), /Review, Fix will no longer resume there\.$/);
+});
+
 test('an item gets the actions that apply to its source and kind, in config order', () => {
   const actions = [act('a', 'x', ['github-review']), act('b', 'x', ['github-mine', 'github-review']), act('c', 'x', ['gitlab-review']), act('d', 'x')];
   assert.deepEqual(actionsFor(actions, { source: 'github', kind: 'review' }).map((a) => a.id), ['a', 'b']);
@@ -343,9 +348,4 @@ test('a cron reads in words, and one with no short wording gives none', () => {
     '0 9 * * 1#2': null, '1-5 9 * * *': null, 'x': null,
   };
   for (const [cron, text] of Object.entries(words)) assert.equal(cronWords(cron), text, cron);
-});
-
-test('removing a worktree warns about ignored files and the sessions that ran there', () => {
-  assert.equal(worktreeLoss({ ended: [] }), 'Remove it? Files git ignores, such as .env, go too.');
-  assert.match(worktreeLoss({ ended: ['Review', 'Fix'] }), /Review, Fix will no longer resume there\.$/);
 });
