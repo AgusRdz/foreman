@@ -286,7 +286,9 @@ body.sidebar-collapsed .session.selected .rail-pos { color: var(--text); }
 #terminal { position: absolute; inset: 6px; }
 
 #detail-tabs { flex: none; }
-.changes { flex: 1; min-height: 0; overflow: auto; outline: none; }
+.changes { flex: 1; min-height: 0; overflow: auto; }
+.changes:focus { outline: none; }
+.changes:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 8px; }
 .changes .bar { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; margin: 0; padding: 4px 0 8px; background: var(--bg); }
 .changes h2 { margin: 14px 0 6px; font-size: 13px; }
 .commit { display: flex; gap: 10px; padding: 3px 10px; }

@@ -41,7 +41,7 @@ function headFor(folder) {
     saveFolded();
     draw();
   };
-  const parts = { caret: el('span', { class: 'caret' }), dot: el('span', { class: 'dot' }), label: el('span'), news: el('span', { class: 'news', title: 'Something new since you last looked' }), count: el('span', { class: 'count' }) };
+  const parts = { caret: el('span', { class: 'caret', 'aria-hidden': 'true' }), dot: el('span', { class: 'dot' }), label: el('span'), news: el('span', { class: 'news', title: 'Something new since you last looked' }), count: el('span', { class: 'count' }) };
   const node = el('button', {
     type: 'button', class: 'group-head', title: folder,
     onpointerdown: (ev) => { if (ev.button === 0) toggle(); },
@@ -109,7 +109,7 @@ function card(s, { position, actions, tokens, selected, news, onSelect, extra })
   },
   el('span', { class: `dot ${s.state}`, title: s.state }),
   el('div', { class: 'body' },
-    el('div', { class: 'title' }, editing === s.id ? nameInput(s, title) : el('span', { class: 'name' }, title, news && el('span', { class: 'news', title: 'Something new since you last looked' })), position < SHORTCUTS && el('span', { class: 'pos' }, `Alt+${position + 1}`)),
+    el('div', { class: 'title' }, editing === s.id ? nameInput(s, title) : el('span', { class: 'name' }, title, news && el('span', { class: 'news', title: 'Something new since you last looked', role: 'img', 'aria-label': 'new activity' })), position < SHORTCUTS && el('span', { class: 'pos' }, `Alt+${position + 1}`)),
     el('div', { class: 'sub' },
       ...(s.parked
         ? [el('span', { class: 'repo', title: s.parked.reason }, s.parked.reason), el('span', {}, `parked ${ageLabel(s.parked.at)}`), isStale(s.parked.at) && el('span', { class: 'tag' }, 'stale')]
@@ -141,10 +141,16 @@ function draw() {
     const head = headFor(folder);
     head.node.setAttribute('aria-expanded', String(open));
     head.caret.textContent = open ? '\u25be' : '\u25b8';
-    head.dot.className = `dot ${groupState(group)}`;
+    const state = groupState(group);
+    head.dot.className = `dot ${state}`;
+    head.dot.title = state;
     head.label.textContent = repoName({ cwd: folder });
     head.news.hidden = open || !group.some(news);
     head.count.textContent = String(group.length);
+    // The dot says it in color only; the heading says it in words to a screen reader.
+    const waiting = group.filter((s) => s.state === 'waiting').length;
+    const doing = waiting ? `${waiting === 1 ? 'one waits' : `${waiting} wait`} for you` : state === 'working' ? 'working' : state;
+    head.node.setAttribute('aria-label', `${head.label.textContent}, ${group.length} sessions, ${doing}${head.news.hidden ? '' : ', new activity'}`);
     return [
       head.node,
       ...group.map((s) => drawCard(s, open ? ' in-group' : ' in-group folded')),
