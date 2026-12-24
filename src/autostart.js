@@ -130,12 +130,14 @@ export async function loadAgent(file, { launchctl = run, uid = process.getuid() 
 }
 
 // Starts the server through its launch agent, when there is one, so launchd keeps watching it: kickstart when the job is
-// loaded, which it stays after a clean stop, else loading it. False when there is no agent, or launchd would not.
+// loaded, which it stays after a clean stop, else loading it. -k replaces an instance launchd still counts as running:
+// the server just stopped may not have exited yet, and a plain kickstart would then do nothing. False when there is no
+// agent, or launchd would not.
 export async function startAgent({ dir = agentsDir(), launchctl = run, uid = process.getuid?.() } = {}) {
   const file = agentFile(dir);
   if (!fs.existsSync(file)) return false;
   try {
-    await launchctl('launchctl', ['kickstart', `gui/${uid}/${LABEL}`]);
+    await launchctl('launchctl', ['kickstart', '-k', `gui/${uid}/${LABEL}`]);
     return true;
   } catch {
     try {

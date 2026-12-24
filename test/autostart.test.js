@@ -93,7 +93,7 @@ test('after an update the server starts through its launch agent: kickstart, els
   assert.equal(await startAgent({ dir, launchctl: ok, uid: 501 }), false, 'no agent installed');
   fs.writeFileSync(path.join(dir, 'foreman.server.plist'), '<plist/>');
   assert.equal(await startAgent({ dir, launchctl: ok, uid: 501 }), true);
-  assert.deepEqual(calls, ['kickstart gui/501/foreman.server']);
+  assert.deepEqual(calls, ['kickstart -k gui/501/foreman.server']);
   calls.length = 0;
   const unloaded = async (cmd, args) => { calls.push(args[0]); if (args[0] === 'kickstart') throw new Error('not loaded'); };
   assert.equal(await startAgent({ dir, launchctl: unloaded, uid: 501 }), true);
