@@ -9,6 +9,7 @@ import { clonesUnder } from './model.js';
 import { createSchedulesSection } from './schedules-settings.js';
 import { DEFAULT_SOUNDS, OWN_PREFIX, SOUND_OPTIONS, playSound } from './sounds.js';
 import { DARK, LIGHT } from './themes.js';
+import { createWorktreesSection } from './worktrees-settings.js';
 
 const TABS = [['repositories', 'Repositories'], ['actions', 'Actions'], ['schedules', 'Schedules'], ['auto-review', 'Auto-review'], ['sessions', 'Sessions'], ['appearance', 'Appearance'], ['notifications', 'Notifications'], ['integrations', 'Integrations']];
 const KINDS = [
@@ -100,6 +101,7 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
     render();
     schedules.refresh().catch((err) => say(err.message, 'error'));
     health.refresh();
+    worktrees.refresh();
     refreshRepos().catch((err) => say(err.message, 'error'));
     readThemes().catch((err) => say(err.message, 'error'));
     readSounds().catch((err) => say(err.message, 'error'));
@@ -126,6 +128,7 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
 
   const schedules = createSchedulesSection({ say, hasSession, onSession });
   const health = createHealthSection();
+  const worktrees = createWorktreesSection();
 
   function addRoot(path) {
     const root = path.trim();
@@ -134,7 +137,7 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
     render();
   }
 
-  const repositoriesTab = () => panel('Repositories', 'Folders searched, three levels deep, for git repositories. Foreman finds the local clone of an inbox item there and offers the folders in New session.',
+  const repositoriesTab = () => el('div', {}, panel('Repositories', 'Folders searched, three levels deep, for git repositories. Foreman finds the local clone of an inbox item there and offers the folders in New session.',
     table(['Folder', 'Clones found', ''], draft.roots.length
       ? draft.roots.map((r, i) => el('tr', {},
         el('td', { class: 'mono' }, r),
@@ -148,7 +151,7 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
         onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); addRoot(newRoot); } },
       }),
       el('button', { type: 'button', class: 'btn', onclick: () => openFolderChooser(folderDialog, { start: newRoot, onChoose: addRoot }) }, 'Browse…'),
-      el('button', { type: 'button', class: 'btn', onclick: () => addRoot(newRoot) }, 'Add folder')));
+      el('button', { type: 'button', class: 'btn', onclick: () => addRoot(newRoot) }, 'Add folder'))), worktrees.node);
 
   const actionEditor = (a) => el('div', { class: 'editor' },
     el('div', { class: 'row' },

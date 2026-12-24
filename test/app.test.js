@@ -582,3 +582,19 @@ test('a waiting session is told by one page only, the one used last among those 
   c.ws.close();
   s.stop();
 });
+
+test('worktrees are listed and removed by path, and a refusal says why', async () => {
+  const removed = [];
+  const worktrees = {
+    list: async () => [{ path: '/r/.claude/worktrees/a', keep: null }],
+    async remove(dir) { if (dir !== '/r/.claude/worktrees/a') throw Object.assign(new Error('a is kept: in use'), { status: 409 }); removed.push(dir); },
+  };
+  const s = await start({ worktrees });
+  assert.deepEqual(await (await s.call('GET', '/api/worktrees')).json(), [{ path: '/r/.claude/worktrees/a', keep: null }]);
+  assert.equal((await s.call('POST', '/api/worktrees/remove', { body: JSON.stringify({ path: '/r/.claude/worktrees/a' }) })).status, 200);
+  const refused = await s.call('POST', '/api/worktrees/remove', { body: JSON.stringify({ path: '/other' }) });
+  assert.equal(refused.status, 409);
+  assert.equal((await refused.json()).error, 'a is kept: in use');
+  assert.deepEqual(removed, ['/r/.claude/worktrees/a']);
+  s.stop();
+});

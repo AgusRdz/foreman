@@ -13,7 +13,7 @@ import { nextRuns } from './schedules.js';
 
 const PUBLIC_FILES = new Set([
   'index.html', 'favicon.svg', 'manifest.webmanifest', 'sw.js', 'offline.html', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'style.css', 'app.js', 'api.js', 'dom.js', 'form.js', 'icons.js', 'keys.js', 'model.js', 'themes.js', 'toast.js', 'tour.js', 'theme-template.css', 'tokens.js', 'usage.js',
-  'sessions-list.js', 'terminal.js', 'desk.js', 'detail.js', 'changes.js', 'seen.js', 'palette.js', 'sounds.js', 'inbox.js', 'new-session.js', 'folder-chooser.js', 'settings.js', 'schedules-settings.js', 'auto-review-settings.js', 'health-settings.js', 'comfort.js', 'comfort-settings.js',
+  'sessions-list.js', 'terminal.js', 'desk.js', 'detail.js', 'changes.js', 'seen.js', 'palette.js', 'sounds.js', 'inbox.js', 'new-session.js', 'folder-chooser.js', 'settings.js', 'schedules-settings.js', 'auto-review-settings.js', 'health-settings.js', 'worktrees-settings.js', 'comfort.js', 'comfort-settings.js',
 ]);
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml',
@@ -58,7 +58,7 @@ function sendFile(res, file) {
   });
 }
 
-export function createApp({ manager, changes, favorites, configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks, openHost, publicDir, vendor, home, onQuit = () => {}, updates = null, fonts = { installed: installedFamilies, install: installFont }, bodyLimit = 64 * 1024, imageLimit = 15 * 1024 * 1024 }) {
+export function createApp({ manager, changes, worktrees, favorites, configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks, openHost, publicDir, vendor, home, onQuit = () => {}, updates = null, fonts = { installed: installedFamilies, install: installFont }, bodyLimit = 64 * 1024, imageLimit = 15 * 1024 * 1024 }) {
   const server = http.createServer();
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4 * INPUT_MAX });
   const themesDir = path.join(home, 'themes');
@@ -111,6 +111,7 @@ export function createApp({ manager, changes, favorites, configStore, repos, inb
       if (pathname === '/api/sessions') return sendJson(res, 200, manager.list());
       if (pathname === '/api/config') return sendJson(res, 200, configView(configStore.read()));
       if (pathname === '/api/repos') return sendJson(res, 200, await repoList(url.searchParams.has('refresh')));
+      if (pathname === '/api/worktrees') return sendJson(res, 200, await worktrees.list());
       if (pathname === '/api/folders') return sendJson(res, 200, await listFolders(url.searchParams.get('path') ?? ''));
       if (pathname === '/api/inbox') return sendJson(res, 200, inbox.snapshot());
       if (pathname === '/api/schedules') return sendJson(res, 200, scheduler.list());
@@ -149,6 +150,10 @@ export function createApp({ manager, changes, favorites, configStore, repos, inb
       const { path: repo, favorite } = await jsonBody(req);
       if (!(await repos.list()).some((r) => r.path === repo)) throw fail(404, 'unknown repository');
       favorites.set(repo, favorite === true);
+      return sendJson(res, 200, { ok: true });
+    }
+    if (pathname === '/api/worktrees/remove') {
+      await worktrees.remove((await jsonBody(req)).path);
       return sendJson(res, 200, { ok: true });
     }
     if (pathname === '/api/launch') return sendJson(res, 201, await manager.launchAction(await jsonBody(req)));

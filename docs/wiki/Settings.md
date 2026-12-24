@@ -6,7 +6,7 @@ elsewhere, by hand or from another tab, asks you to reload first.
 
 | Tab | Holds |
 | - | - |
-| Repositories | folders searched, three levels deep, for git repositories, with how many clones each holds. Type a path (`~` works) or pick one with Browse. They find the local clone of an inbox item and the folders New session offers. |
+| Repositories | folders searched, three levels deep, for git repositories, with how many clones each holds. Type a path (`~` works) or pick one with Browse. They find the local clone of an inbox item and the folders New session offers. Under it, the [worktrees](Launching-sessions.md#removing-worktrees) that sessions left, to remove. |
 | [Actions](Actions.md) | named prompts that start a session |
 | [Schedules](Schedules.md) | actions or commands on a cron schedule |
 | [Auto-review](Auto-review.md) | reviews that start by themselves |

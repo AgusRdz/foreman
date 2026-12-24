@@ -9,7 +9,7 @@ import { createUpdateWatch } from './updates.js';
 import { createApp } from './app.js';
 import { createAutoReview } from './auto-review.js';
 import { createChanges } from './changes.js';
-import { runningSessions } from './claude-processes.js';
+import { isAlive, runningFolders, runningSessions } from './claude-processes.js';
 import { createConfigStore } from './config.js';
 import { createDoctor, hooksFacts } from './doctor.js';
 import { createFavorites } from './favorites.js';
@@ -29,6 +29,7 @@ import { screenLocked } from './screen.js';
 import { createSessionManager } from './sessions.js';
 import { createTokenMeter } from './tokens.js';
 import { createUsageReader } from './usage.js';
+import { createWorktreeCleanup } from './worktree-cleanup.js';
 
 const PRUNE_MS = 10_000;
 
@@ -66,6 +67,7 @@ const notifier = createNotifier({
   port, isOn: () => currentConfig().notifications.system,
   mac: process.platform === 'darwin' ? createMacNotifier({ home, icon: path.join(publicDir, 'icon-512.png'), origin: `http://127.0.0.1:${port}/` }) : null,
 });
+const processesDir = path.join(os.homedir(), '.claude', 'sessions');
 const manager = createSessionManager({
   registry: createRegistry(path.join(home, 'sessions.json')),
   getHost: () => link.get(),
@@ -81,9 +83,10 @@ const manager = createSessionManager({
     if (currentConfig().notifications.system && app?.notifyInPage(session)) return;
     notifier.waiting(session);
   },
-  running: () => runningSessions(path.join(os.homedir(), '.claude', 'sessions')),
+  running: () => runningSessions(processesDir),
 });
 const changes = createChanges({ getSessions: () => manager.list() });
+const worktrees = createWorktreeCleanup({ getRepos: () => repos.list(), getSessions: () => manager.list(), running: () => runningFolders(processesDir), isAlive });
 const tokens = createTokenMeter({ getSessions: () => manager.list(), onTitles: (id, titles) => manager.adoptTitles(id, titles) });
 const settingsFile = path.join(os.homedir(), '.claude', 'settings.json');
 const doctor = createDoctor({
@@ -127,7 +130,7 @@ const link = createHostLink({
 });
 const updates = createUpdateWatch({ current: version, binary: isBinary, manager: packageManager, exe: process.execPath, home, enabled: () => currentConfig().updates.check });
 updates.start();
-app = createApp({ manager, changes, favorites: createFavorites(path.join(home, 'favorite-repos.json')), configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks: () => hooksFacts(settingsFile, hookSignature), openHost: link.open, publicDir, vendor, home, updates, onQuit: () => shutdown() });
+app = createApp({ manager, changes, worktrees, favorites: createFavorites(path.join(home, 'favorite-repos.json')), configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks: () => hooksFacts(settingsFile, hookSignature), openHost: link.open, publicDir, vendor, home, updates, onQuit: () => shutdown() });
 
 // A foreman already on the port is not a failure: autostart restarts a server that fails, and would keep trying.
 app.server.on('error', async (err) => {

@@ -283,6 +283,9 @@ export function branchLine({ branch, base, ahead, behind }) {
   return base ? `${name}: ${ahead} ahead, ${behind} behind ${base}` : `${name}: no default branch found, showing changes against HEAD`;
 }
 
+// What the user should know before a worktree goes. Files git ignores are not counted as changes, and go with it.
+export const worktreeLoss = ({ ended }) => `Remove it? Files git ignores, such as .env, go too.${ended.length ? ` ${ended.join(', ')} will no longer resume there.` : ''}`;
+
 // An untracked file has no diff header, so there every line is an added one, even "+++".
 export function diffLineKind(line, state) {
   if (state === 'untracked') return 'added';

@@ -20,22 +20,22 @@ const DIFF = ['diff', '--no-color', '--no-renames', '--no-ext-diff', '--no-textc
 const fail = (status, message) => Object.assign(new Error(message), { status });
 const isLive = (s) => s.state !== 'ended';
 
-const folderOf = (s) => s.actualCwd ?? (s.worktree ? path.join(s.cwd, '.claude', 'worktrees', s.worktree) : s.cwd);
+export const folderOf = (s) => s.actualCwd ?? (s.worktree ? path.join(s.cwd, '.claude', 'worktrees', s.worktree) : s.cwd);
 
-function git(cwd, args) {
+export function git(cwd, args, timeout = TIMEOUT_MS) {
   const file = resolveExecutable('git');
   if (!file) throw fail(400, 'git was not found on PATH');
   return new Promise((resolve, reject) => {
-    execFile(file, [...SAFE, ...args], { cwd, timeout: TIMEOUT_MS, maxBuffer: MAX_OUTPUT, windowsHide: true, encoding: 'utf8' }, (err, stdout, stderr) => {
+    execFile(file, [...SAFE, ...args], { cwd, timeout, maxBuffer: MAX_OUTPUT, windowsHide: true, encoding: 'utf8' }, (err, stdout, stderr) => {
       if (!err || err.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') return resolve(stdout);
-      if (err.killed) return reject(fail(504, `git ${args[0]} timed out after ${TIMEOUT_MS / 1000}s`));
+      if (err.killed) return reject(fail(504, `git ${args[0]} timed out after ${timeout / 1000}s`));
       return reject(fail(502, `git ${args[0]} failed: ${stderr.trim().split('\n')[0] || err.code}`));
     });
   });
 }
 
 // For questions where git answers "no" by failing.
-const ask = (cwd, args) => git(cwd, args).then((out) => out.trim() || null, () => null);
+export const ask = (cwd, args) => git(cwd, args).then((out) => out.trim() || null, () => null);
 
 async function defaultBranch(root) {
   const recorded = await ask(root, ['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD']);
