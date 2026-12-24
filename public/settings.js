@@ -19,7 +19,7 @@ const PLACEHOLDER_HELP = '{key} PR/MR number, {url} its link, {repo} owner/name 
 const newAction = () => ({ id: '', label: '', prompt: '', appliesTo: [], isolated: true });
 const table = (headers, rows) => el('table', { class: 'grid' }, el('thead', {}, el('tr', {}, headers.map((h) => el('th', {}, h)))), el('tbody', {}, rows));
 
-export function createSettings(root, { folderDialog, hasSession, onSaved, onSession, onTheme, onThemesChanged }) {
+export function createSettings(root, { folderDialog, hasSession, onSaved, onSession, onTheme, onThemesChanged, onQuit }) {
   let draft = null;
   let version = null;
   let status = null;
@@ -182,7 +182,12 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
     panel('Session list', null, check('Show sessions started outside foreman', () => draft.showExternalSessions, (on) => { draft.showExternalSessions = on; })),
     panel('Desktops', null,
       field('Sessions on one desktop (1 to 16)', number(() => draft.desktopSessions, (v) => { draft.desktopSessions = v; }, { min: 1, max: 16 }),
-        'Each one is a live terminal, so more than 4 can slow the page down, and the tiles get small on a laptop screen. A desktop that already holds more keeps them.')));
+        'Each one is a live terminal, so more than 4 can slow the page down, and the tiles get small on a laptop screen. A desktop that already holds more keeps them.')),
+    panel('Quit foreman', 'Closing this window leaves foreman running: your sessions go on, and so do their notifications. To stop it from here:',
+      el('div', { class: 'row' },
+        el('button', { type: 'button', class: 'btn', onclick: () => onQuit(false) }, 'Quit foreman'),
+        el('button', { type: 'button', class: 'btn', onclick: () => onQuit(true) }, 'Quit and end every session')),
+      el('p', { class: 'muted' }, 'The first keeps your sessions running for when foreman starts again; the second ends them, and asks first.')));
 
   // The built-in sounds, then those of your own that can be played, and the chosen one if it is gone.
   const soundChoices = (name) => {

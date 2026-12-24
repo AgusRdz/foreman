@@ -6,7 +6,7 @@ import { el } from './dom.js';
 import { createInbox } from './inbox.js';
 import { icon } from './icons.js';
 import { shortcutOf } from './keys.js';
-import { cardTitle, hasNews, itemKey, keyOnlyActions, kindOf, needsKey, nextWaiting, sinceLooked, soundEvent, stateCounts } from './model.js';
+import { cardTitle, hasNews, isLive, itemKey, keyOnlyActions, kindOf, needsKey, nextWaiting, sinceLooked, soundEvent, stateCounts } from './model.js';
 import { busyButtons, openNewSession } from './new-session.js';
 import { openPalette } from './palette.js';
 import { createSeen } from './seen.js';
@@ -69,11 +69,17 @@ function setCollapsed(collapsed) {
 setCollapsed(Boolean(localStorage.getItem(COLLAPSED_KEY)));
 $('sidebar-toggle').onclick = () => setCollapsed(!document.body.classList.contains('sidebar-collapsed'));
 
+let badge = null;
 function renderPills() {
   const { waiting, working } = stateCounts(sessions);
   for (const [id, count, label] of [['pill-waiting', waiting, 'waiting'], ['pill-working', working, 'working']]) {
     $(id).hidden = count === 0;
     $(id).textContent = `${count} ${label}`;
+  }
+  // Installed as an app, its icon in the Dock or the taskbar shows how many wait for you; a browser tab has no badge.
+  if (waiting !== badge) {
+    badge = waiting;
+    (waiting ? navigator.setAppBadge?.(waiting) : navigator.clearAppBadge?.())?.catch(() => {});
   }
 }
 
@@ -196,6 +202,7 @@ const settings = createSettings($('settings-view'), {
   onThemesChanged: setOwnThemes,
   hasSession: (id) => sessions.some((s) => s.id === id),
   onSession: (id) => select(id),
+  onQuit: (all) => quitForeman(all),
 });
 
 function showView(name) {
@@ -232,6 +239,22 @@ function leaving(go) {
   return false;
 }
 addEventListener('beforeunload', (ev) => { if (settings.isDirty()) ev.preventDefault(); });
+
+// Quits foreman from here; the page then shows that it is not running. Ending the sessions too asks first and says how
+// many: each conversation stays, and Resume brings it back later.
+function quitForeman(all) {
+  const quit = guard(() => api('POST', '/api/quit', { all }));
+  const live = sessions.filter((s) => isLive(s) && !s.external).length;
+  if (!all || !live) return quit();
+  const dialog = $('leave-dialog');
+  dialog.replaceChildren(el('div', { class: 'modal' },
+    el('h3', { id: 'leave-title' }, `Quit foreman and end ${live === 1 ? 'its live session' : `its ${live} live sessions`}?`),
+    el('p', {}, 'Their conversations are kept: Resume brings each one back later. Sessions started outside foreman go on.'),
+    el('footer', {},
+      el('button', { type: 'button', class: 'btn', autofocus: true, onclick: () => dialog.close() }, 'Cancel'),
+      el('button', { type: 'button', class: 'btn primary', onclick: () => { dialog.close(); quit(); } }, live === 1 ? 'End it and quit' : 'End them and quit'))));
+  return dialog.showModal();
+}
 
 function select(id) {
   if (!leaving(() => select(id))) return;
@@ -426,6 +449,7 @@ function paletteItems() {
     ...[
       ['New session', 'Alt+N', () => openNew()], ['Open the inbox', 'Alt+I', showInbox], ['Open the desktop', 'Alt+M', showDesk], ['Go to the next waiting session', 'Alt+J', goToWaiting],
       ['Open settings', 'Alt+,', () => showView('settings')], ['Show the tour', null, showTour], ['Collapse or expand the sidebar', 'Alt+S', () => $('sidebar-toggle').click()],
+      ['Quit foreman (sessions keep running)', null, () => quitForeman(false)], ['Quit foreman and end every session', null, () => quitForeman(true)],
     ].map(([label, hint, run]) => ({ group: 'Command', label, hint, run })),
     ...desk.list().filter((d) => !(view === 'desk' && d.current)).map((d) => ({ group: 'Desktop', label: `Go to desktop: ${d.name}`, hint: d.index < 9 && `Ctrl+Alt+${d.index + 1}`, run: () => goToDesk(d.index) })),
     ...deskCommands().map(([label, run]) => ({ group: 'Desktop', label, run })),
@@ -525,7 +549,11 @@ function connect() {
     }
   };
   socket.onclose = () => {
-    stopped ??= setTimeout(() => { $('offline').hidden = false; }, STOPPED_AFTER_MS);
+    stopped ??= setTimeout(() => {
+      $('offline').hidden = false;
+      badge = null;
+      navigator.clearAppBadge?.()?.catch(() => {});
+    }, STOPPED_AFTER_MS);
     setTimeout(connect, 1000);
   };
 }

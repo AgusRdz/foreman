@@ -59,6 +59,7 @@ class FakeHostClient extends EventEmitter {
   detach(id) { this.sent.push(['detach', id]); }
   input(id, data) { this.sent.push(['input', id, data]); }
   resize(id, cols, rows) { this.sent.push(['resize', id, cols, rows]); }
+  shutdown() { this.sent.push(['shutdown']); }
   close() { this.closed = true; }
 }
 
@@ -540,5 +541,17 @@ test('sounds of one\'s own are listed from the sounds folder and served with the
   assert.equal(ping.headers.get('content-type'), 'audio/mpeg');
   assert.equal(await ping.text(), 'ID3');
   for (const bad of ['/sounds/gone', '/sounds/Bad', '/sounds/..%2Fconfig']) assert.equal((await s.call('GET', bad)).status, 404, bad);
+  s.stop();
+});
+
+test('quit answers, then stops the server; with all it ends the pty-host and its sessions first', async () => {
+  let quits = 0;
+  const s = await start({ onQuit: () => { quits += 1; } });
+  assert.equal((await s.call('POST', '/api/quit', { body: JSON.stringify({}) })).status, 202);
+  await until(() => quits === 1);
+  assert.equal(s.hosts.length, 0);
+  assert.equal((await s.call('POST', '/api/quit', { body: JSON.stringify({ all: true }) })).status, 202);
+  await until(() => quits === 2);
+  assert.deepEqual(s.hosts[0].sent, [['shutdown']]);
   s.stop();
 });

@@ -62,7 +62,8 @@ page as an app: in Chrome, Edge or Brave, **Install foreman** in the address bar
 Dock**. The app is the page at that address: while the server is stopped it shows that foreman is not running and how
 to start it, and it comes back on its own when the server does, loading again if the server is a newer one, after
 `foreman update` for instance. Changing the port means installing it again from the new address. In its own window
-the `Alt` shortcuts no longer meet the browser's.
+the `Alt` shortcuts no longer meet the browser's, and its icon shows how many sessions wait for you while the window
+is open, even minimized.
 
 Open the address in a browser. The session list is always on the left; the area beside it shows the **Inbox** (your pull
 and merge requests, and what is shown when no session is selected), the selected **session**, or **Settings**. The header
@@ -211,7 +212,9 @@ changed elsewhere asks you to reload first.
   Dusk or Harmonia Moonlit, Aurora or Noir (from [Harmonia](https://github.com/AgusRdz/harmonia-terminal)); or [your
   own](#custom-themes). It applies at once, terminal included; Save keeps it.
 - **Sessions**: the terminal's font, size and line height, whether sessions started outside foreman are listed, and how
-  many sessions one desktop holds.
+  many sessions one desktop holds. **Quit foreman** stops the server from the page: closing the window does not, and leaves
+  your sessions and their notifications going. **Quit and end every session** also stops the pty-host, after asking;
+  each conversation can be resumed later. Both are in the palette too.
 - **Notifications**: a system notification when a session waits for you, shown even with no page open, and a sound in the page
   when a session waits for you or finishes a turn, with a choice of sound for each. On Windows a click on the notification
   opens that session; macOS shows it as coming from Script Editor and a click does not open foreman. Linux needs `notify-send`.

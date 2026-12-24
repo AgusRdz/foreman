@@ -23,6 +23,8 @@ const SESSION_PATH = /^\/api\/sessions\/([\w-]+)\/(resume|kill|rename|dismiss|pa
 const SESSION_CHANGES = /^\/api\/sessions\/([\w-]+)\/(changes|diff)$/;
 const SCHEDULE_RUNS = /^\/api\/schedules\/([a-z0-9-]+)\/runs(?:\/([\w.-]+))?$/;
 const OWN_SOUND_PATH = /^\/sounds\/([a-z0-9][a-z0-9-]{0,39})$/;
+// Long enough for the answer to reach the page before the server goes.
+const QUIT_DELAY_MS = 100;
 const SCHEDULE_RUN = /^\/api\/schedules\/([a-z0-9-]+)\/run$/;
 const PREVIEW_COUNT = 5;
 const PASTE_NAME = /^\d{8}-\d{6}-\d{3}\.\w+$/;
@@ -55,7 +57,7 @@ function sendFile(res, file) {
   });
 }
 
-export function createApp({ manager, changes, favorites, configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks, openHost, publicDir, vendor, home, bodyLimit = 64 * 1024, imageLimit = 15 * 1024 * 1024 }) {
+export function createApp({ manager, changes, favorites, configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks, openHost, publicDir, vendor, home, onQuit = () => {}, bodyLimit = 64 * 1024, imageLimit = 15 * 1024 * 1024 }) {
   const server = http.createServer();
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4 * INPUT_MAX });
   const themesDir = path.join(home, 'themes');
@@ -148,6 +150,15 @@ export function createApp({ manager, changes, favorites, configStore, repos, inb
       const { url: itemUrl, snoozed } = await jsonBody(req);
       inbox.snooze(itemUrl, snoozed === true);
       return sendJson(res, 200, { ok: true });
+    }
+    // Quit foreman from its page: the server stops after it answers, and with all the pty-host stops first, ending every
+    // session in it.
+    if (pathname === '/api/quit') {
+      const { all } = await jsonBody(req);
+      if (all === true) (await openHost()).shutdown();
+      sendJson(res, 202, { quitting: true });
+      setTimeout(onQuit, QUIT_DELAY_MS);
+      return undefined;
     }
     if (pathname === '/api/inbox/refresh') {
       await inbox.refresh();
