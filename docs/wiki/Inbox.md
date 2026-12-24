@@ -3,6 +3,8 @@
 The Inbox (`Alt+I`) lists your pull requests on GitHub and merge requests on GitLab: those waiting for your review, and
 your own. It is what foreman shows when no session is selected.
 
+![The Inbox, with review requests and your own pull requests](../images/inbox.png)
+
 Turn GitHub or GitLab on in Settings, Integrations. foreman asks `gh` and `glab`, under your own logins, every few
 minutes (5 by default), and optionally only during some hours and while the screen is unlocked. GitLab can be a
 self-hosted host.

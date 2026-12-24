@@ -451,7 +451,7 @@ addEventListener('focus', () => checkHooks().catch(() => {}));
 
 // The tour, kept as the number of the last one seen. A first visit gets every step; someone who saw an earlier one gets
 // the steps added since, once; Show the tour, from the palette, gives all of them.
-const TOUR_VERSION = 2;
+const TOUR_VERSION = 3;
 const tourSeen = () => Number(localStorage.getItem(TOUR_KEY)) || 0;
 
 function showTour(onlyNew = false) {
@@ -461,11 +461,13 @@ function showTour(onlyNew = false) {
     ...(hooksMissing ? [{ target: '#hooks-warning', title: 'First, the hooks', text: 'Foreman learns what each session does from Claude Code hooks. Run "foreman install-hooks" ("npm run install-hooks" in a checkout); this warning goes away when they are in place.' }] : []),
     ...(config.roots.length ? [] : [{ target: '#open-settings', title: 'Your repositories', text: 'In Settings, Repositories, add the folder where you keep your clones. New session and the Inbox use it.' }]),
     { target: '#notify-allow', version: 2, title: 'Notifications', text: 'Allow them once: this window then tells you when a session waits for you, as foreman, a click opens it, and the app icon counts them.' },
+    { target: '#install-app', version: 3, title: 'Install app', text: 'foreman in a window of its own, with its icon in the Dock or the taskbar: one click, and the browser asks.' },
+    { target: '#update-available', version: 3, title: 'A new release', text: 'foreman checks for new releases by itself. Press this to see what is new and update; your sessions keep running.' },
     { target: '#new-session', title: 'New session', text: 'Starts Claude Code in a repository, on its own or with one of your actions, and shows the sessions already there (Alt+N).' },
     { target: '.sessions', version: 2, title: 'Sessions', text: 'Every session with its state, those of one repository together. Alt+1 to Alt+9 open one by its place, Alt+J goes to the next one waiting for you, and F2 renames a card.' },
     { target: '#open-inbox', title: 'Inbox', text: 'Your pull and merge requests, with buttons that start an action on them. Turn GitHub or GitLab on in Settings, Integrations.' },
     { target: '#open-desk', version: 2, title: 'Desktops', text: 'Sessions side by side, each in its own terminal, as many as Settings, Sessions allows. Several desktops are tabs: Ctrl+Alt+1 to 9 move between them (Alt+M).' },
-    { target: '#open-settings', version: 2, title: 'Settings', text: 'Actions, schedules, notifications and sounds of your own, themes, terminal fonts to install, the health checklist, and Quit foreman (Alt+,).' },
+    { target: '#open-settings', version: 3, title: 'Settings', text: 'Actions, schedules, notifications and sounds of your own, themes and terminal fonts, Find your size for text that suits your eyes and screen, updates, the health checklist, and Quit foreman (Alt+,).' },
     { target: '#brand', version: 2, title: 'Everything else', text: 'Alt+K finds any session, item or command from a few letters, this tour included. Install foreman as an app from the browser to have it in a window of its own.' },
   ];
   startTour($('tour-dialog'), steps.filter((s) => (s.version ?? 1) > since));

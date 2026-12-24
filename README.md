@@ -56,6 +56,14 @@ foreman runs on your machine only, on `127.0.0.1`, under your own `claude`, `gh`
     <td align="center">New session in any of your repositories</td>
     <td align="center">Find your size: text that suits your eyes</td>
   </tr>
+  <tr>
+    <td><img src="docs/images/inbox.png" alt="The Inbox: pull requests waiting for review and your own, with CI, conflicts and action buttons"></td>
+    <td><img src="docs/images/themes.png" alt="Settings, Appearance: themes, the terminal font and fonts to install"></td>
+  </tr>
+  <tr>
+    <td align="center">The Inbox: a session on any pull request in one click</td>
+    <td align="center">Themes, terminal fonts and ligatures</td>
+  </tr>
 </table>
 
 ## Install
