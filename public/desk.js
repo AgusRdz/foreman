@@ -2,29 +2,38 @@ import { el } from './dom.js';
 import { cardTitle, repoName, stateLabel } from './model.js';
 import { createTerminal } from './terminal.js';
 
-export const DESK_MAX = 4;
+// How many sessions one desktop may hold is a setting; this is only the most a browser's kept desktops are read with.
+export const DESK_CEILING = 16;
 export const DESKS_MAX = 9;
 const DESKS_KEY = 'foreman.desks';
 const NAME_MAX = 40;
 
 const cleanName = (name) => (typeof name === 'string' ? name.trim().slice(0, NAME_MAX) : '');
 
-// What this browser kept, made whole: one to nine desktops, each named and with up to four sessions, and one current.
+// What this browser kept, made whole: one to nine desktops, each named, and one current. "Desktop" was the first one's
+// name before desktops were numbered from 1.
 export function normalizeDesks(value) {
   const desks = (Array.isArray(value?.desks) ? value.desks : [])
     .filter((d) => typeof d?.id === 'string')
     .slice(0, DESKS_MAX)
-    .map((d) => ({ id: d.id, name: cleanName(d.name) || 'Desktop', ids: [...new Set(Array.isArray(d.ids) ? d.ids.filter((x) => typeof x === 'string') : [])].slice(0, DESK_MAX) }));
-  if (!desks.length) desks.push({ id: 'd1', name: 'Desktop', ids: [] });
+    .map((d) => ({ id: d.id, name: cleanName(d.name) || 'Desktop', ids: [...new Set(Array.isArray(d.ids) ? d.ids.filter((x) => typeof x === 'string') : [])].slice(0, DESK_CEILING) }));
+  for (const desk of desks) if (desk.name === 'Desktop' && !desks.some((d) => d.name === 'Desktop 1')) desk.name = 'Desktop 1';
+  if (!desks.length) desks.push({ id: 'd1', name: 'Desktop 1', ids: [] });
   return { desks, current: desks.some((d) => d.id === value?.current) ? value.current : desks[0].id };
 }
 
-// "Desktop 2" and on, the lowest number not taken.
+// "Desktop 1" and on, the lowest number not taken.
 export function nextDeskName(desks) {
   const taken = new Set(desks.map((d) => d.name));
-  let n = 2;
+  let n = 1;
   while (taken.has(`Desktop ${n}`)) n += 1;
   return `Desktop ${n}`;
+}
+
+// Columns and rows for n tiles: one fills the desktop, two sit side by side, then as square a grid as fits.
+export function gridOf(n) {
+  const columns = n <= 1 ? 1 : n <= 4 ? 2 : Math.ceil(Math.sqrt(n));
+  return { columns, rows: Math.max(1, Math.ceil(n / columns)) };
 }
 
 function load() {
@@ -35,9 +44,10 @@ function load() {
   }
 }
 
-// Desktops: each shows up to four sessions side by side, each in its own terminal. Its terminals stay attached only
-// while it is shown, and only the focused one takes the keyboard. Which desktops there are is kept in this browser.
-export function createDesk(root, { send, onOpen, onFocus, onError }) {
+// Desktops: each shows sessions side by side, each in its own terminal, up to the number limit() gives. Its terminals
+// stay attached only while it is shown, and only the focused one takes the keyboard. Which desktops there are is kept in
+// this browser.
+export function createDesk(root, { send, onOpen, onFocus, onError, limit }) {
   let state = load();
   let focused = null;
   let shown = false;
@@ -172,15 +182,15 @@ export function createDesk(root, { send, onOpen, onFocus, onError }) {
   function tabFor(desk) {
     if (tabs.has(desk.id)) return tabs.get(desk.id);
     const label = el('span', { class: 'label' });
-    const count = el('span', { class: 'count' });
     const news = el('span', { class: 'dot waiting', title: 'A session here waits for you' });
     const name = el('button', {
-      type: 'button', role: 'tab', class: 'tab-name', title: 'F2 to rename',
+      type: 'button', role: 'tab', class: 'tab-name',
       onclick: () => switchTo(desk.id),
+      ondblclick: () => startRename(desk.id),
       onkeydown: (ev) => { if (ev.key === 'F2') { ev.preventDefault(); startRename(desk.id); } },
-    }, label, count, news);
+    }, label, news);
     const closer = el('button', { type: 'button', class: 'tab-close', title: 'Close this desktop', 'aria-label': 'Close this desktop', onclick: () => close(desk.id) }, '×');
-    const tab = { node: el('div', { class: 'desk-tab' }, name, closer), name, label, count, news, closer };
+    const tab = { node: el('div', { class: 'desk-tab' }, name, closer), name, label, news, closer };
     tabs.set(desk.id, tab);
     return tab;
   }
@@ -194,7 +204,6 @@ export function createDesk(root, { send, onOpen, onFocus, onError }) {
       tab.name.setAttribute('aria-selected', String(here));
       tab.name.title = `${i < 9 ? `Ctrl+Alt+${i + 1} · ` : ''}F2 to rename`;
       tab.label.textContent = desk.name;
-      tab.count.textContent = desk.ids.length ? String(desk.ids.length) : '';
       tab.news.hidden = here || !desk.ids.some((id) => byId.get(id)?.state === 'waiting' && !byId.get(id)?.parked);
       tab.closer.hidden = state.desks.length < 2;
       return tab.node;
@@ -211,7 +220,10 @@ export function createDesk(root, { send, onOpen, onFocus, onError }) {
     drawTabs(byId);
     const on = current().ids.filter((id) => byId.has(id) && !byId.get(id).external);
     for (const id of [...tiles.keys()]) if (!on.includes(id)) drop(id);
-    grid.className = `desk-grid n${on.length}`;
+    const { columns, rows } = gridOf(on.length);
+    grid.hidden = on.length === 0;
+    grid.style.gridTemplateColumns = `repeat(${columns}, minmax(0, 1fr))`;
+    grid.style.gridTemplateRows = `repeat(${rows}, minmax(0, 1fr))`;
     const nodes = on.map((id) => {
       const s = byId.get(id);
       const tile = tileFor(id);
@@ -240,11 +252,12 @@ export function createDesk(root, { send, onOpen, onFocus, onError }) {
     deskOf: (id) => (current().ids.includes(id) ? state.current : state.desks.find((d) => d.ids.includes(id))?.id ?? null),
     list: () => state.desks.map((d, index) => ({ id: d.id, name: d.name, index, current: d.id === state.current })),
 
-    // False when the current desktop is full.
-    add(id) {
-      const desk = current();
+    // To the current desktop, or the one named; false when it is full.
+    add(id, deskId = state.current) {
+      const desk = state.desks.find((d) => d.id === deskId);
+      if (!desk) return false;
       if (desk.ids.includes(id)) return true;
-      if (desk.ids.length >= DESK_MAX) return false;
+      if (desk.ids.length >= limit()) return false;
       desk.ids = [...desk.ids, id];
       save();
       draw();

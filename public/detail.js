@@ -4,7 +4,7 @@ import { cardTitle, contextLine, contextTone, isLive, stateLabel, tokenDetail } 
 
 // The header card above the terminal. While the name is being edited a redraw would throw the typing away, so redraws
 // wait until the edit ends.
-export function createDetail(root, { onRename, onRestart, onKill, onDismiss, onPark, onUnpark, isOnDesk, deskName, onDesk }) {
+export function createDetail(root, { onRename, onRestart, onKill, onDismiss, onPark, onUnpark, onEditEnd, isOnDesk, deskName, desks, onDeskAdd, onDeskRemove }) {
   // 'name' or 'park' while its text is being typed.
   let editing = null;
   let confirming = null;
@@ -25,7 +25,9 @@ export function createDetail(root, { onRename, onRestart, onKill, onDismiss, onP
     if (s.external) return [rename, ...park];
     return [
       rename,
-      { label: isOnDesk(s.id) ? `Remove from ${deskName()}` : `Add to ${deskName()}`, run: () => onDesk(s) },
+      isOnDesk(s.id)
+        ? { label: `Remove from ${deskName()}`, run: () => onDeskRemove(s) }
+        : { label: 'Add to desktop', run: desks().length > 1 ? ask('desk') : () => onDeskAdd(s, desks()[0].id) },
       ...park,
       ...(isLive(s)
         ? [{ label: 'Restart', run: ask('restart') }, { label: 'Kill', run: ask('kill') }]
@@ -45,6 +47,7 @@ export function createDetail(root, { onRename, onRestart, onKill, onDismiss, onP
       editing = null;
       if (save) done(s, value);
       draw();
+      onEditEnd();
     };
     const input = editing && el('input', {
       class: 'name-input', ...(editing === 'park'
@@ -62,6 +65,7 @@ export function createDetail(root, { onRename, onRestart, onKill, onDismiss, onP
     const buttons = {
       kill: () => ['Stop this session?', button('Kill', answer(onKill)), button('Cancel', answer())],
       restart: () => ['Stop it and resume the conversation?', button('Restart', answer(onRestart)), button('Cancel', answer())],
+      desk: () => ['Add to', ...desks().map((d) => button(d.name, answer((x) => onDeskAdd(x, d.id)))), button('Cancel', answer())],
     }[confirming]?.() ?? commands().map((c) => button(c.label, c.run));
 
     root.className = `card${s.state === 'waiting' ? ' waiting' : ''}`;

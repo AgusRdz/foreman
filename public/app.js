@@ -1,6 +1,6 @@
 import { api } from './api.js';
 import { createChanges } from './changes.js';
-import { createDesk, DESK_MAX } from './desk.js';
+import { createDesk } from './desk.js';
 import { createDetail } from './detail.js';
 import { el } from './dom.js';
 import { createInbox } from './inbox.js';
@@ -89,7 +89,8 @@ const term = createTerminal($('terminal'), {
 function refit() {
   term.refit();
 }
-const desk = createDesk($('desk-view'), { send, onOpen: (id) => select(id), onFocus: () => renderAll(), onError: showError });
+const deskLimit = () => config.desktopSessions ?? 4;
+const desk = createDesk($('desk-view'), { send, onOpen: (id) => select(id), onFocus: () => renderAll(), onError: showError, limit: deskLimit });
 
 const prefersDark = matchMedia('(prefers-color-scheme: dark)');
 let theme = { mode: 'system', light: 'light', dark: 'dark' };
@@ -130,14 +131,27 @@ function terminalSize() {
 
 // ---- views -------------------------------------------------------------------------------------------------------
 
+// After a name or a reason is typed, the keyboard goes back to the terminal on screen.
+function backToWork() {
+  if (view === 'session') focusTab();
+  else if (view === 'desk' && desk.focused) desk.focus(desk.focused);
+}
 const rename = guard((s, name) => api('POST', `/api/sessions/${s.id}/rename`, { name }));
 const detail = createDetail($('detail-card'), {
   onRename: rename,
+  onEditEnd: backToWork,
   isOnDesk: (id) => desk.has(id),
   deskName: () => desk.name,
-  onDesk: (s) => {
-    if (desk.has(s.id)) desk.remove(s.id);
-    else if (!desk.add(s.id)) return showError(`${desk.name} holds ${DESK_MAX} sessions. Take one off it first.`);
+  desks: () => desk.list(),
+  onDeskAdd: (s, deskId) => {
+    if (!desk.add(s.id, deskId)) {
+      const name = desk.list().find((d) => d.id === deskId)?.name ?? 'That desktop';
+      return showError(`${name} holds ${deskLimit()} sessions: take one off it, or raise the number in Settings, Sessions.`);
+    }
+    renderAll();
+  },
+  onDeskRemove: (s) => {
+    desk.remove(s.id);
     renderAll();
   },
   onKill: guard((s) => api('POST', `/api/sessions/${s.id}/kill`, {})),
@@ -278,7 +292,7 @@ function renderAll() {
   seen.look(view === 'session' ? selectedId : null, sessions);
   renderPills();
   renderSessions({ kindsRoot: $('kinds'), cardsRoot: $('cards') }, {
-    sessions, actions: config.actions, tokens, selectedId: { session: selectedId, desk: desk.focused }[view] ?? null, kind, hasNews: (s) => hasNews(s, seen.of(s.id)), onKind: (id) => { kind = id; renderAll(); }, onSelect: pick, onRename: rename,
+    sessions, actions: config.actions, tokens, selectedId: { session: selectedId, desk: desk.focused }[view] ?? null, kind, hasNews: (s) => hasNews(s, seen.of(s.id)), onKind: (id) => { kind = id; renderAll(); }, onSelect: pick, onRename: rename, onEditEnd: backToWork,
   });
   const session = sessions.find((s) => s.id === selectedId);
   if (view === 'session' && session) detail.render(session, config.actions, tokens, sinceLooked(session, seen.of(session.id)));

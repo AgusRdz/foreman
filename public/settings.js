@@ -173,7 +173,10 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
       el('div', { class: 'row' },
         field('Size (8 to 32)', number(() => draft.terminal.fontSize, (v) => { draft.terminal.fontSize = v; }, { min: 8, max: 32 })),
         field('Line height (1 to 2)', number(() => draft.terminal.lineHeight, (v) => { draft.terminal.lineHeight = v; }, { min: 1, max: 2, step: 0.05 })))),
-    panel('Session list', null, check('Show sessions started outside foreman', () => draft.showExternalSessions, (on) => { draft.showExternalSessions = on; })));
+    panel('Session list', null, check('Show sessions started outside foreman', () => draft.showExternalSessions, (on) => { draft.showExternalSessions = on; })),
+    panel('Desktops', null,
+      field('Sessions on one desktop (1 to 16)', number(() => draft.desktopSessions, (v) => { draft.desktopSessions = v; }, { min: 1, max: 16 }),
+        'Each one is a live terminal, so more than 4 can slow the page down, and the tiles get small on a laptop screen. A desktop that already holds more keeps them.')));
 
   const soundField = (label, name) => el('div', { class: 'row add' },
     field(label, select(SOUND_OPTIONS, draft.notifications[name], (v) => { draft.notifications[name] = v; playSound(v); })),

@@ -80,6 +80,13 @@ code, .mono { font-family: "Cascadia Code", Consolas, monospace; font-size: 12px
 input, textarea, select {
   font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px;
 }
+/* The native arrow sits against the border and ignores padding, so a select draws its own, in a gray that reads on
+   both themes. */
+select {
+  appearance: none; padding-right: 32px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238b919c' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 10px center; background-size: 14px 14px;
+}
 input:focus-visible, textarea:focus-visible, select:focus-visible, button:focus-visible, .session:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 button, .btn { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; cursor: pointer; white-space: nowrap; }
 button:hover:not(:disabled), .btn:hover { border-color: var(--accent); }
@@ -214,14 +221,9 @@ body.sidebar-collapsed .session.selected .rail-pos { color: var(--text); }
 .desk-tab .tab-name { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 11px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font-size: 12px; }
 .desk-tab.on .tab-name { color: var(--text); }
 .desk-tab:has(.tab-close[hidden]) .tab-name { padding-right: 11px; }
-.desk-tab .count { font-variant-numeric: tabular-nums; }
-.desk-tab .count:empty { display: none; }
 .desk-tab .tab-close { padding: 3px 9px 3px 4px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font-size: 12px; }
 .desk-tab .name-input { width: 140px; padding: 2px 8px; font-size: 12px; }
-.desk-grid { flex: 1; min-height: 0; display: grid; gap: 10px; grid-template-columns: 1fr; grid-template-rows: 1fr; }
-.desk-grid.n2 { grid-template-columns: 1fr 1fr; }
-.desk-grid.n3, .desk-grid.n4 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
-.desk-grid.n0 { display: none; }
+.desk-grid { flex: 1; min-height: 0; display: grid; gap: 10px; }
 .desk-empty { color: var(--muted); }
 .tile { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
 .tile.waiting { border-color: var(--waiting); }
@@ -266,6 +268,9 @@ table.grid .end { text-align: right; white-space: nowrap; }
 .row { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 8px; }
 .row > .field, .row > input { flex: 1; }
 .row.add, .savebar { align-items: center; }
+/* With a labelled field, the button lines up with the control, not with the label above it. */
+.row.add:has(> .field) { align-items: flex-end; }
+.row.add:has(> .field) > .btn { font-size: 12px; }
 .field { display: block; margin-bottom: 10px; color: var(--muted); font-size: 12px; }
 .field input, .field textarea, .field select { display: block; width: 100%; margin-top: 4px; }
 .field small { display: block; margin-top: 2px; }

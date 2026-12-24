@@ -35,6 +35,7 @@ export const defaultConfig = () => ({
   notifications: { system: true, sound: true, waitingSound: 'nudge', doneSound: 'settle' },
   terminal: { fontFamily: '', fontSize: 14, lineHeight: 1 },
   showExternalSessions: true,
+  desktopSessions: 4,
 });
 
 function list(value, name) {
@@ -222,6 +223,7 @@ export function validateConfig(input) {
     notifications: validateNotifications(input.notifications),
     terminal: validateTerminal(input.terminal),
     showExternalSessions: flag(input.showExternalSessions, 'showExternalSessions', true),
+    desktopSessions: whole(input.desktopSessions, 'desktopSessions', 4, 1, 16),
     theme: validateTheme(input.theme),
   };
 }

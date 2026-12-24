@@ -24,7 +24,7 @@ test('a full config round trips and unknown fields are dropped from the output',
   assert.deepEqual(validateConfig(input), {
     port: 7500, roots: [abs], actions: [action()],
     inbox: { github: { enabled: true }, gitlab: { enabled: true, host: 'git.example.org' }, pollMinutes: 10, activeHours: null },
-    schedules: [], autoReview: defaultConfig().autoReview, notifications: defaultConfig().notifications, terminal: { fontFamily: '', fontSize: 14, lineHeight: 1 }, showExternalSessions: true, theme: { mode: 'system', light: 'light', dark: 'dark' },
+    schedules: [], autoReview: defaultConfig().autoReview, notifications: defaultConfig().notifications, terminal: { fontFamily: '', fontSize: 14, lineHeight: 1 }, showExternalSessions: true, desktopSessions: 4, theme: { mode: 'system', light: 'light', dark: 'dark' },
   });
 });
 
@@ -252,4 +252,10 @@ test('the auto-review action must exist and apply to a review kind, and is requi
   bad({ actions: [review()], autoReview: { enabled: true } }, /autoReview\.action.*required/);
   assert.equal(validateConfig({ actions: [action({ id: 'gl', appliesTo: ['gitlab-review'] })], autoReview: { action: 'gl' } }).autoReview.action, 'gl');
   assert.doesNotThrow(() => validateConfig({ autoReview: { enabled: false } }));
+});
+
+test('how many sessions a desktop holds is a whole number from 1 to 16, 4 when not set', () => {
+  assert.equal(validateConfig({}).desktopSessions, 4);
+  assert.equal(validateConfig({ desktopSessions: 9 }).desktopSessions, 9);
+  for (const bad of [0, 17, 2.5, '6']) assert.throws(() => validateConfig({ desktopSessions: bad }), /desktopSessions must be a whole number from 1 to 16/);
 });

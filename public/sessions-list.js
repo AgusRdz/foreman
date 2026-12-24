@@ -29,13 +29,47 @@ function foldedGroups() {
 }
 const saveFolded = () => localStorage.setItem(FOLDED_KEY, JSON.stringify([...foldedGroups()]));
 
+// A group's heading is made once and only its parts change. Every hook redraws the list, and a heading replaced under
+// the pointer would lose its click. It folds on the press, which a redraw cannot get between; Enter and Space, which
+// click with no press, still work.
+const heads = new Map();
+function headFor(folder) {
+  if (heads.has(folder)) return heads.get(folder);
+  const toggle = () => {
+    const folded = foldedGroups();
+    if (!folded.delete(folder)) folded.add(folder);
+    saveFolded();
+    draw();
+  };
+  const parts = { caret: el('span', { class: 'caret' }), dot: el('span', { class: 'dot' }), label: el('span'), news: el('span', { class: 'news', title: 'Something new since you last looked' }), count: el('span', { class: 'count' }) };
+  const node = el('button', {
+    type: 'button', class: 'group-head', title: folder,
+    onpointerdown: (ev) => { if (ev.button === 0) toggle(); },
+    onclick: (ev) => { if (ev.detail === 0) toggle(); },
+  }, parts.caret, parts.dot, el('span', { class: 'name' }, parts.label, parts.news), parts.count);
+  const head = { node, ...parts };
+  heads.set(folder, head);
+  return head;
+}
+
+// Puts nodes in root while touching as little as it can: a child that looks the same as the one meant for its place
+// stays, and so does any node that is already there. Moving or replacing a node takes the focus and the click from it.
+function patch(root, nodes) {
+  const meant = nodes.map((node, i) => {
+    const old = root.children[i];
+    return old && old !== node && !nodes.includes(old) && old.outerHTML === node.outerHTML ? old : node;
+  });
+  for (const child of [...root.children]) if (!meant.includes(child)) child.remove();
+  meant.forEach((node, i) => { if (root.children[i] !== node) root.insertBefore(node, root.children[i] ?? null); });
+}
+
 function nameInput(s, title) {
   const finish = (save) => {
     if (editing !== s.id) return;
     editing = null;
     if (save) latest.props.onRename(s, input.value);
     draw();
-    if (save !== null) latest.roots.cardsRoot.querySelector(`[data-id="${CSS.escape(s.id)}"]`)?.focus();
+    if (save !== null) latest.props.onEditEnd();
   };
   const input = el('input', {
     class: 'name-input', value: s.name ?? '', maxLength: 80, placeholder: title, 'aria-label': 'Session name',
@@ -93,30 +127,31 @@ function draw() {
   const { roots: { kindsRoot, cardsRoot }, props: { sessions, actions, tokens, selectedId, kind, hasNews, onKind, onSelect } } = latest;
   if (editing && !sessions.some((s) => s.id === editing)) editing = null;
   const kinds = launchKinds(sessions, actions);
-  kindsRoot.replaceChildren(...kinds.map((k) => el('button', { type: 'button', class: `pill${k.id === kind ? ' on' : ''}`, onclick: () => onKind(k.id) }, `${k.label} ${k.count}`)));
+  patch(kindsRoot, kinds.map((k) => el('button', { type: 'button', class: `pill${k.id === kind ? ' on' : ''}`, onclick: () => onKind(k.id) }, `${k.label} ${k.count}`)));
   const { live, parked, ended, all } = listedSessions(sessions, kind);
   const news = (s) => s.id !== selectedId && hasNews(s);
   const drawCard = (s, extra = '') => card(s, { position: all.indexOf(s), actions, tokens, selected: s.id === selectedId, news: news(s), onSelect, extra });
   // A repository with one live session needs no heading. A folded one still opens for the session selected in it.
   const drawGroup = ([folder, group]) => {
     if (group.length < 2) return group.map((s) => drawCard(s));
-    const folded = foldedGroups();
-    const open = !folded.has(folder) || group.some((s) => s.id === selectedId);
+    const open = !foldedGroups().has(folder) || group.some((s) => s.id === selectedId);
+    const head = headFor(folder);
+    head.node.setAttribute('aria-expanded', String(open));
+    head.caret.textContent = open ? '\u25be' : '\u25b8';
+    head.dot.className = `dot ${groupState(group)}`;
+    head.label.textContent = repoName({ cwd: folder });
+    head.news.hidden = open || !group.some(news);
+    head.count.textContent = String(group.length);
     return [
-      el('button', {
-        type: 'button', class: 'group-head', title: folder, 'aria-expanded': String(open),
-        onclick: () => { if (!folded.delete(folder)) folded.add(folder); saveFolded(); draw(); },
-      },
-      el('span', { class: 'caret' }, open ? '\u25be' : '\u25b8'),
-      el('span', { class: `dot ${groupState(group)}` }),
-      el('span', { class: 'name' }, repoName({ cwd: folder }), !open && group.some(news) && el('span', { class: 'news', title: 'Something new since you last looked' })),
-      el('span', { class: 'count' }, String(group.length))),
+      head.node,
       ...group.map((s) => drawCard(s, open ? ' in-group' : ' in-group folded')),
     ];
   };
-  cardsRoot.replaceChildren(
+  const nodes = [
     ...(all.length ? [] : [el('div', { class: 'empty' }, sessions.length ? 'No session of this kind.' : 'No sessions yet. Start one from the Inbox or with +.')]),
     ...[...groupByWorkspace(live)].flatMap(drawGroup),
     ...(parked.length ? [el('div', { class: 'divider' }, 'Parked'), ...parked.map((s) => drawCard(s))] : []),
-    ...(ended.length ? [el('div', { class: 'divider' }, 'Ended'), ...ended.map((s) => drawCard(s))] : []));
+    ...(ended.length ? [el('div', { class: 'divider' }, 'Ended'), ...ended.map((s) => drawCard(s))] : []),
+  ];
+  patch(cardsRoot, nodes);
 }
