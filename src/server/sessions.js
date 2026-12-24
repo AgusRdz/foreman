@@ -5,7 +5,7 @@ import { applyActivity, isMyPrompt } from './activity.js';
 import { applyExit, applyHookEvent } from './state.js';
 import { stamp } from '../stamp.js';
 import { launchPlan } from './actions.js';
-import { newSessionArgs, resumeArgs, sessionEnv } from './launch.js';
+import { cleanLaunchOptions, newSessionArgs, resumeArgs, sessionEnv } from './launch.js';
 import { excludeWorktrees, freeWorktree, isCheckout } from './worktrees.js';
 
 const PROMPT_MAX = 2000;
@@ -41,6 +41,13 @@ function cleanName(name) {
   const trimmed = name.trim();
   if (trimmed.length > NAME_MAX) throw fail(400, `name must be at most ${NAME_MAX} characters`);
   return trimmed;
+}
+
+// What a launch asked for itself; undefined when it did not say, which leaves it to the action.
+function ownOptions(options) {
+  if (options === undefined) return undefined;
+  if (options === null || typeof options !== 'object' || Array.isArray(options)) throw fail(400, 'options must be an object');
+  return cleanLaunchOptions(options, 'options.');
 }
 
 // A transcript is written by claude, not typed here, so it is made one line and cut instead of refused.
@@ -140,7 +147,7 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
     const resolved = existingDirectory(cwd);
     let args;
     try {
-      args = newSessionArgs(id, prompt, extra?.worktree);
+      args = newSessionArgs(id, prompt, extra?.worktree, extra);
     } catch (err) {
       throw fail(400, err.message);
     }
@@ -168,7 +175,7 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
 
   // One checkout holds one working session: an action without a worktree waits until the repo is free. The refusal names
   // the session in the way, and whether a worktree could go around it.
-  async function launchPlanned(plan, repo, size, name) {
+  async function launchPlanned(plan, repo, size, name, options = cleanLaunchOptions(plan.action)) {
     const resolved = existingDirectory(plan.action.cwd ?? repo);
     const here = liveIn(resolved);
     const holder = here.find((s) => !s.worktree);
@@ -178,25 +185,27 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
     if (same) throw fail(409, `worktree ${worktree} is already in use by a live session`, { session: same.id });
     return start({
       cwd: resolved, prompt: plan.prompt, size,
-      extra: { ...(name && { name }), action: plan.action.id, key: plan.key, repo: plan.repo ?? path.basename(resolved), ...(worktree && { worktree }) },
+      extra: { ...(name && { name }), action: plan.action.id, key: plan.key, repo: plan.repo ?? path.basename(resolved), ...(worktree && { worktree }), ...options },
     });
   }
 
   return {
     list: () => [...registry.all(), ...(getConfig().showExternalSessions ? outside.values() : [])].map(view),
 
-    async create({ cwd, prompt, name, worktree, cols, rows }) {
+    async create({ cwd, prompt, name, worktree, options, cols, rows }) {
       const clean = cleanName(name);
+      const chosen = ownOptions(options);
       const id = newId();
       const own = worktree === true && newWorktree(existingDirectory(cwd), `session-${id.slice(0, 8)}`);
-      return start({ id, cwd, prompt, size: { cols, rows }, extra: { ...(clean && { name: clean }), ...(own && { worktree: own }) } });
+      return start({ id, cwd, prompt, size: { cols, rows }, extra: { ...(clean && { name: clean }), ...(own && { worktree: own }), ...chosen } });
     },
 
     // With neither an item nor a key only a prompt without placeholders can run; it is stamped like a scheduled launch.
-    async launchAction({ action, item, key, repo, name, worktree, cols, rows }) {
+    async launchAction({ action, item, key, repo, name, worktree, options, cols, rows }) {
       const clean = cleanName(name);
+      const chosen = ownOptions(options);
       const suffix = item === undefined && key === undefined ? stamp(new Date(now())) : undefined;
-      return launchPlanned(launchPlan({ actions: getConfig().actions, action, item, key, suffix, inWorktree: worktree === true }), repo, { cols, rows }, clean);
+      return launchPlanned(launchPlan({ actions: getConfig().actions, action, item, key, suffix, inWorktree: worktree === true }), repo, { cols, rows }, clean, chosen);
     },
 
     async launchScheduled({ action, repo }) {
@@ -221,7 +230,7 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
       // Stored before the spawn for the same reason as in create.
       registry.put(next);
       try {
-        await launch(next, resumeArgs(id), size, runIn);
+        await launch(next, resumeArgs(id, session), size, runIn);
       } catch (err) {
         registry.put(session);
         throw err;

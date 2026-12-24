@@ -291,3 +291,12 @@ test('a cleanly ended session is kept, removed at once or after up to a day of m
   bad({ dismissEnded: 1441 }, /dismissEnded/);
   bad({ dismissEnded: '5' }, /dismissEnded/);
 });
+
+test('an action may set a model, an effort and a permission mode, and never one that skips permissions', () => {
+  const options = { model: 'opus', effort: 'low', permissionMode: 'dontAsk' };
+  assert.deepEqual(validateConfig({ actions: [action(options)] }).actions[0], action(options));
+  assert.deepEqual(validateConfig({ actions: [action({ model: '', effort: '', permissionMode: '' })] }).actions[0], action());
+  bad({ actions: [action({ permissionMode: 'bypassPermissions' })] }, /actions\[0\]\.permissionMode/);
+  bad({ actions: [action({ effort: 'huge' })] }, /actions\[0\]\.effort/);
+  bad({ actions: [action({ model: '--x' })] }, /actions\[0\]\.model/);
+});

@@ -528,3 +528,45 @@ test('outside sessions can be turned off, and one foreman already knows is not l
   manager.hook({ session: id, event: 'SessionEnd', external: true, cwd: dir });
   assert.deepEqual(manager.list().map((s) => s.state), ['starting']);
 });
+
+const TUNED = [
+  { id: 'review', label: 'Review', prompt: 'Review {url}', appliesTo: ['github-review'], isolated: false, model: 'opus', effort: 'high', permissionMode: 'plan' },
+  { id: 'digest', label: 'Digest', prompt: 'Summarize', appliesTo: [], isolated: false, effort: 'low', permissionMode: 'dontAsk' },
+];
+
+test('an action starts with its model, effort and permission mode, from an item and from a schedule, and resumes with them', async () => {
+  const { dir, calls, manager } = setup({ actions: TUNED });
+  const s = await manager.launchAction({ action: 'review', item: ITEM, repo: dir });
+  const flags = ['--model=opus', '--effort=high', '--permission-mode=plan'];
+  assert.deepEqual(calls.at(-1)[1].args.slice(2, -1), flags);
+  manager.exited(s.id, 0);
+  await manager.resume(s.id);
+  assert.deepEqual(calls.at(-1)[1].args, ['--resume', s.id, ...flags]);
+  manager.exited(s.id, 0);
+  await manager.launchScheduled({ action: 'digest', repo: dir });
+  assert.deepEqual(calls.at(-1)[1].args.slice(2), ['--effort=low', '--permission-mode=dontAsk', 'Summarize']);
+});
+
+test('the options of one launch replace those of the action, also back to the default, and leave the action as it was', async () => {
+  const { dir, calls, manager } = setup({ actions: TUNED });
+  const s = await manager.launchAction({ action: 'review', item: ITEM, repo: dir, options: { model: 'haiku', effort: '' } });
+  assert.deepEqual(calls.at(-1)[1].args.slice(2, -1), ['--model=haiku']);
+  assert.deepEqual([s.model, s.effort, s.permissionMode], ['haiku', undefined, undefined]);
+  manager.exited(s.id, 0);
+  await manager.resume(s.id);
+  assert.deepEqual(calls.at(-1)[1].args, ['--resume', s.id, '--model=haiku']);
+  manager.exited(s.id, 0);
+  await manager.launchAction({ action: 'review', item: ITEM, repo: dir });
+  assert.equal(calls.at(-1)[1].args[2], '--model=opus');
+});
+
+test('a plain session takes options too, and one that is not allowed starts nothing', async () => {
+  const { dir, calls, manager } = setup({ actions: TUNED });
+  await manager.create({ cwd: dir, options: { effort: 'max', permissionMode: 'auto' } });
+  assert.deepEqual(calls[0][1].args, ['--session-id', 'id-1', '--effort=max', '--permission-mode=auto']);
+  const options = { permissionMode: 'bypassPermissions' };
+  await assert.rejects(manager.create({ cwd: dir, options }), { status: 400, message: /permissionMode/ });
+  await assert.rejects(manager.launchAction({ action: 'digest', repo: dir, options }), { status: 400, message: /permissionMode/ });
+  for (const odd of [null, 'opus', []]) await assert.rejects(manager.create({ cwd: dir, options: odd }), { status: 400, message: /options/ });
+  assert.equal(calls.length, 1);
+});

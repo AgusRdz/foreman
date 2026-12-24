@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { newSessionArgs, resumeArgs, sessionEnv } from '../src/server/launch.js';
+import { cleanLaunchOptions, newSessionArgs, resumeArgs, sessionEnv } from '../src/server/launch.js';
 
 const id = '11111111-2222-4333-8444-555555555555';
 
@@ -36,4 +36,28 @@ test('API keys never reach a session, so it uses the plan claude is logged in to
 test('a worktree goes in as one --worktree=name argument ahead of the prompt', () => {
   assert.deepEqual(newSessionArgs('id', 'do it', 'review-42'), ['--session-id', 'id', '--worktree=review-42', 'do it']);
   assert.deepEqual(newSessionArgs('id', '', 'review-42'), ['--session-id', 'id', '--worktree=review-42']);
+});
+
+test('model, effort and permission mode go in as one argument each ahead of the prompt, and again on resume', () => {
+  const options = { model: 'opus', effort: 'low', permissionMode: 'plan' };
+  const flags = ['--model=opus', '--effort=low', '--permission-mode=plan'];
+  assert.deepEqual(newSessionArgs('id', 'do it', 'review-42', options), ['--session-id', 'id', '--worktree=review-42', ...flags, 'do it']);
+  assert.deepEqual(newSessionArgs('id', '', undefined, { effort: 'max' }), ['--session-id', 'id', '--effort=max']);
+  assert.deepEqual(resumeArgs('id', options), ['--resume', 'id', ...flags]);
+});
+
+test('launch options keep only what is set, and an empty one is the default', () => {
+  assert.deepEqual(cleanLaunchOptions({}), {});
+  assert.deepEqual(cleanLaunchOptions({ model: ' ', effort: '', permissionMode: null, stray: 1 }), {});
+  assert.deepEqual(cleanLaunchOptions({ model: ' opus ', effort: 'xhigh', permissionMode: 'dontAsk' }), { model: 'opus', effort: 'xhigh', permissionMode: 'dontAsk' });
+  for (const model of ['claude-opus-5-6', 'opus[1m]', 'us.anthropic.claude-sonnet-v1:0', 'arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abc123']) {
+    assert.deepEqual(cleanLaunchOptions({ model }), { model });
+  }
+});
+
+test('a launch option claude would misread, or that skips every permission, is refused', () => {
+  const bad = (raw, message) => assert.throws(() => cleanLaunchOptions(raw, 'at.'), (err) => err.status === 400 && message.test(err.message), JSON.stringify(raw));
+  for (const model of ['-p', '--dangerously-skip-permissions', 'a b', 'a"b', 'a&b', 'a%b', 'a\nb', 'x'.repeat(129), 7, ['opus']]) bad({ model }, /^at\.model/);
+  for (const effort of ['ultra', 1, ['low']]) bad({ effort }, /^at\.effort/);
+  for (const permissionMode of ['bypassPermissions', 'default', ['plan']]) bad({ permissionMode }, /^at\.permissionMode/);
 });

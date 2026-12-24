@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { expandHome } from '../paths.js';
 import { isReviewAction, placeholdersOf } from './actions.js';
+import { cleanLaunchOptions } from './launch.js';
 import { cronProblem } from './schedules.js';
 import { OWN_SOUND } from './sounds.js';
 import { DARK_THEMES, LIGHT_THEMES, THEME_NAME } from './themes.js';
@@ -89,7 +90,7 @@ function validateAction(raw, i, seen) {
   if (!Array.isArray(appliesTo) || appliesTo.some((k) => !KINDS.includes(k))) throw fail(`${at}.appliesTo must be a list of ${KINDS.join(', ')}`);
   if (typeof isolated !== 'boolean') throw fail(`${at}.isolated must be true or false`);
   const folder = typeof cwd === 'string' ? expandHome(cwd.trim()) : cwd;
-  return { id, label: label.trim(), prompt, appliesTo: [...new Set(appliesTo)], isolated, ...(folder !== '' && { cwd: absolute(folder, `${at}.cwd`) }) };
+  return { id, label: label.trim(), prompt, appliesTo: [...new Set(appliesTo)], isolated, ...(folder !== '' && { cwd: absolute(folder, `${at}.cwd`) }), ...cleanLaunchOptions(raw, `${at}.`) };
 }
 
 function validateActiveHours(raw, at) {
