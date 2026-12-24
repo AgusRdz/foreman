@@ -90,6 +90,10 @@ const vendor = {
   'addon-unicode11.js': '@xterm/addon-unicode11/lib/addon-unicode11.js',
 };
 for (const [file, from] of Object.entries(vendor)) copy(path.join(modules, from), path.join(out, 'vendor', file));
+// The release carries foreman's license, and the notices of the MIT packages it bundles, as their license asks.
+copy(path.join(root, 'LICENSE'), path.join(out, 'LICENSE'));
+copy(path.join(pty, 'LICENSE'), path.join(ptyOut, 'LICENSE'));
+copy(path.join(modules, '@xterm/xterm/LICENSE'), path.join(out, 'vendor', 'LICENSE'));
 
 const archive = `${name}.tar.gz`;
 run('tar', ['-czf', path.join(dist, archive), '-C', dist, name]);

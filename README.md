@@ -403,3 +403,7 @@ in the queue. A macOS runner then runs both macOS executables, a session in a pt
 release. It publishes the archives with one signed `SHA256SUMS`. Started by hand from the Actions tab, it only
 builds, and keeps the archives as artifacts of the run. `node scripts/build.js --target darwin-arm64 --node <path>`
 does the same macOS build by hand.
+
+## License
+
+[MIT](LICENSE), by AgusRdz.
