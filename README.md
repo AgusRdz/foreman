@@ -75,7 +75,13 @@ It checks the download against its signed SHA-256 (and its attestation, when `gh
 starts at every logon. Then it opens **http://127.0.0.1:7430**, where **Install app** puts foreman in a window of
 its own.
 
-**Windows** and **WSL**: see [Getting started](https://github.com/AgusRdz/foreman/wiki/Getting-started).
+**Windows**, in PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/AgusRdz/foreman/main/scripts/install.ps1 | iex
+```
+
+**WSL**: see [Getting started](https://github.com/AgusRdz/foreman/wiki/Getting-started).
 
 foreman is free and not signed by Apple or Microsoft: with the script there is nothing to do, but an archive
 downloaded with a browser makes the system ask first. See

@@ -1,8 +1,9 @@
-# Runs both macOS executables of a published release on a macOS runner: they start, serve the page and run a session in
-# a pty. It is its own workflow so the release never waits for a macOS runner, which can sit long in the queue; it starts
-# when the release workflow finishes for a tag, or by hand for any published tag.
-name: check-macos
-run-name: check-macos ${{ github.event.workflow_run.head_branch || inputs.tag }}
+# Checks a published release the way people get it: both macOS executables run on a macOS runner, serve the page and
+# start a session in a pty; the install scripts install it on Windows and on Linux, and foreman answers. It is its own
+# workflow so the release never waits for these runners, which can sit long in the queue; it starts when the release
+# workflow finishes for a tag, or by hand for any published tag.
+name: check-release
+run-name: check-release ${{ github.event.workflow_run.head_branch || inputs.tag }}
 
 on:
   workflow_run:
@@ -60,3 +61,45 @@ jobs:
             "$dir/foreman" stop --all
           done
 
+
+  install-windows:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && startsWith(github.event.workflow_run.head_branch, 'v'))
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - name: install.ps1 installs the latest release, and foreman answers
+        shell: pwsh
+        env:
+          FOREMAN_NO_OPEN: '1'
+        run: |
+          ./scripts/install.ps1
+          $exe = Join-Path $env:USERPROFILE '.foreman\bin\foreman.exe'
+          & $exe version
+          Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:7430/api/sessions' | Out-Null
+          & $exe doctor; if ($LASTEXITCODE -gt 1) { exit 1 }
+          & $exe update --check
+          ./scripts/install.ps1
+          & $exe stop
+
+  install-linux:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && startsWith(github.event.workflow_run.head_branch, 'v'))
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - name: install.sh installs the latest release, and foreman answers
+        env:
+          FOREMAN_NO_OPEN: '1'
+        run: |
+          set -euo pipefail
+          sh scripts/install.sh
+          ~/.foreman/bin/foreman version
+          curl -fs -o /dev/null http://127.0.0.1:7430/api/sessions
+          ~/.foreman/bin/foreman update --check
+          sh scripts/install.sh | grep -q 'already installed'
+          ~/.foreman/bin/foreman stop

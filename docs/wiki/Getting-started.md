@@ -35,8 +35,19 @@ The script:
 
 ### Windows
 
-Download `foreman-win32-x64.tar.gz` and `SHA256SUMS` from the
-[latest release](https://github.com/AgusRdz/foreman/releases/latest), compare the hash of the archive
+In PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/AgusRdz/foreman/main/scripts/install.ps1 | iex
+```
+
+The script does what the macOS and Linux one does: it downloads the latest release with its `SHA256SUMS` and stops if
+the archive does not match its hash, checks the attestation when `gh` is logged in, unpacks it in
+`%USERPROFILE%\.foreman\bin`, adds foreman's hooks, sets up autostart, starts foreman and opens it in the browser. It
+ends by showing how to add that folder to your `PATH`.
+
+By hand: download `foreman-win32-x64.tar.gz` and `SHA256SUMS` from the
+[latest release](https://github.com/AgusRdz/foreman/releases/latest), compare the archive's hash
 (`Get-FileHash foreman-win32-x64.tar.gz`) with its line in `SHA256SUMS`, then:
 
 ```powershell

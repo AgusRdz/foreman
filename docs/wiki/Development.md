@@ -51,8 +51,9 @@ A release is a `v*` tag that matches the version in `package.json`: set the vers
    executable;
 2. builds macOS (arm64 and x64) on Linux, from the official macOS Node of the same version, signed ad hoc with
    `rcodesign`, since macOS runners can wait long in the queue;
-3. signs `SHA256SUMS` with the release key, attests each archive and publishes them. Then a separate workflow, `check-macos`, downloads the published macOS archives and runs
-both on a macOS runner, a session in a pty included, so the release never waits for one.
+3. signs `SHA256SUMS` with the release key, attests each archive and publishes them. Then a separate workflow, `check-release`, checks the published release as people get it:
+both macOS executables run on a macOS runner, a session in a pty included, and the install scripts install it on
+Windows and Linux. The release never waits for those runners.
 
 Started by hand from the Actions tab, it only builds, and keeps the archives as artifacts of the run.
 `node scripts/build.js --target darwin-arm64 --node <path>` does a macOS build by hand.

@@ -3,8 +3,8 @@
 # (gh attestation verify). Run by hand, it only builds, and leaves the archives as artifacts of the run.
 #
 # Linux and Windows are built on their own runners. macOS is built on Linux, from the official macOS Node of the same
-# version, and signed ad hoc with rcodesign: macOS runners can wait many minutes in the queue. check-macos.yml then
-# runs both published executables on a macOS runner, pty included, so this workflow never waits for one. Actions are
+# version, and signed ad hoc with rcodesign: macOS runners can wait many minutes in the queue. check-release.yml then
+# checks the published release on macOS, Windows and Linux runners, so this workflow never waits for them. Actions are
 # pinned to the commit of their release.
 name: release
 run-name: release ${{ github.ref_name }}

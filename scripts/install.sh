@@ -10,7 +10,7 @@ DIR="$HOME/.foreman/bin"
 case "$(uname -s)" in
   Darwin) os=darwin ;;
   Linux) os=linux ;;
-  *) echo "foreman: this script installs on macOS and Linux; on Windows, see the README." >&2; exit 1 ;;
+  *) echo "foreman: this script installs on macOS and Linux; on Windows, run in PowerShell: irm https://raw.githubusercontent.com/AgusRdz/foreman/main/scripts/install.ps1 | iex" >&2; exit 1 ;;
 esac
 case "$(uname -m)" in
   arm64 | aarch64) arch=arm64 ;;
