@@ -3,7 +3,7 @@ import { autoReviewSection } from './auto-review-settings.js';
 import { comfortPanel } from './comfort-settings.js';
 import { el } from './dom.js';
 import { openFolderChooser } from './folder-chooser.js';
-import { activeHours, check, field, number, panel, select, text } from './form.js';
+import { activeHours, check, field, launchOptionFields, number, panel, select, text } from './form.js';
 import { createHealthSection } from './health-settings.js';
 import { clonesUnder } from './model.js';
 import { createSchedulesSection } from './schedules-settings.js';
@@ -187,6 +187,8 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
         a.appliesTo = on ? [...a.appliesTo, kind] : a.appliesTo.filter((k) => k !== kind);
       }))),
     field('Folder (empty to choose a repository at launch)', text(() => a.cwd, (v) => { a.cwd = v; }, { placeholder: '~/projects/notes' }), 'The action always opens here, also from the inbox and from schedules.'),
+    launchOptionFields(a),
+    el('p', { class: 'muted' }, 'Default leaves each to Claude Code. dontAsk denies what is not already allowed instead of asking, which suits schedules and auto-review.'),
     check('Isolated: run in its own git worktree', () => a.isolated, (on) => { a.isolated = on; }),
     el('button', { type: 'button', class: 'btn sm', onclick: () => { editingAction = null; render(); } }, 'Done editing'));
 

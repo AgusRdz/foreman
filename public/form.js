@@ -1,4 +1,5 @@
 import { el } from './dom.js';
+import { EFFORTS, MODELS, PERMISSION_MODES } from './model.js';
 
 // A titled block of a settings page.
 export const panel = (title, hint, ...children) => el('section', { class: 'panel' }, el('h2', {}, title), hint && el('p', { class: 'muted' }, hint), children);
@@ -34,3 +35,19 @@ export function activeHours(label, holder, render) {
 // Options are [value, label] pairs; the current value is marked selected, since a select's value cannot be set before its options exist.
 export const select = (options, current, set, props = {}) => el('select', { onchange: (ev) => set(ev.target.value), ...props },
   options.map(([value, label]) => el('option', { value, selected: value === current }, label)));
+
+let modelLists = 0;
+
+// The model, effort and permission mode of holder, each empty for claude's own default.
+export function launchOptionFields(holder, changed = () => {}) {
+  const set = (name) => (value) => { holder[name] = value; changed(); };
+  const choice = (name, values) => select([['', 'Default'], ...values.map((v) => [v, v])], holder[name] ?? '', set(name));
+  const id = `models-${++modelLists}`;
+  const model = text(() => holder.model, set('model'), { placeholder: 'Default', maxLength: 128 });
+  // An attribute, since an input's list property cannot be written.
+  model.setAttribute('list', id);
+  return el('div', { class: 'row' },
+    field('Model', [model, el('datalist', { id }, MODELS.map((value) => el('option', { value })))]),
+    field('Effort', choice('effort', EFFORTS)),
+    field('Permission mode', choice('permissionMode', PERMISSION_MODES)));
+}

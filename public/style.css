@@ -375,6 +375,8 @@ dialog::backdrop { background: var(--scrim); }
 .chosen-repo .path { color: var(--muted); font-size: 12px; word-break: break-all; }
 .chosen-repo.empty { border-style: dashed; border-color: var(--line); background: transparent; color: var(--muted); }
 .note { margin: 6px 0 0; padding: 4px 0; color: var(--muted); font-size: 12px; }
+.launch-options summary { color: var(--muted); font-size: 12px; font-weight: 600; cursor: pointer; }
+.launch-options .field { margin: 10px 0 0; }
 .preview { padding: 10px 12px; overflow-wrap: anywhere; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
 .modal .error { margin-top: 12px; padding: 4px 10px; border-radius: 6px; background: color-mix(in srgb, var(--waiting) 18%, transparent); color: var(--waiting); }
 .modal footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }

@@ -243,15 +243,26 @@ export const sessionFor = (sessions, item, action) => sessions.find((s) => isLiv
 
 const KEY = /^\d{1,9}$/;
 
+// Suggestions only: any model name goes. The other two are the lists of the server's launch.js, which a test compares.
+export const MODELS = ['fable', 'opus', 'sonnet', 'haiku'];
+export const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
+export const PERMISSION_MODES = ['manual', 'acceptEdits', 'plan', 'auto', 'dontAsk'];
+
+// What a launch starts from: the options of its action, or the defaults, which are empty.
+export const launchOptions = (action) => ({ model: action?.model ?? '', effort: action?.effort ?? '', permissionMode: action?.permissionMode ?? '' });
+
 // An action that needs no number takes the time of the launch where a number would have named its worktree.
-export function commandPreview(action, key, worktree = false) {
+export function commandPreview(action, key, worktree = false, options = launchOptions(action)) {
   const parts = ['claude', '--session-id', '<id>'];
+  const flags = [['--model', options.model.trim()], ['--effort', options.effort], ['--permission-mode', options.permissionMode]]
+    .filter(([, value]) => value).map(([name, value]) => `${name}=${value}`);
   if (action) {
     const slot = needsKey(action) ? (KEY.test(key) ? key : '<key>') : '<time>';
     if (action.isolated || worktree) parts.push(`--worktree=${action.id}-${slot}`);
-    parts.push(JSON.stringify(action.prompt.replaceAll('{key}', slot)));
-  } else if (worktree) {
-    parts.push('--worktree=session-<id>');
+    parts.push(...flags, JSON.stringify(action.prompt.replaceAll('{key}', slot)));
+  } else {
+    if (worktree) parts.push('--worktree=session-<id>');
+    parts.push(...flags);
   }
   return parts.join(' ');
 }

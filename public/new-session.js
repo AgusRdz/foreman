@@ -1,6 +1,7 @@
 import { el } from './dom.js';
+import { launchOptionFields } from './form.js';
 import { ageLabel } from './keys.js';
-import { cardTitle, commandPreview, filterRepos, holdsCheckout, keyOnlyActions, launchBlocker, needsKey, sessionsHere, stateLabel } from './model.js';
+import { cardTitle, commandPreview, filterRepos, holdsCheckout, keyOnlyActions, launchBlocker, launchOptions, needsKey, sessionsHere, stateLabel } from './model.js';
 
 // The ways out of "this repository already has a live session".
 export function busyButtons(err, { onShow, onWorktree }) {
@@ -12,10 +13,10 @@ export function busyButtons(err, { onShow, onWorktree }) {
 
 const baseName = (path) => path.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || path;
 
-// The dialog is built fresh on each open: its state is one choice of place, action, number and name.
+// The dialog is built fresh on each open: its state is one choice of place, action, number, name and options.
 export function openNewSession(dialog, { repos, roots, actions, sessions = [], action = null, onLaunch, onFavorite, onShow, onResume }) {
   const usable = keyOnlyActions(actions);
-  const choice = { tab: repos.some((r) => r.favorite) ? 'favorites' : 'all', query: '', path: '', action, key: '', name: '', worktree: false };
+  const choice = { tab: repos.some((r) => r.favorite) ? 'favorites' : 'all', query: '', path: '', action, key: '', name: '', worktree: false, options: launchOptions(action) };
   const placesOf = {
     favorites: () => repos.filter((r) => r.favorite),
     all: () => repos,
@@ -60,6 +61,7 @@ export function openNewSession(dialog, { repos, roots, actions, sessions = [], a
   const worktree = el('label', { class: 'check' }, worktreeBox, 'In a new worktree, so it can run next to another session in this repository');
   const existing = el('div', { class: 'here' });
   const nameInput = el('input', { type: 'text', maxLength: 80, autocomplete: 'off', placeholder: 'Optional', oninput: (ev) => { choice.name = ev.target.value; } });
+  const options = el('div', {});
   const preview = el('div', { class: 'preview mono' });
   const error = el('div', { class: 'error', role: 'alert' });
   const launch = el('button', { type: 'submit', class: 'btn primary' }, 'Launch');
@@ -81,6 +83,17 @@ export function openNewSession(dialog, { repos, roots, actions, sessions = [], a
     choice.worktree = true;
     worktreeBox.checked = true;
   }
+
+  // Another action starts from its own options, so what was set for one never goes with the next.
+  function setAction(item) {
+    if (item === choice.action) return;
+    choice.action = item;
+    choice.options = launchOptions(item);
+    drawOptions();
+  }
+
+  const drawPreview = () => { preview.textContent = commandPreview(choice.action, choice.key, offersWorktree() && choice.worktree, choice.options); };
+  const drawOptions = () => options.replaceChildren(launchOptionFields(choice.options, drawPreview));
 
   const leaveFor = (go, id) => () => { dialog.close(); go(id); };
 
@@ -106,7 +119,7 @@ export function openNewSession(dialog, { repos, roots, actions, sessions = [], a
     choice.tab = id;
     choice.path = '';
     cursor = 0;
-    if (id === 'folders') choice.action = null;
+    if (id === 'folders') setAction(null);
     drawTabs(); drawPlaces(); drawActions(); syncState();
   }
 
@@ -145,7 +158,7 @@ export function openNewSession(dialog, { repos, roots, actions, sessions = [], a
   function drawActions() {
     const chip = (label, item) => el('button', {
       type: 'button', class: `pill${choice.action === item ? ' on' : ''}`, disabled: inFolder() && item !== null && !item.cwd, title: item?.prompt,
-      onclick: () => { choice.action = item; drawActions(); preferWorktree(); syncState(); },
+      onclick: () => { setAction(item); drawActions(); preferWorktree(); syncState(); },
     }, label);
     chips.replaceChildren(chip('Plain session', null), ...usable.map((a) => chip(a.label || a.id, a)));
   }
@@ -163,7 +176,7 @@ export function openNewSession(dialog, { repos, roots, actions, sessions = [], a
     const path = fixed ?? choice.path;
     chosen.className = `chosen-repo${path ? '' : ' empty'}`;
     chosen.replaceChildren(...(path ? [!fixed && el('span', { class: 'lbl' }, 'Selected'), el('span', { class: 'path' }, path)].filter(Boolean) : ['No repository selected']));
-    preview.textContent = commandPreview(choice.action, choice.key, offersWorktree() && choice.worktree);
+    drawPreview();
     error.replaceChildren();
   }
 
@@ -171,7 +184,7 @@ export function openNewSession(dialog, { repos, roots, actions, sessions = [], a
     launch.disabled = true;
     error.replaceChildren();
     try {
-      await onLaunch({ path: choice.path, action: choice.action, key: choice.key, name: choice.name.trim(), worktree: inWorktree });
+      await onLaunch({ path: choice.path, action: choice.action, key: choice.key, name: choice.name.trim(), worktree: inWorktree, options: choice.options });
       dialog.close();
     } catch (err) {
       syncState();
@@ -188,10 +201,11 @@ export function openNewSession(dialog, { repos, roots, actions, sessions = [], a
     el('div', { class: 'field' }, el('span', { class: 'lbl' }, 'Action'), chips),
     keyField,
     el('label', { class: 'field' }, el('span', { class: 'lbl' }, 'Name'), nameInput),
+    el('details', { class: 'launch-options' }, el('summary', {}, 'Options'), options),
     el('div', { class: 'field' }, el('span', { class: 'lbl' }, 'Will run'), preview),
     error,
     el('footer', {}, el('button', { type: 'button', class: 'btn', onclick: () => dialog.close() }, 'Cancel'), launch)));
-  drawTabs(); drawPlaces(); drawActions(); syncState();
+  drawTabs(); drawPlaces(); drawActions(); drawOptions(); syncState();
   dialog.showModal();
   if (choice.action?.cwd) focusNext();
   else filter.focus();

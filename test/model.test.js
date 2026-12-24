@@ -5,7 +5,9 @@ import {
   actionsFor, autoReviewLine, cardTitle, clonesUnder, commandPreview, contextLine, contextPercent, filterRepos, filterSessions, inboxView, itemKey,
   keyOnlyActions, kindOf, lastActivityAt, launchBlocker, launchKinds, needsKey, nextWaiting, plainActions, branchLine, diffLineKind, rankItems, reviewTags, soundEvent, contextTone, hasNews, isStale, sinceLooked, stateLabel, cronWords, repoName, reviewActions, sessionFor, splitSessions,
   stateCounts, syncLabel, tokenDetail, usageLabel, groupByWorkspace, groupState, sessionsHere, holdsCheckout, worktreeLoss,
+  EFFORTS, MODELS, PERMISSION_MODES, launchOptions,
 } from '../public/model.js';
+import { EFFORTS as SERVER_EFFORTS, PERMISSION_MODES as SERVER_MODES, cleanLaunchOptions, newSessionArgs } from '../src/server/launch.js';
 
 const act = (id, prompt, appliesTo = []) => ({ id, label: id, prompt, appliesTo, isolated: false });
 
@@ -222,6 +224,23 @@ test('the preview names the same worktree and prompt the server will launch with
   const action = { id: 'review', label: 'Review', prompt: 'Review {key}', appliesTo: [], isolated: true };
   const plan = launchPlan({ actions: [action], action: 'review', key: '42' });
   assert.equal(commandPreview(action, '42'), `claude --session-id <id> --worktree=${plan.worktree} "${plan.prompt}"`);
+});
+
+test('the preview shows the options as the flags the server will pass, those of the action unless the launch has its own', () => {
+  const action = { id: 'fix', label: 'Fix', prompt: 'Fix', appliesTo: [], isolated: false, model: 'opus', effort: 'low', permissionMode: 'plan' };
+  assert.deepEqual(launchOptions(action), { model: 'opus', effort: 'low', permissionMode: 'plan' });
+  assert.deepEqual(launchOptions(null), { model: '', effort: '', permissionMode: '' });
+  const args = newSessionArgs('<id>', '', undefined, cleanLaunchOptions(action));
+  assert.equal(commandPreview(action, ''), `claude ${args.join(' ')} "Fix"`);
+  assert.equal(commandPreview(action, '', false, launchOptions(null)), 'claude --session-id <id> "Fix"');
+  assert.equal(commandPreview(null, '', false, { ...launchOptions(null), model: ' haiku ' }), 'claude --session-id <id> --model=haiku');
+});
+
+test('the page offers exactly the efforts and permission modes the server takes, and no way to skip permissions', () => {
+  assert.deepEqual(EFFORTS, SERVER_EFFORTS);
+  assert.deepEqual(PERMISSION_MODES, SERVER_MODES);
+  assert.equal(PERMISSION_MODES.includes('bypassPermissions'), false);
+  for (const model of MODELS) assert.deepEqual(cleanLaunchOptions({ model }), { model });
 });
 
 test('launch needs a chosen place, a number when the action asks for one, and a plain session in a folder', () => {
