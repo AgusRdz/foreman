@@ -32,6 +32,7 @@ hand while foreman runs; a value foreman cannot use is refused with the reason.
 | `terminal.letterSpacing` | `0` | pixels between letters, 0 to 4 |
 | `terminal.fontWeight` | `400` | 300, 400, 500, 600 or 700 |
 | `terminal.ligatures` | `true` | ligatures in fonts that have them |
+| `terminal.screenReader` | `false` | let screen readers read the terminal |
 | `terminal.writingTools` | `false` | the system's writing and dictation tools in the terminal |
 | `showExternalSessions` | `true` | list sessions started outside foreman |
 | `desktopSessions` | `4` | sessions a desktop holds, 1 to 16 |

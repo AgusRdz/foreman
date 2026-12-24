@@ -56,7 +56,7 @@ export function createDesk(root, { send, onOpen, onFocus, onError, limit }) {
   let last = { sessions: [], actions: [] };
   const tiles = new Map();
   const tabs = new Map();
-  const tabBar = el('div', { class: 'desk-tabs', role: 'tablist', 'aria-label': 'Desktops' });
+  const tabBar = el('div', { class: 'desk-tabs', role: 'toolbar', 'aria-label': 'Desktops' });
   const addTab = el('button', { type: 'button', class: 'btn ghost sm', title: 'New desktop', 'aria-label': 'New desktop', onclick: () => create() }, '+');
   const grid = el('div', { class: 'desk-grid' });
   const empty = el('p', { class: 'desk-empty' }, 'Nothing on this desktop yet. Open a session and choose Add to desktop, or find it in the palette (Alt+K).');
@@ -184,7 +184,7 @@ export function createDesk(root, { send, onOpen, onFocus, onError, limit }) {
     const label = el('span', { class: 'label' });
     const news = el('span', { class: 'dot waiting', title: 'A session here waits for you' });
     const name = el('button', {
-      type: 'button', role: 'tab', class: 'tab-name',
+      type: 'button', class: 'tab-name',
       onclick: () => switchTo(desk.id),
       ondblclick: () => startRename(desk.id),
       onkeydown: (ev) => { if (ev.key === 'F2') { ev.preventDefault(); startRename(desk.id); } },
@@ -201,7 +201,8 @@ export function createDesk(root, { send, onOpen, onFocus, onError, limit }) {
       const tab = tabFor(desk);
       const here = desk.id === state.current;
       tab.node.classList.toggle('on', here);
-      tab.name.setAttribute('aria-selected', String(here));
+      if (here) tab.name.setAttribute('aria-current', 'true');
+      else tab.name.removeAttribute('aria-current');
       tab.name.title = `${i < 9 ? `Ctrl+Alt+${i + 1} · ` : ''}F2 to rename`;
       tab.label.textContent = desk.name;
       tab.news.hidden = here || !desk.ids.some((id) => byId.get(id)?.state === 'waiting' && !byId.get(id)?.parked);

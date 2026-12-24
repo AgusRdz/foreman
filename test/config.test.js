@@ -24,7 +24,7 @@ test('a full config round trips and unknown fields are dropped from the output',
   assert.deepEqual(validateConfig(input), {
     port: 7500, roots: [abs], actions: [action()],
     inbox: { github: { enabled: true }, gitlab: { enabled: true, host: 'git.example.org' }, pollMinutes: 10, activeHours: null },
-    schedules: [], autoReview: defaultConfig().autoReview, notifications: defaultConfig().notifications, terminal: { fontFamily: '', fontSize: 14, lineHeight: 1, letterSpacing: 0, fontWeight: 400, ligatures: true, writingTools: false }, showExternalSessions: true, desktopSessions: 4, updates: { check: true }, theme: { mode: 'system', light: 'light', dark: 'dark' },
+    schedules: [], autoReview: defaultConfig().autoReview, notifications: defaultConfig().notifications, terminal: { fontFamily: '', fontSize: 14, lineHeight: 1, letterSpacing: 0, fontWeight: 400, ligatures: true, writingTools: false, screenReader: false }, showExternalSessions: true, desktopSessions: 4, updates: { check: true }, theme: { mode: 'system', light: 'light', dark: 'dark' },
   });
 });
 
@@ -59,7 +59,9 @@ test('the inbox may refresh only in some hours, checked like those of auto-revie
 });
 
 test('the terminal font, size and line height are checked', () => {
-  assert.deepEqual(validateConfig({ terminal: { fontFamily: ' "Fira Code" ', fontSize: 12, lineHeight: 1.25 } }).terminal, { fontFamily: '"Fira Code"', fontSize: 12, lineHeight: 1.25, letterSpacing: 0, fontWeight: 400, ligatures: true, writingTools: false });
+  assert.deepEqual(validateConfig({ terminal: { fontFamily: ' "Fira Code" ', fontSize: 12, lineHeight: 1.25 } }).terminal, { fontFamily: '"Fira Code"', fontSize: 12, lineHeight: 1.25, letterSpacing: 0, fontWeight: 400, ligatures: true, writingTools: false, screenReader: false });
+  assert.equal(validateConfig({ terminal: { screenReader: true } }).terminal.screenReader, true);
+  bad({ terminal: { screenReader: 'on' } }, /terminal.screenReader/);
   assert.deepEqual(validateConfig({ terminal: { letterSpacing: 2, fontWeight: 500 } }).terminal.fontWeight, 500);
   for (const fontWeight of [250, 450, 800, '500']) bad({ terminal: { fontWeight } }, /terminal.fontWeight/);
   for (const letterSpacing of [-1, 5, 0.5]) bad({ terminal: { letterSpacing } }, /terminal.letterSpacing/);

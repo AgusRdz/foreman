@@ -19,6 +19,16 @@ In a browser tab some `Alt` shortcuts can meet the browser's own. In [the app](T
 
 The [Inbox](Inbox.md#keys) and the [Changes tab](Sessions.md#the-changes-tab) have keys of their own.
 
+## Keyboard and screen readers
+
+Everything in foreman can be reached from the keyboard: `Tab` moves through the page with a visible outline, the
+shortcuts above go anywhere, and dialogs keep the keyboard inside them until `Esc`. Each release is checked with axe in
+both light and dark themes, every view and dialog included.
+
+The terminal is drawn on its own layer, which screen readers cannot see. **Screen reader support in the terminal**, in
+Settings, Sessions, adds a text version that VoiceOver, NVDA or Orca read, of what the session prints and what you type.
+It costs some speed, so it is off unless you turn it on.
+
 ## The palette
 
 `Alt+K` opens the command palette. Type a few letters to find a session, an inbox item, an action to launch, a schedule

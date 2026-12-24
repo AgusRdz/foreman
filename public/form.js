@@ -1,7 +1,7 @@
 import { el } from './dom.js';
 
 // A titled block of a settings page.
-export const panel = (title, hint, ...children) => el('section', { class: 'panel' }, el('h3', {}, title), hint && el('p', { class: 'muted' }, hint), children);
+export const panel = (title, hint, ...children) => el('section', { class: 'panel' }, el('h2', {}, title), hint && el('p', { class: 'muted' }, hint), children);
 
 export const field = (label, control, hint) => el('label', { class: 'field' }, label, control, ...(Array.isArray(hint) ? hint : [hint && el('small', {}, hint)]));
 

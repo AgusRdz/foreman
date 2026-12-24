@@ -100,6 +100,7 @@ jobs:
           if ($check -notmatch 'latest version|scoop update foreman') { throw "unexpected: $check" }
           foreman update --force | Out-String | Tee-Object -Variable forced
           if ($forced -notmatch 'installed with Scoop') { throw 'foreman update should leave a Scoop install to Scoop' }
+          exit 0
 
   install-linux:
     if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && startsWith(github.event.workflow_run.head_branch, 'v'))

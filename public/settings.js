@@ -18,7 +18,8 @@ const KINDS = [
 const PLACEHOLDER_HELP = '{key} PR/MR number, {url} its link, {repo} owner/name or group/project, {title} its title.';
 
 const newAction = () => ({ id: '', label: '', prompt: '', appliesTo: [], isolated: true });
-const table = (headers, rows) => el('table', { class: 'grid' }, el('thead', {}, el('tr', {}, headers.map((h) => el('th', {}, h)))), el('tbody', {}, rows));
+// A column with no title, the buttons', is named for screen readers.
+const table = (headers, rows) => el('table', { class: 'grid' }, el('thead', {}, el('tr', {}, headers.map((h) => el('th', {}, h || el('span', { class: 'sr-only' }, 'Actions'))))), el('tbody', {}, rows));
 
 export function createSettings(root, { folderDialog, hasSession, onSaved, onSession, onTheme, onThemesChanged, onQuit, onPermission, onUpdate }) {
   let draft = null;
@@ -225,7 +226,9 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
   const sessionsTab = () => el('div', {},
     panel('Terminal', null,
       check('Writing and dictation tools of the system in the terminal', () => draft.terminal.writingTools, (on) => { draft.terminal.writingTools = on; }),
-      el('p', { class: 'muted' }, 'Off by default, so their button does not sit at the cursor; on, it offers dictation, for saying a prompt to Claude instead of typing it.')),
+      el('p', { class: 'muted' }, 'Off by default, so their button does not sit at the cursor; on, it offers dictation, for saying a prompt to Claude instead of typing it.'),
+      check('Screen reader support in the terminal', () => draft.terminal.screenReader, (on) => { draft.terminal.screenReader = on; }),
+      el('p', { class: 'muted' }, 'Lets VoiceOver, NVDA or Orca read what the session prints and what you type. It costs some speed, so it is off unless you use one.')),
     panel('Session list', null, check('Show sessions started outside foreman', () => draft.showExternalSessions, (on) => { draft.showExternalSessions = on; })),
     panel('Desktops', null,
       field('Sessions on one desktop (1 to 16)', number(() => draft.desktopSessions, (v) => { draft.desktopSessions = v; }, { min: 1, max: 16 }),

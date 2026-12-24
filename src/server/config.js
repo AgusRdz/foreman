@@ -34,7 +34,7 @@ export const defaultConfig = () => ({
   },
   theme: { mode: 'system', light: 'light', dark: 'dark' },
   notifications: { system: true, sound: true, waitingSound: 'nudge', doneSound: 'settle' },
-  terminal: { fontFamily: '', fontSize: 14, lineHeight: 1, letterSpacing: 0, fontWeight: 400, ligatures: true, writingTools: false },
+  terminal: { fontFamily: '', fontSize: 14, lineHeight: 1, letterSpacing: 0, fontWeight: 400, ligatures: true, writingTools: false, screenReader: false },
   showExternalSessions: true,
   desktopSessions: 4,
   updates: { check: true },
@@ -210,6 +210,7 @@ function validateTerminal(raw = {}) {
   return {
     fontFamily: fontFamily.trim(), fontSize: whole(fontSize, 'terminal.fontSize', 14, 8, 32), lineHeight,
     letterSpacing: whole(raw.letterSpacing, 'terminal.letterSpacing', 0, 0, 4), fontWeight, ligatures: flag(raw.ligatures, 'terminal.ligatures', true), writingTools: flag(raw.writingTools, 'terminal.writingTools', false),
+    screenReader: flag(raw.screenReader, 'terminal.screenReader', false),
   };
 }
 
