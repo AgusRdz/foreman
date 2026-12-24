@@ -262,13 +262,24 @@ export function createApp({ manager, changes, favorites, configStore, repos, inb
       } catch {
         return;
       }
-      if (msg.type === 'attach' && typeof msg.id === 'string') attach(msg.id);
+      if (msg.type === 'page') page(ws, msg);
+      else if (msg.type === 'attach' && typeof msg.id === 'string') attach(msg.id);
       else if (!attached.has(msg.id) || !host) return;
       else if (msg.type === 'detach') detach(msg.id);
       else if (msg.type === 'input' && typeof msg.data === 'string' && msg.data.length <= INPUT_MAX) host.input(msg.id, msg.data);
       else if (msg.type === 'resize' && isDim(msg.cols) && isDim(msg.rows)) host.resize(msg.id, msg.cols, msg.rows);
     });
-    ws.on('close', () => host?.close());
+    ws.on('close', () => {
+      pages.delete(ws);
+      host?.close();
+    });
+  }
+
+  // What each open page said it can do: show notifications itself, and when it was last in use.
+  const pages = new Map();
+  function page(ws, { canNotify, active }) {
+    const known = pages.get(ws) ?? { canNotify: false, activeAt: 0 };
+    pages.set(ws, { canNotify: canNotify === true, activeAt: active === true ? Date.now() : known.activeAt });
   }
 
   return {
@@ -278,6 +289,15 @@ export function createApp({ manager, changes, favorites, configStore, repos, inb
     broadcastAutoReview: (status) => sendAll(autoReviewMessage(status)),
     broadcastSchedules: () => sendAll(JSON.stringify({ type: 'schedules' })),
     broadcastToast: ({ title, body, url }) => sendAll(JSON.stringify({ type: 'toast', title, body, url })),
+    // A session that waits is told by one page, the one used last among those that can, so it shows as foreman and a
+    // click opens it. False when no page can: then the system tells it, once.
+    notifyInPage({ id, title, asks }) {
+      const open = [...pages].filter(([ws, p]) => p.canNotify && ws.readyState === ws.OPEN);
+      if (!open.length) return false;
+      const [ws] = open.reduce((a, b) => (b[1].activeAt > a[1].activeAt ? b : a));
+      ws.send(JSON.stringify({ type: 'notify', id, title, asks: asks ?? null }));
+      return true;
+    },
     close() {
       for (const ws of wss.clients) ws.terminate();
       server.close();

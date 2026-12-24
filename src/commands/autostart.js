@@ -2,7 +2,7 @@
 // a checkout in WSL. `--desktop` adds a desktop shortcut on Windows. `--dir <folder>` writes there instead, for trying it
 // out.
 import path from 'node:path';
-import { installAgent, installWindows, serverCommand, uninstallAgent, uninstallWindows, windowsFolders, wslServerCommand } from '../autostart.js';
+import { installAgent, installWindows, loadAgent, serverCommand, uninstallAgent, uninstallWindows, windowsFolders, wslServerCommand } from '../autostart.js';
 import { foremanHome, serverPort } from '../paths.js';
 import { publicDir, serverEntry } from '../runtime.js';
 import { isWsl } from '../wsl.js';
@@ -23,7 +23,12 @@ export async function run(mode, rest) {
   }
 
   async function install() {
-    if (process.platform === 'darwin') return installAgent({ dir, home: foremanHome(), ...spec });
+    if (process.platform === 'darwin') {
+      const files = installAgent({ dir, home: foremanHome(), ...spec });
+      // A trial in --dir is only written, not loaded.
+      if (!dir) await loadAgent(files[0]);
+      return files;
+    }
     return installWindows({
       folders: await folders(),
       command: wsl ? wslServerCommand({ ...spec, distro: process.env.WSL_DISTRO_NAME }) : serverCommand(spec),
@@ -39,6 +44,7 @@ export async function run(mode, rest) {
   try {
     const files = await (mode === 'install' ? install() : uninstall());
     console.log(files.length ? `autostart ${mode === 'install' ? 'installed' : 'removed'}:\n${files.map((f) => `  ${f}`).join('\n')}` : 'autostart was not installed');
+    if (mode === 'install' && process.platform === 'darwin' && !dir) console.log('foreman runs now, and starts again at every logon.');
     return 0;
   } catch (err) {
     console.error(`autostart: ${err.message}`);

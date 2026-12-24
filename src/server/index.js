@@ -71,7 +71,11 @@ const manager = createSessionManager({
   newId: randomUUID,
   now: Date.now,
   onChange: () => app?.broadcastSessions(),
-  onWaiting: notifier.waiting,
+  // An open page that can notify tells it, as foreman; with none, the system does.
+  onWaiting: (session) => {
+    if (currentConfig().notifications.system && app?.notifyInPage(session)) return;
+    notifier.waiting(session);
+  },
   running: () => runningSessions(path.join(os.homedir(), '.claude', 'sessions')),
 });
 const changes = createChanges({ getSessions: () => manager.list() });

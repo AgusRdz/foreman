@@ -76,6 +76,8 @@ function renderPills() {
     $(id).hidden = count === 0;
     $(id).textContent = `${count} ${label}`;
   }
+  // Asked only while it is undecided, and only when notifications are on in Settings.
+  $('notify-allow').hidden = !(config.notifications?.system && 'Notification' in window && Notification.permission === 'default');
   // Installed as an app, its icon in the Dock or the taskbar shows how many wait for you; a browser tab has no badge.
   if (waiting !== badge) {
     badge = waiting;
@@ -203,6 +205,7 @@ const settings = createSettings($('settings-view'), {
   hasSession: (id) => sessions.some((s) => s.id === id),
   onSession: (id) => select(id),
   onQuit: (all) => quitForeman(all),
+  onPermission: () => { renderPills(); reportPage(true); },
 });
 
 function showView(name) {
@@ -376,6 +379,7 @@ async function checkHooks() {
   $('hooks-warning').textContent = hooksMissing ? 'Hooks not installed' : 'Hooks point at another foreman';
 }
 $('hooks-warning').onclick = () => { showView('settings'); settings.showTab('integrations'); };
+$('notify-allow').onclick = () => Notification.requestPermission().then(() => { renderPills(); reportPage(true); });
 addEventListener('focus', () => checkHooks().catch(() => {}));
 
 function showTour() {
@@ -500,6 +504,22 @@ function openFromLink() {
 }
 addEventListener('hashchange', openFromLink);
 
+// The server asks one page, the one used last among those allowed to, to tell that a session waits: shown by this window
+// it reads as foreman, and a click opens the session. A window in front of you shows nothing, since you see it already.
+const canNotify = () => 'Notification' in window && Notification.permission === 'granted';
+const reportPage = (active) => send({ type: 'page', canNotify: canNotify(), active });
+const NOTIFY_TITLE_MAX = 80;
+function notifyHere({ id, title, asks }) {
+  if (document.hasFocus()) return;
+  const note = new Notification(`${title.slice(0, NOTIFY_TITLE_MAX)} needs you`, { body: asks ?? 'It waits for your answer in the terminal.', tag: id, icon: '/icon-192.png' });
+  note.onclick = () => {
+    window.focus();
+    note.close();
+    select(id);
+  };
+}
+addEventListener('focus', () => reportPage(true));
+
 // The server this page loaded from. One with another id is a newer start, after an update or a crash: its page is loaded
 // again, unless Settings holds changes not saved yet. While no server answers, the page says so.
 let boot = null;
@@ -512,12 +532,15 @@ function connect() {
     clearTimeout(stopped);
     stopped = null;
     $('offline').hidden = true;
+    reportPage(document.hasFocus());
     if (view === 'desk') desk.show();
     else if (selectedId) select(selectedId);
   };
   socket.onmessage = (ev) => {
     const msg = JSON.parse(ev.data);
-    if (msg.type === 'hello') {
+    if (msg.type === 'notify') {
+      notifyHere(msg);
+    } else if (msg.type === 'hello') {
       if (boot && msg.boot !== boot && !settings.isDirty()) location.reload();
       boot = msg.boot;
     } else if (msg.type === 'sessions') {

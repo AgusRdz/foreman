@@ -555,3 +555,30 @@ test('quit answers, then stops the server; with all it ends the pty-host and its
   assert.deepEqual(s.hosts[0].sent, [['shutdown']]);
   s.stop();
 });
+
+test('a waiting session is told by one page only, the one used last among those that can notify, else by no page', async () => {
+  const s = await start();
+  const session = { id: 'abc', title: 'Billing', asks: 'Allow?' };
+  assert.equal(s.app.notifyInPage(session), false);
+  const a = await openWs(s.port, `http://127.0.0.1:${s.port}`);
+  const b = await openWs(s.port, `http://127.0.0.1:${s.port}`);
+  const c = await openWs(s.port, `http://127.0.0.1:${s.port}`);
+  a.ws.send(JSON.stringify({ type: 'page', canNotify: true, active: true }));
+  await new Promise((r) => setTimeout(r, 30));
+  b.ws.send(JSON.stringify({ type: 'page', canNotify: true, active: true }));
+  c.ws.send(JSON.stringify({ type: 'page', canNotify: false, active: true }));
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal(s.app.notifyInPage(session), true);
+  await until(() => b.messages.some((m) => m.type === 'notify'));
+  assert.deepEqual(b.messages.find((m) => m.type === 'notify'), { type: 'notify', id: 'abc', title: 'Billing', asks: 'Allow?' });
+  assert.ok(![...a.messages, ...c.messages].some((m) => m.type === 'notify'));
+  b.ws.close();
+  await new Promise((r) => setTimeout(r, 50));
+  s.app.notifyInPage(session);
+  await until(() => a.messages.some((m) => m.type === 'notify'));
+  a.ws.close();
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal(s.app.notifyInPage(session), false);
+  c.ws.close();
+  s.stop();
+});

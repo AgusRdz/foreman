@@ -23,7 +23,9 @@ foreman runs on the same machine as `claude`, not in a container: it starts each
 
 ## Install and run
 
-On macOS or Linux, this installs the latest release in `~/.foreman/bin` after checking its SHA-256:
+On macOS or Linux, one command installs the latest release in `~/.foreman/bin`, after checking its SHA-256, and leaves
+it ready: foreman's hooks in Claude Code's settings (the old file kept as `settings.json.bak`) and the server running.
+On macOS (and in WSL) it also sets up [autostart](#autostart), so foreman starts again at every logon:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/AgusRdz/foreman/main/scripts/install.sh | sh
@@ -34,7 +36,7 @@ On Windows, download `foreman-win32-x64.tar.gz` and `SHA256SUMS` from the
 `Get-FileHash foreman-win32-x64.tar.gz`, and unpack it in `%USERPROFILE%\.foreman\bin` with
 `tar -xzf foreman-win32-x64.tar.gz -C "$env:USERPROFILE\.foreman\bin" --strip-components=1`.
 
-Then, with `~/.foreman/bin` on your `PATH` or by its full path:
+On Windows, and to do any of it by hand, with `~/.foreman/bin` on your `PATH` or by its full path:
 
 ```sh
 foreman install-hooks   # adds foreman's hooks to ~/.claude/settings.json (backup: settings.json.bak)
@@ -214,10 +216,15 @@ changed elsewhere asks you to reload first.
 - **Sessions**: the terminal's font, size and line height, whether sessions started outside foreman are listed, and how
   many sessions one desktop holds. **Quit foreman** stops the server from the page: closing the window does not, and leaves
   your sessions and their notifications going. **Quit and end every session** also stops the pty-host, after asking;
-  each conversation can be resumed later. Both are in the palette too.
-- **Notifications**: a system notification when a session waits for you, shown even with no page open, and a sound in the page
-  when a session waits for you or finishes a turn, with a choice of sound for each. On Windows a click on the notification
-  opens that session; macOS shows it as coming from Script Editor and a click does not open foreman. Linux needs `notify-send`.
+  each conversation can be resumed later. Both are in the palette too. After a quit, foreman starts again with
+  `foreman start`, or at the next logon with autostart.
+- **Notifications**: a notification when a session waits for you, and a sound in the page when a session waits for you or
+  finishes a turn, with a choice of sound for each. You get one notification, never two: with a foreman window open,
+  even minimized or behind others, that window shows it, as foreman, and a click opens the session; with none open, the
+  system does. The window needs your permission once, asked by **Allow notifications** in the header or in this tab,
+  and the same permission lets the app icon count the sessions waiting. A window in front of you shows none, since you
+  see foreman already. The system's own: on Windows a click opens the session; macOS shows it as coming from Script
+  Editor and a click does not open foreman; Linux needs `notify-send`.
   Sounds of your own go in `~/.foreman/sounds`, one file each, named with lowercase letters, digits and dashes, and are
   offered next to the built-in ones after **Look for new sounds**. Short ones work best: 0.3 to 1.5 seconds and under 1 MB
   (larger files are not offered). MP3 and WAV play in every browser, OGG and M4A in most. They play a little below full
@@ -255,7 +262,7 @@ For readable text, aim for a contrast of 4.5:1 or more: `--text`, `--muted` and 
 ## Autostart
 
 ```sh
-foreman install-autostart     # starts the server at logon, from the next one on
+foreman install-autostart     # starts the server now on macOS, and at every logon
 foreman uninstall-autostart   # removes it
 ```
 

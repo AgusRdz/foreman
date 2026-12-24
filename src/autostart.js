@@ -122,6 +122,13 @@ export function installAgent({ dir = agentsDir(), home, ...spec }) {
   return [agentFile(dir)];
 }
 
+// launchd reads a new agent at the next logon. Loading it now starts the server at once, and loading it again, after
+// taking the old one out, picks up a changed one; a server it starts while one runs ends quietly.
+export async function loadAgent(file, { launchctl = run, uid = process.getuid() } = {}) {
+  await launchctl('launchctl', ['bootout', `gui/${uid}/${LABEL}`]).catch(() => {});
+  await launchctl('launchctl', ['bootstrap', `gui/${uid}`, file]);
+}
+
 export function uninstallAgent({ dir = agentsDir() } = {}) {
   const file = agentFile(dir);
   if (!fs.existsSync(file)) return [];

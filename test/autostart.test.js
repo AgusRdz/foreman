@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { installAgent, installWindows, launchAgent, serverCommand, startScript, uninstallAgent, uninstallWindows, wslServerCommand } from '../src/autostart.js';
+import { installAgent, installWindows, launchAgent, loadAgent, serverCommand, startScript, uninstallAgent, uninstallWindows, wslServerCommand } from '../src/autostart.js';
 
 const command = serverCommand({ node: 'C:\\Program Files\\nodejs\\node.exe', script: 'C:\\dev\\my repo\\src\\server\\index.js' });
 const LOGS = 'C:\\Users\\me\\.foreman';
@@ -74,4 +74,14 @@ test('on macOS it is one launch agent, with this shell\'s PATH, and uninstall re
   assert.match(launchAgent(spec), /<key>KeepAlive<\/key><dict><key>SuccessfulExit<\/key><false\/><\/dict>/);
   assert.deepEqual(uninstallAgent({ dir }), [file]);
   assert.deepEqual(uninstallAgent({ dir }), []);
+});
+
+test('loading the launch agent takes out any loaded one first, then starts it in the user\'s session', async () => {
+  const calls = [];
+  const launchctl = async (file, args) => { calls.push([file, ...args]); if (args[0] === 'bootout') throw new Error('not loaded'); };
+  await loadAgent('/Users/me/Library/LaunchAgents/foreman.server.plist', { launchctl, uid: 501 });
+  assert.deepEqual(calls, [
+    ['launchctl', 'bootout', 'gui/501/foreman.server'],
+    ['launchctl', 'bootstrap', 'gui/501', '/Users/me/Library/LaunchAgents/foreman.server.plist'],
+  ]);
 });

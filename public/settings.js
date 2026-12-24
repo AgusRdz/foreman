@@ -19,7 +19,7 @@ const PLACEHOLDER_HELP = '{key} PR/MR number, {url} its link, {repo} owner/name 
 const newAction = () => ({ id: '', label: '', prompt: '', appliesTo: [], isolated: true });
 const table = (headers, rows) => el('table', { class: 'grid' }, el('thead', {}, el('tr', {}, headers.map((h) => el('th', {}, h)))), el('tbody', {}, rows));
 
-export function createSettings(root, { folderDialog, hasSession, onSaved, onSession, onTheme, onThemesChanged, onQuit }) {
+export function createSettings(root, { folderDialog, hasSession, onSaved, onSession, onTheme, onThemesChanged, onQuit, onPermission }) {
   let draft = null;
   let version = null;
   let status = null;
@@ -200,8 +200,19 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
     field(label, select(soundChoices(name), draft.notifications[name], (v) => { draft.notifications[name] = v; playSound(v, DEFAULT_SOUNDS[name]); })),
     el('button', { type: 'button', class: 'btn', 'aria-label': `Play: ${label}`, onclick: () => playSound(draft.notifications[name], DEFAULT_SOUNDS[name]) }, 'Play'));
 
+  // The page shows them while a window is open, if allowed; the same permission lets the app icon count.
+  function notificationPermission() {
+    const state = 'Notification' in window ? Notification.permission : 'unsupported';
+    const ask = () => Notification.requestPermission().then(() => { onPermission(); render(); });
+    return el('p', { class: 'muted' }, 'With a foreman window open, that window tells you, as foreman, and a click opens the session; with none open, the system does. ',
+      'The window needs your permission, which also lets the app icon count the sessions waiting: ',
+      { granted: 'allowed.', denied: 'blocked, so the system tells you instead; allow notifications for this site in the browser to change it.', unsupported: 'this browser cannot show them, so the system does.' }[state]
+        ?? el('button', { type: 'button', class: 'btn sm', onclick: ask }, 'Allow'));
+  }
+
   const notificationsTab = () => panel('Notifications', null,
     check('System notification when a session waits for you, even with no page open', () => draft.notifications.system, (on) => { draft.notifications.system = on; }),
+    notificationPermission(),
     check('Sound in this page when a session waits for you or finishes a turn', () => draft.notifications.sound, (on) => { draft.notifications.sound = on; }),
     soundField('When a session waits for you', 'waitingSound'),
     soundField('When a session finishes a turn', 'doneSound'),

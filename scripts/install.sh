@@ -55,11 +55,21 @@ fi
 mkdir -p "$DIR"
 tar -xzf "$tmp/$name" -C "$DIR" --strip-components=1
 echo "foreman $("$DIR/foreman" version) is installed in $DIR."
+
+# Ready to use from here: its hooks in Claude Code's settings (the old file kept as settings.json.bak), and the server
+# running, with autostart where there is one so it also starts at every logon.
+"$DIR/foreman" install-hooks
+if [ "$os" = darwin ] || grep -qi microsoft /proc/version 2> /dev/null; then
+  "$DIR/foreman" install-autostart
+  [ "$os" = darwin ] || nohup "$DIR/foreman" start >> "$HOME/.foreman/server.out.log" 2>> "$HOME/.foreman/server.err.log" &
+else
+  nohup "$DIR/foreman" start >> "$HOME/.foreman/server.out.log" 2>> "$HOME/.foreman/server.err.log" &
+  echo "There is no autostart on Linux: run $DIR/foreman start after a restart, or add it to your session's startup."
+fi
+
 echo
-echo "Next:"
-echo "  $DIR/foreman install-hooks       # lets foreman see what Claude Code sessions do"
-echo "  $DIR/foreman start               # then open http://127.0.0.1:7430"
-[ "$os" = darwin ] && echo "  $DIR/foreman install-autostart   # start it at logon instead"
+echo "foreman is running at http://127.0.0.1:7430. Open it, and install it as an app from the browser to have it in a"
+echo "window of its own."
 case ":$PATH:" in
   *":$DIR:"*) ;;
   *) echo; echo "To type just foreman, add $DIR to your PATH." ;;
