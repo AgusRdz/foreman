@@ -71,7 +71,8 @@ test('there is a theme for light and one for dark, and the single name of older 
   assert.deepEqual(validateConfig({ theme: { mode: 'dark', dark: 'my-sea' } }).theme, { ...both, mode: 'dark', dark: 'my-sea' });
   assert.deepEqual(validateConfig({ theme: 'system' }).theme, both);
   assert.deepEqual(validateConfig({ theme: 'moonlit' }).theme, { ...both, mode: 'dark', dark: 'moonlit' });
-  assert.deepEqual(validateConfig({ theme: 'paper' }).theme, { ...both, mode: 'light', light: 'paper' });
+  assert.deepEqual(validateConfig({ theme: 'paper' }).theme, { ...both, mode: 'light', light: 'paper-white' });
+  assert.deepEqual(validateConfig({ theme: { mode: 'light', light: 'paper', dark: 'oled' } }).theme, { mode: 'light', light: 'paper-white', dark: 'oled' });
   bad({ theme: { mode: 'neon' } }, /theme\.mode/);
   bad({ theme: { dark: '../x' } }, /theme\.dark/);
   bad({ theme: 3 }, /theme/);

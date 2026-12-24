@@ -175,18 +175,23 @@ function validateAutoReview(raw = {}, actions) {
   };
 }
 
+// Paper was a light theme of foreman's own until Harmonia Paper White took its place; a config naming it gets that one.
+const RETIRED_THEMES = { paper: 'paper-white' };
+const current = (name) => RETIRED_THEMES[name] ?? name;
+
 // Before there was one theme for light and one for dark, theme was a single name; that still reads.
 function validateTheme(raw = {}) {
   if (typeof raw === 'string') {
-    if (LIGHT_THEMES.includes(raw)) return { mode: 'light', light: raw, dark: 'dark' };
-    if (DARK_THEMES.includes(raw)) return { mode: 'dark', light: 'light', dark: raw };
+    const name = current(raw);
+    if (LIGHT_THEMES.includes(name)) return { mode: 'light', light: name, dark: 'dark' };
+    if (DARK_THEMES.includes(name)) return { mode: 'dark', light: 'light', dark: name };
     return { mode: 'system', light: 'light', dark: 'dark' };
   }
   if (!isObject(raw)) throw fail('theme must be an object');
   const { mode = 'system', light = 'light', dark = 'dark' } = raw;
   if (!['system', 'light', 'dark'].includes(mode)) throw fail('theme.mode must be system, light or dark');
   for (const [side, name] of Object.entries({ light, dark })) if (typeof name !== 'string' || !THEME_NAME.test(name)) throw fail(`theme.${side} must be the name of a theme`);
-  return { mode, light, dark };
+  return { mode, light: current(light), dark: current(dark) };
 }
 
 function validateTerminal(raw = {}) {

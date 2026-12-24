@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const LIGHT_THEMES = ['light', 'paper', 'daybreak'];
-export const DARK_THEMES = ['dark', 'dusk', 'moonlit', 'aurora', 'noir'];
+export const LIGHT_THEMES = ['light', 'harmonia-light', 'daybreak', 'paper-white'];
+export const DARK_THEMES = ['dark', 'dusk', 'harmonia-dark', 'moonlit', 'aurora', 'noir', 'high-contrast', 'oled'];
 export const THEME_NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
 const BUILT_IN = new Set(['system', ...LIGHT_THEMES, ...DARK_THEMES]);

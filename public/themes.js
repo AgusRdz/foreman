@@ -1,5 +1,8 @@
-export const LIGHT = [['light', 'Light'], ['paper', 'Paper'], ['daybreak', 'Harmonia Daybreak']];
-export const DARK = [['dark', 'Dark'], ['dusk', 'Dusk'], ['moonlit', 'Harmonia Moonlit'], ['aurora', 'Harmonia Aurora'], ['noir', 'Harmonia Noir']];
+export const LIGHT = [['light', 'Light'], ['harmonia-light', 'Harmonia Light'], ['daybreak', 'Harmonia Daybreak'], ['paper-white', 'Harmonia Paper White']];
+export const DARK = [
+  ['dark', 'Dark'], ['dusk', 'Dusk'], ['harmonia-dark', 'Harmonia Dark'], ['moonlit', 'Harmonia Moonlit'], ['aurora', 'Harmonia Aurora'], ['noir', 'Harmonia Noir'],
+  ['high-contrast', 'Harmonia Dark High Contrast'], ['oled', 'Harmonia OLED True Black'],
+];
 
 // The theme to show now. One that is gone, broken or of the other kind falls back to the plain light or dark one.
 export function pickTheme({ mode, light, dark }, own, prefersDark) {

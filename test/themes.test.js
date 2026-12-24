@@ -8,7 +8,7 @@ const read = (name) => fs.readFileSync(new URL(`../public/${name}`, import.meta.
 const css = read('style.css');
 const template = read('theme-template.css').replace(':root {', ':root[data-theme="custom"] {');
 
-const PALETTE_BLOCK = /:root(?:\[data-theme="(\w+)"\])?\s*\{([^}]*)\}/g;
+const PALETTE_BLOCK = /:root(?:\[data-theme="([\w-]+)"\])?\s*\{([^}]*)\}/g;
 const palettes = [...`${css}${template}`.matchAll(PALETTE_BLOCK)].map(([, theme, body]) => ({ theme: theme ?? 'base', body }));
 const varsOf = (body) => Object.fromEntries([...body.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [name, value.trim()]));
 const LIGHT_DARK = /^light-dark\(\s*(#\w+|rgba?\([^)]*\))\s*,\s*(#\w+|rgba?\([^)]*\))\s*\)$/;
@@ -36,11 +36,12 @@ const mix = (fg, bg, share) => `#${channels(fg).map((c, i) => Math.round(c * sha
 
 // "light" and "dark" are one palette each; "system" shows either, so both must hold.
 const VARIANTS = [
-  ['system', 'light'], ['system', 'dark'], ['light', 'light'], ['dark', 'dark'], ['dusk', 'dark'], ['paper', 'light'],
-  ['moonlit', 'dark'], ['aurora', 'dark'], ['noir', 'dark'], ['daybreak', 'light'], ['custom', 'dark'],
+  ['system', 'light'], ['system', 'dark'], ['light', 'light'], ['dark', 'dark'], ['dusk', 'dark'], ['moonlit', 'dark'], ['aurora', 'dark'],
+  ['noir', 'dark'], ['daybreak', 'light'], ['harmonia-dark', 'dark'], ['harmonia-light', 'light'], ['high-contrast', 'dark'], ['oled', 'dark'],
+  ['paper-white', 'light'], ['custom', 'dark'],
 ];
 
-const WITH_ANSI = ['moonlit', 'aurora', 'noir', 'daybreak', 'custom'];
+const WITH_ANSI = ['moonlit', 'aurora', 'noir', 'daybreak', 'harmonia-dark', 'harmonia-light', 'high-contrast', 'oled', 'paper-white', 'custom'];
 const ANSI = ['black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white'];
 
 test('every built-in theme has a palette of its side in the stylesheet, and the page offers the same lists', () => {
@@ -51,9 +52,9 @@ test('every built-in theme has a palette of its side in the stylesheet, and the 
 });
 
 test('the theme shown is the one of the side in use, and a missing one or one of the other side gives way to the plain one', () => {
-  const theme = { mode: 'system', light: 'paper', dark: 'sea' };
+  const theme = { mode: 'system', light: 'paper-white', dark: 'sea' };
   const own = [{ id: 'sea', scheme: 'dark' }];
-  assert.equal(pickTheme(theme, own, false), 'paper');
+  assert.equal(pickTheme(theme, own, false), 'paper-white');
   assert.equal(pickTheme(theme, own, true), 'sea');
   assert.equal(pickTheme(theme, [], true), 'dark');
   assert.equal(pickTheme({ ...theme, mode: 'light', light: 'sea' }, own, true), 'light');
@@ -61,7 +62,7 @@ test('the theme shown is the one of the side in use, and a missing one or one of
 
 test('a theme with its own palette defines every color of the base one', () => {
   const base = Object.keys(varsOf(palettes.find((p) => p.theme === 'base').body)).filter((n) => n.startsWith('--'));
-  for (const id of ['dusk', 'paper', ...WITH_ANSI]) {
+  for (const id of ['dusk', ...WITH_ANSI]) {
     const own = varsOf(palettes.find((p) => p.theme === id).body);
     assert.deepEqual(base.filter((n) => !(n in own)), [], id);
   }

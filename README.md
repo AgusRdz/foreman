@@ -210,9 +210,11 @@ changed elsewhere asks you to reload first.
   how many rounds per pull request, whether to review again when the author pushes after your review, pause above a 5-hour or
   7-day usage percentage, and optional active hours by weekday. A head already reviewed is written to
   `~/.foreman/auto-review.json` and never launched twice.
-- **Appearance**: light, dark or following the system, with one theme for each side: Light, Paper or Harmonia Daybreak; Dark,
-  Dusk or Harmonia Moonlit, Aurora or Noir (from [Harmonia](https://github.com/AgusRdz/harmonia-terminal)); or [your
-  own](#custom-themes). It applies at once, terminal included; Save keeps it.
+- **Appearance**: light, dark or following the system, with one theme for each side: Light, or Harmonia Light, Daybreak
+  or Paper White; Dark, Dusk, or Harmonia Dark, Moonlit, Aurora, Noir, Dark High Contrast or OLED True Black; or [your
+  own](#custom-themes). The Harmonia ones come from [harmonia-terminal](https://github.com/AgusRdz/harmonia-terminal),
+  ANSI colors included, and every theme keeps text, buttons, pills and the terminal at 4.5:1 or more. It applies at once,
+  terminal included; Save keeps it. A config that names Paper, a theme foreman had before, gets Paper White.
 - **Sessions**: the terminal's font, size and line height, whether sessions started outside foreman are listed, and how
   many sessions one desktop holds. **Quit foreman** stops the server from the page: closing the window does not, and leaves
   your sessions and their notifications going. **Quit and end every session** also stops the pty-host, after asking;

@@ -244,14 +244,14 @@ test('GET /themes.css carries the usable themes under their names, and /api/them
   fs.mkdirSync(dir);
   fs.writeFileSync(path.join(dir, 'sea.css'), '/* :root { x } */ :root { color-scheme: dark; --bg: #012; }');
   fs.writeFileSync(path.join(dir, 'plain.css'), ':root { --bg: #012; }');
-  fs.writeFileSync(path.join(dir, 'paper.css'), ':root { color-scheme: light; }');
+  fs.writeFileSync(path.join(dir, 'oled.css'), ':root { color-scheme: dark; }');
   const after = await css();
   const listed = await (await s.call('GET', '/api/themes')).json();
   s.stop();
   assert.equal(before, '');
   assert.equal(after, ':root[data-theme="sea"] { color-scheme: dark; --bg: #012; }\n');
   assert.equal(listed.folder, dir);
-  assert.deepEqual(listed.themes.map((t) => [t.id, t.scheme ?? t.problem.slice(0, 20)]), [['paper', 'its name is that of '], ['plain', 'it needs "color-sche'], ['sea', 'dark']]);
+  assert.deepEqual(listed.themes.map((t) => [t.id, t.scheme ?? t.problem.slice(0, 20)]), [['oled', 'its name is that of '], ['plain', 'it needs "color-sche'], ['sea', 'dark']]);
 });
 
 test('GET /api/config returns the config with its version, and a problem when the file was unusable', async () => {
