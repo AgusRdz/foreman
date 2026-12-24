@@ -29,6 +29,9 @@ function appliesLabel(appliesTo) {
   return [...bySource].map(([source, whats]) => `${source}: ${whats.join(', ')}`).join('; ');
 }
 
+// The skill a prompt such as "/review-pr {url}" runs, by its name.
+const skillOf = (prompt) => /^\/([a-z0-9][a-z0-9-]*)(?:\s|$)/.exec(prompt ?? '')?.[1] ?? null;
+
 // A prompt box as tall as its text, up to the most the stylesheet allows.
 const fitHeight = (box) => { box.style.height = 'auto'; box.style.height = `${box.scrollHeight + 2}px`; };
 
@@ -181,6 +184,7 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
       requestAnimationFrame(() => fitHeight(box));
       return box;
     })(), PLACEHOLDER_HELP),
+    skillOf(a.prompt) && skillLine(skillOf(a.prompt)),
     el('fieldset', {},
       el('legend', {}, 'Applies to'),
       KINDS.map(([kind, label]) => check(label, () => a.appliesTo.includes(kind), (on) => {
@@ -191,6 +195,18 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
     el('p', { class: 'muted' }, 'Default leaves each to Claude Code. dontAsk denies what is not already allowed instead of asking, which suits schedules and auto-review.'),
     check('Isolated: run in its own git worktree', () => a.isolated, (on) => { a.isolated = on; }),
     el('button', { type: 'button', class: 'btn sm', onclick: () => { editingAction = null; render(); } }, 'Done editing'));
+
+  const openSkill = (name) => api('POST', '/api/skill/open', { name }).catch((err) => say(err.message, 'error'));
+
+  // Where the skill an action runs lives, filled in once the server has looked, with a button to edit it.
+  function skillLine(name) {
+    const where = el('span', { class: 'muted' }, `Runs the skill /${name}.`);
+    api('GET', `/api/skill?name=${encodeURIComponent(name)}`).then(({ file, exists }) => {
+      where.textContent = exists ? `Runs the skill /${name}, in ${file}.` : `Runs /${name}, which is not in ${file}: a skill of a plugin or of the repository, or one still to write.`;
+      if (exists) where.after(el('button', { type: 'button', class: 'btn sm', onclick: () => openSkill(name) }, 'Open skill'));
+    }).catch(() => {});
+    return el('div', { class: 'row skill-line' }, where);
+  }
 
   function moveAction(i, step) {
     draft.actions.splice(i + step, 0, ...draft.actions.splice(i, 1));
@@ -209,6 +225,7 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
           el('td', { class: 'end' },
             el('button', { type: 'button', class: 'btn ghost sm', disabled: i === 0, title: 'Move up', 'aria-label': `Move up: ${a.label}`, onclick: () => moveAction(i, -1) }, '\u2191'),
             el('button', { type: 'button', class: 'btn ghost sm', disabled: i === draft.actions.length - 1, title: 'Move down', 'aria-label': `Move down: ${a.label}`, onclick: () => moveAction(i, 1) }, '\u2193'),
+            skillOf(a.prompt) && el('button', { type: 'button', class: 'btn ghost sm', title: `Open the skill /${skillOf(a.prompt)} in your editor`, onclick: () => openSkill(skillOf(a.prompt)) }, 'Open skill'),
             el('button', { type: 'button', class: 'btn ghost sm', onclick: () => { editingAction = editingAction === i ? null : i; render(); } }, editingAction === i ? 'Close' : 'Edit'),
             el('button', { type: 'button', class: 'btn ghost sm', onclick: () => { draft.actions.splice(i, 1); editingAction = null; render(); } }, 'Delete'))),
         ...(editingAction === i ? [el('tr', {}, el('td', { colSpan: 5 }, actionEditor(a)))] : []),

@@ -28,6 +28,7 @@ import { resolveExecutable } from './resolve.js';
 import { createScheduler } from './schedules.js';
 import { screenLocked } from './screen.js';
 import { createSessionManager } from './sessions.js';
+import { createSkills } from './skills.js';
 import { createTokenMeter } from './tokens.js';
 import { createUsageReader } from './usage.js';
 import { createWorktreeCleanup } from './worktree-cleanup.js';
@@ -131,7 +132,7 @@ const link = createHostLink({
 });
 const updates = createUpdateWatch({ current: version, binary: isBinary, manager: packageManager, exe: process.execPath, home, enabled: () => currentConfig().updates.check });
 updates.start();
-app = createApp({ manager, changes, worktrees, favorites: createFavorites(path.join(home, 'favorite-repos.json')), configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks: () => hooksFacts(settingsFile, hookSignature), installHooks: () => installHooksFile(settingsFile, hookCommand(hookEntry)), openHost: link.open, publicDir, vendor, home, updates, onQuit: () => shutdown() });
+app = createApp({ manager, changes, worktrees, skills: createSkills({ dir: path.join(os.homedir(), '.claude', 'skills') }), favorites: createFavorites(path.join(home, 'favorite-repos.json')), configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks: () => hooksFacts(settingsFile, hookSignature), installHooks: () => installHooksFile(settingsFile, hookCommand(hookEntry)), openHost: link.open, publicDir, vendor, home, updates, onQuit: () => shutdown() });
 
 // A foreman already on the port is not a failure: autostart restarts a server that fails, and would keep trying.
 app.server.on('error', async (err) => {

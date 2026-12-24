@@ -612,3 +612,13 @@ test('Install hooks writes them as the command does and answers with their state
   assert.equal((await refused.json()).error, 'settings.json is not valid JSON');
   broken.stop();
 });
+
+test('the skill an action runs is looked up and opened through the server', async () => {
+  const opened = [];
+  const skills = { find: (name) => ({ name, file: `/h/.claude/skills/${name}/SKILL.md`, exists: name === 'deliver' }), open: (name) => { opened.push(name); return { name }; } };
+  const s = await start({ skills });
+  assert.deepEqual(await (await s.call('GET', '/api/skill?name=deliver')).json(), { name: 'deliver', file: '/h/.claude/skills/deliver/SKILL.md', exists: true });
+  assert.equal((await s.call('POST', '/api/skill/open', { body: JSON.stringify({ name: 'deliver' }) })).status, 200);
+  assert.deepEqual(opened, ['deliver']);
+  s.stop();
+});

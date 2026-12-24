@@ -58,7 +58,7 @@ function sendFile(res, file) {
   });
 }
 
-export function createApp({ manager, changes, worktrees, favorites, configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks, installHooks, openHost, publicDir, vendor, home, onQuit = () => {}, updates = null, fonts = { installed: installedFamilies, install: installFont }, bodyLimit = 64 * 1024, imageLimit = 15 * 1024 * 1024 }) {
+export function createApp({ manager, changes, worktrees, skills, favorites, configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks, installHooks, openHost, publicDir, vendor, home, onQuit = () => {}, updates = null, fonts = { installed: installedFamilies, install: installFont }, bodyLimit = 64 * 1024, imageLimit = 15 * 1024 * 1024 }) {
   const server = http.createServer();
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4 * INPUT_MAX });
   const themesDir = path.join(home, 'themes');
@@ -112,6 +112,7 @@ export function createApp({ manager, changes, worktrees, favorites, configStore,
       if (pathname === '/api/config') return sendJson(res, 200, configView(configStore.read()));
       if (pathname === '/api/repos') return sendJson(res, 200, await repoList(url.searchParams.has('refresh')));
       if (pathname === '/api/worktrees') return sendJson(res, 200, await worktrees.list());
+      if (pathname === '/api/skill') return sendJson(res, 200, skills.find(url.searchParams.get('name')));
       if (pathname === '/api/folders') return sendJson(res, 200, await listFolders(url.searchParams.get('path') ?? ''));
       if (pathname === '/api/inbox') return sendJson(res, 200, inbox.snapshot());
       if (pathname === '/api/schedules') return sendJson(res, 200, scheduler.list());
@@ -152,6 +153,7 @@ export function createApp({ manager, changes, worktrees, favorites, configStore,
       favorites.set(repo, favorite === true);
       return sendJson(res, 200, { ok: true });
     }
+    if (pathname === '/api/skill/open') return sendJson(res, 200, skills.open((await jsonBody(req)).name));
     if (pathname === '/api/hooks/install') {
       try {
         installHooks();

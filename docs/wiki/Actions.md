@@ -17,6 +17,13 @@ A prompt may use:
 An action with no placeholders, or with only `{key}`, can also start from New session and from a
 [schedule](Schedules.md); one with `{key}` asks for the number.
 
+### A skill as the prompt
+
+A prompt can be a slash command, such as `/review-pr {url}`: the session then starts by running that Claude Code skill
+with the link as its arguments. A skill has no length limit, can carry files of its own, and works in any terminal too.
+When it lives in `~/.claude/skills`, the action's row and its editor have **Open skill**, which opens its `SKILL.md` in
+the editor your system gives text files. A skill of a plugin or of the repository runs the same, without the button.
+
 ## Options
 
 - **Applies to**: the inbox lists the action appears on: GitHub or GitLab, review requested, mine or assigned issues.

@@ -325,6 +325,7 @@ table.grid .end { text-align: right; white-space: nowrap; }
 .row.add:has(> .field) > .btn { font-size: 12px; }
 .field { display: block; margin-bottom: 10px; color: var(--muted); font-size: 12px; }
 .field input, .field textarea, .field select { display: block; width: 100%; margin-top: 4px; }
+.skill-line { align-items: center; margin-top: -4px; font-size: 12px; }
 .field textarea.prompt { resize: none; min-height: 7.5em; max-height: 60vh; overflow-y: auto; line-height: 1.5; }
 .field small { display: block; margin-top: 2px; }
 .field .lbl { display: block; margin-bottom: 6px; font-size: 12px; font-weight: 600; }
