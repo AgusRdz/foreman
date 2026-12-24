@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { gridOf, nextDeskName, normalizeDesks } from '../public/desk.js';
+import { gridOf, nextDeskName, normalizeDesks, withoutEmptied } from '../public/desk.js';
 
 test('what a browser kept is made whole: one desktop at least, named, sixteen sessions each at most, and a current one', () => {
   assert.deepEqual(normalizeDesks(null), { desks: [{ id: 'd1', name: 'Desktop 1', ids: [] }], current: 'd1' });
@@ -16,16 +16,17 @@ test('what a browser kept is made whole: one desktop at least, named, sixteen se
       null,
     ],
   });
-  assert.deepEqual(kept.desks.map((d) => [d.id, d.name, d.ids.length]), [['a', 'Backend', 2], ['b', 'Desktop 1', 0], ['c', 'Big', 16]]);
+  assert.deepEqual(kept.desks.map((d) => [d.id, d.name, d.ids.length]), [['a', 'Backend', 2], ['c', 'Big', 16]], 'the empty one is dropped');
   assert.equal(kept.current, 'a');
-  assert.equal(normalizeDesks({ current: 'b', desks: kept.desks }).current, 'b');
-  assert.equal(normalizeDesks({ desks: Array.from({ length: 12 }, (_, i) => ({ id: `d${i}` })) }).desks.length, 9);
+  assert.equal(normalizeDesks({ current: 'c', desks: kept.desks }).current, 'c');
+  assert.equal(normalizeDesks({ desks: Array.from({ length: 12 }, (_, i) => ({ id: `d${i}`, ids: [`s${i}`] })) }).desks.length, 9);
+  assert.deepEqual(normalizeDesks({ current: 'y', desks: [{ id: 'x', name: 'Desktop 1' }, { id: 'y', name: 'Desktop 2' }] }), { desks: [{ id: 'x', name: 'Desktop 1', ids: [] }], current: 'x' }, 'all empty: the first stays');
   assert.equal(normalizeDesks({ desks: [{ id: 'a', name: 'x'.repeat(50) }] }).desks[0].name.length, 40);
 });
 
 test('the first desktop, once called "Desktop", is numbered like the others unless that name is taken', () => {
-  assert.deepEqual(normalizeDesks({ desks: [{ id: 'a', name: 'Desktop' }, { id: 'b', name: 'Desktop 2' }] }).desks.map((d) => d.name), ['Desktop 1', 'Desktop 2']);
-  assert.deepEqual(normalizeDesks({ desks: [{ id: 'a', name: 'Desktop' }, { id: 'b', name: 'Desktop 1' }] }).desks.map((d) => d.name), ['Desktop', 'Desktop 1']);
+  assert.deepEqual(normalizeDesks({ desks: [{ id: 'a', name: 'Desktop', ids: ['s'] }, { id: 'b', name: 'Desktop 2', ids: ['t'] }] }).desks.map((d) => d.name), ['Desktop 1', 'Desktop 2']);
+  assert.deepEqual(normalizeDesks({ desks: [{ id: 'a', name: 'Desktop', ids: ['s'] }, { id: 'b', name: 'Desktop 1', ids: ['t'] }] }).desks.map((d) => d.name), ['Desktop', 'Desktop 1']);
 });
 
 test('a new desktop takes the lowest "Desktop N" not in use, from 1', () => {
@@ -38,4 +39,11 @@ test('a new desktop takes the lowest "Desktop N" not in use, from 1', () => {
 test('tiles fill the desktop: one alone, two side by side, then as square a grid as fits', () => {
   const shape = (n) => { const { columns, rows } = gridOf(n); return `${columns}x${rows}`; };
   assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 16].map(shape), ['1x1', '1x1', '2x1', '2x2', '2x2', '3x2', '3x2', '3x3', '3x3', '4x3', '4x4']);
+});
+
+test('a desktop whose last session was dismissed closes, one created empty stays, and one desktop always does', () => {
+  const desks = [{ id: 'a', name: 'One', ids: ['s1'] }, { id: 'b', name: 'Two', ids: ['s2', 's3'] }, { id: 'c', name: 'New', ids: [] }];
+  assert.deepEqual(withoutEmptied(desks, new Set(['s2', 's3'])).map((d) => [d.id, d.ids]), [['b', ['s2', 's3']], ['c', []]]);
+  assert.deepEqual(withoutEmptied(desks, new Set(['s1', 's3'])).map((d) => [d.id, d.ids]), [['a', ['s1']], ['b', ['s3']], ['c', []]]);
+  assert.deepEqual(withoutEmptied(desks.slice(0, 2), new Set()), [{ id: 'a', name: 'One', ids: [] }]);
 });

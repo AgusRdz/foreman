@@ -10,16 +10,24 @@ const NAME_MAX = 40;
 
 const cleanName = (name) => (typeof name === 'string' ? name.trim().slice(0, NAME_MAX) : '');
 
-// What this browser kept, made whole: one to nine desktops, each named, and one current. "Desktop" was the first one's
-// name before desktops were numbered from 1.
+// What this browser kept, made whole: one to nine desktops, each named, and one current. An empty desktop does not
+// outlive the page unless it is the only one. "Desktop" was the first one's name before desktops were numbered from 1.
 export function normalizeDesks(value) {
-  const desks = (Array.isArray(value?.desks) ? value.desks : [])
+  const all = (Array.isArray(value?.desks) ? value.desks : [])
     .filter((d) => typeof d?.id === 'string')
     .slice(0, DESKS_MAX)
     .map((d) => ({ id: d.id, name: cleanName(d.name) || 'Desktop', ids: [...new Set(Array.isArray(d.ids) ? d.ids.filter((x) => typeof x === 'string') : [])].slice(0, DESK_CEILING) }));
+  const filled = all.filter((d) => d.ids.length);
+  const desks = filled.length ? filled : all.slice(0, 1);
   for (const desk of desks) if (desk.name === 'Desktop' && !desks.some((d) => d.name === 'Desktop 1')) desk.name = 'Desktop 1';
   if (!desks.length) desks.push({ id: 'd1', name: 'Desktop 1', ids: [] });
   return { desks, current: desks.some((d) => d.id === value?.current) ? value.current : desks[0].id };
+}
+
+// The desktops left after sessions were dismissed: one that lost its last session closes, and one desktop always stays.
+export function withoutEmptied(desks, known) {
+  const kept = desks.map((d) => ({ ...d, ids: d.ids.filter((id) => known.has(id)) })).filter((d, i) => d.ids.length || !desks[i].ids.length);
+  return kept.length ? kept : [{ ...desks[0], ids: [] }];
 }
 
 // "Desktop 1" and on, the lowest number not taken.
@@ -269,11 +277,15 @@ export function createDesk(root, { send, onOpen, onFocus, onError, limit }) {
     create,
     close,
     rename: () => { if (shown) startRename(state.current); },
-    // Sessions that were dismissed leave every desktop.
+    // Sessions that were dismissed leave every desktop, and a desktop they leave empty closes.
     keepOnly(sessions) {
       const known = new Set(sessions.map((s) => s.id));
       if (!state.desks.some((d) => d.ids.some((id) => !known.has(id)))) return;
-      for (const desk of state.desks) desk.ids = desk.ids.filter((id) => known.has(id));
+      state.desks = withoutEmptied(state.desks, known);
+      if (!state.desks.some((d) => d.id === state.current)) {
+        state.current = state.desks[0].id;
+        focused = null;
+      }
       save();
       draw();
     },
