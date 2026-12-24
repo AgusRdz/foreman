@@ -293,9 +293,9 @@ body.sidebar-collapsed .session.selected .rail-pos { color: var(--text); }
 .changes h2 { margin: 14px 0 6px; font-size: 13px; }
 .commit { display: flex; gap: 10px; padding: 3px 10px; }
 .commit .subject { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.changed { display: flex; align-items: center; gap: 10px; width: 100%; padding: 5px 10px; text-align: left; border: 0; border-left: 2px solid transparent; border-radius: 0; background: transparent; }
+.changed { display: flex; align-items: center; gap: 10px; width: 100%; padding: 5px 10px; text-align: left; border: 0; border-radius: 6px; background: transparent; }
 .changed:hover, .changed.chosen { background: var(--selected); }
-.changed.chosen { border-left-color: var(--accent); }
+.changed.chosen .path { font-weight: 600; }
 .changed .path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .changed .counts { white-space: nowrap; font-size: 12px; }
 .added { color: var(--ok); } .removed { color: var(--bad); }
@@ -361,7 +361,7 @@ dialog::backdrop { background: var(--scrim); }
 .repo-list.folders { height: 320px; max-height: 45vh; }
 .folder-up { margin: 8px 0; }
 .repo-list .note { margin: 0; padding: 8px 10px; }
-.repo-row { display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 6px 10px; text-align: left; border: 0; border-left: 2px solid transparent; border-radius: 0; background: transparent; }
+.repo-row { display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 6px 10px; text-align: left; border: 0; border-radius: 6px; background: transparent; }
 .repo-line { display: flex; align-items: center; }
 .repo-line.at { background: var(--selected); }
 .repo-line .repo-row { flex: 1; min-width: 0; }
@@ -371,14 +371,15 @@ dialog::backdrop { background: var(--scrim); }
 .here { display: flex; flex-direction: column; gap: 4px; margin-top: 14px; }
 .here-row { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 .here-row .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.repo-row.chosen { background: var(--selected); border-left-color: var(--accent); }
+.repo-row.chosen { background: var(--selected); }
+.repo-row.chosen .name { font-weight: 600; }
 .repo-row .name { flex: none; }
 .repo-row .path { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: 12px; }
 .chosen-repo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin-top: 10px; padding: 8px 10px; border: 1px solid var(--accent); border-radius: 8px; background: var(--selected); }
 .chosen-repo .lbl { margin: 0; }
 .chosen-repo .path { color: var(--muted); font-size: 12px; word-break: break-all; }
 .chosen-repo.empty { border-style: dashed; border-color: var(--line); background: transparent; color: var(--muted); }
-.note { margin: 6px 0 0; padding: 4px 10px; border-left: 3px solid var(--line); color: var(--muted); font-size: 12px; }
+.note { margin: 6px 0 0; padding: 4px 0; color: var(--muted); font-size: 12px; }
 .preview { padding: 10px 12px; overflow-wrap: anywhere; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
 .modal .error { margin-top: 12px; padding: 4px 10px; border-radius: 6px; background: color-mix(in srgb, var(--waiting) 18%, transparent); color: var(--waiting); }
 .modal footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
@@ -402,7 +403,7 @@ kbd { padding: 0 5px; border: 1px solid var(--line); border-radius: 4px; font-si
 
 /* ---- toasts ---- */
 #toasts { position: fixed; right: 16px; bottom: 16px; z-index: 10; display: flex; flex-direction: column; gap: 8px; width: min(360px, 90vw); }
-.toast { padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 8px; box-shadow: 0 4px 14px var(--shadow); }
+.toast { padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 14px var(--shadow); }
 .toast a { display: inline-block; margin-top: 4px; color: var(--accent); }
 
 /* ---- foreman not running ---- */
@@ -438,4 +439,4 @@ kbd { padding: 0 5px; border: 1px solid var(--line); border-radius: 4px; font-si
 .comfort-calibrate { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
 .comfort-calibrate input[type="range"] { width: min(100%, 520px); }
 .comfort-card { border: 2px dashed var(--accent); border-radius: 10px; background: color-mix(in srgb, var(--accent) 8%, transparent); }
-.comfort-advice { border-left: 3px solid var(--accent); padding: 4px 10px; margin: 6px 0; }
+.comfort-advice { margin: 6px 0; }
