@@ -7,8 +7,11 @@ const CI_WAIT_MS = 90 * 60_000;
 const OUTSIDE_HOURS = 'outside active hours';
 
 const keyOf = (item) => `${item.source}:${item.remote}#${item.key}`;
-// A session that answered and is waiting for input has done its review, even though it is still open.
-const isFinished = (session) => !session || session.state === 'ended' || (session.state === 'idle' && Boolean(session.lastAnsweredAt));
+// A session that answered and is waiting for input has done its review, even though it is still open, and one I interrupted
+// is mine to go on with. One an API error stopped is not finished: freeing its place would send the next pull request into
+// the same error, a usage limit for one, and write each of them down as reviewed.
+const isFinished = (session) => !session || session.state === 'ended' || (session.state === 'idle' && (Boolean(session.lastAnsweredAt) || session.stopped?.why === 'interrupted'));
+const isFailed = (session) => !isFinished(session) && session.state === 'idle' && Boolean(session.stopped);
 
 function load(file) {
   try {
@@ -37,14 +40,17 @@ export function createAutoReview({ getConfig, getItems, getSessions, launch, usa
     fs.renameSync(tmp, ledgerFile);
   }
 
-  function liveCount() {
+  function count(test) {
     const byId = new Map(getSessions().map((s) => [s.id, s]));
-    return Object.values(ledger).filter((e) => e.sessionId && !isFinished(byId.get(e.sessionId))).length;
+    return Object.values(ledger).filter((e) => e.sessionId && test(byId.get(e.sessionId))).length;
   }
+  const liveCount = () => count((s) => !isFinished(s));
 
   function status() {
     const { enabled, maxParallel } = getConfig().autoReview;
-    return { enabled, running: liveCount(), maxParallel, paused };
+    const running = liveCount();
+    const failures = running >= maxParallel ? count(isFailed) : 0;
+    return { enabled, running, maxParallel, paused: paused ?? (failures ? `${failures === 1 ? 'a review' : `${failures} reviews`} stopped on an error` : null) };
   }
 
   // Gates 2 to 4. Seeing a head with running CI for the first time starts its wait.

@@ -263,3 +263,15 @@ test('active hours: listed days only, the window may wrap midnight, and none mea
   assert.equal(withinActiveHours(night, at('2026-12-25T05:00:00')), false);
   assert.equal(withinActiveHours({ days: [7], start: '00:00', end: '23:59' }, at('2026-12-27T12:00:00')), true);
 });
+
+test('an interrupted review gives its place to the next one; one an API error stopped keeps it, and the status says why', async () => {
+  const ledger = { x: { reviewedShas: ['a'], rounds: 1, sessionId: 'a' } };
+  const stopped = (why) => [{ id: 'a', state: 'idle', stopped: { why, at: 'then' } }];
+  const interrupted = setup({ ledger, config: { maxParallel: 1 }, sessions: stopped('interrupted') });
+  await interrupted.auto.evaluate();
+  assert.equal(interrupted.state.launches.length, 1);
+  const failed = setup({ ledger, config: { maxParallel: 1 }, sessions: stopped('rate_limit') });
+  await failed.auto.evaluate();
+  assert.equal(failed.state.launches.length, 0);
+  assert.deepEqual(failed.auto.status(), { enabled: true, running: 1, maxParallel: 1, paused: 'a review stopped on an error' });
+});

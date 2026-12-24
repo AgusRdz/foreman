@@ -104,3 +104,24 @@ test('a Stop that leaves background work running keeps working, with how many', 
 test('a message Claude Code submits by itself is not my last prompt', () => {
   assert.deepEqual(apply(s('idle'), 'UserPromptSubmit', { prompt: '<task-notification>done</task-notification>' }), { state: 'working', waitingSince: null });
 });
+
+test('an interrupted turn is idle and says so, also from a permission prompt, and is not an answer', () => {
+  const stopped = { state: 'idle', waitingSince: null, background: 0, stopped: { why: 'interrupted', at: iso(T0) } };
+  assert.deepEqual(apply(s('working'), 'Interrupt'), stopped);
+  assert.deepEqual(apply(s('waiting', { waitingSince: iso(T0) }), 'Interrupt'), stopped);
+  assert.equal(apply(s('ended'), 'Interrupt'), null);
+});
+
+test('a turn an API error ended is idle with the kind of error, and one not known is unknown', () => {
+  assert.deepEqual(apply(s('working'), 'StopFailure', { error: 'rate_limit' }).stopped, { why: 'rate_limit', at: iso(T0) });
+  assert.equal(apply(s('working'), 'StopFailure', { error: 'rate_limit' }).state, 'idle');
+  for (const error of ['made_up', 'interrupted', undefined, {}]) assert.equal(apply(s('working'), 'StopFailure', { error }).stopped.why, 'unknown');
+});
+
+test('why a turn stopped short is forgotten once the session works again, and not before', () => {
+  const stopped = s('idle', { stopped: { why: 'interrupted', at: iso(T0) } });
+  assert.deepEqual(apply(stopped, 'UserPromptSubmit', { prompt: 'go on' }), { state: 'working', waitingSince: null, lastPrompt: 'go on', stopped: null });
+  assert.equal(apply(stopped, 'PreToolUse').stopped, null);
+  assert.equal(apply(stopped, 'Notification', { notificationType: 'idle_prompt' }), null);
+  assert.deepEqual(apply(stopped, 'SessionStart', { cwd: '/w' }), { actualCwd: '/w' });
+});

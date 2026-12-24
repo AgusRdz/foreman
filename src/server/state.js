@@ -8,6 +8,12 @@ const WAITING_NOTIFICATIONS = new Set(['permission_prompt', 'elicitation_dialog'
 const ASKS_MAX = 200;
 const oneLine = (text) => (typeof text === 'string' ? text.replace(/[\s\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, ASKS_MAX) : '');
 
+// The kinds of API error Claude Code tells apart; any other counts as unknown.
+const ERRORS = new Set([
+  'rate_limit', 'authentication_failed', 'oauth_org_not_allowed', 'account_on_hold', 'billing_error', 'invalid_request', 'model_not_found', 'server_error',
+  'max_output_tokens', 'cloud_credential_error',
+]);
+
 const toWorking = { state: 'working', waitingSince: null };
 
 // Claude reports where it runs (a worktree session lives under the repo) and where its transcript is; a record that does
@@ -20,8 +26,13 @@ function locationOf(session, { cwd, transcriptPath }) {
 }
 
 // Returns the fields to change, or null when the event changes nothing. idle_prompt is a reminder that a finished turn
-// is still unanswered, and Stop already made it idle.
-export function applyHookEvent(session, { event, notificationType, cwd, transcriptPath, prompt, message, background }, now) {
+// is still unanswered, and Stop already made it idle. Why a turn stopped short holds until the state changes again.
+export function applyHookEvent(session, event, now) {
+  const fields = transition(session, event, now);
+  return session.stopped && fields?.state && !fields.stopped ? { ...fields, stopped: null } : fields;
+}
+
+function transition(session, { event, notificationType, cwd, transcriptPath, prompt, message, background, error }, now) {
   const { state } = session;
   if (state === 'ended') return null;
   switch (event) {
@@ -50,6 +61,12 @@ export function applyHookEvent(session, { event, notificationType, cwd, transcri
     case 'Stop':
       if (background > 0) return { ...toWorking, background };
       return { state: 'idle', waitingSince: null, background: 0, lastAnsweredAt: new Date(now).toISOString() };
+    // Neither an interrupted turn nor one an API error ended fires Stop. They answered nothing, so lastAnsweredAt stays.
+    case 'Interrupt':
+    case 'StopFailure': {
+      const why = event === 'Interrupt' ? 'interrupted' : ERRORS.has(error) ? error : 'unknown';
+      return { state: 'idle', waitingSince: null, background: 0, stopped: { why, at: new Date(now).toISOString() } };
+    }
     case 'SessionEnd':
       return { state: 'ended', waitingSince: null, endedAt: new Date(now).toISOString() };
     default:

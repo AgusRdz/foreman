@@ -12,8 +12,8 @@ anything about you or your work. Everything else goes through your own `gh` and 
 
 ## The hooks
 
-`foreman install-hooks` adds one foreman entry for each of eight events (session start and end, prompt submit, tool use,
-notification, stop) to `~/.claude/settings.json`. It leaves every other hook and setting as it was, keeps a `.bak` copy,
+`foreman install-hooks` adds one foreman entry for each of ten events (session start and end, prompt submit, tool use,
+notification, and a turn that stops, fails or is interrupted) to `~/.claude/settings.json`. It leaves every other hook and setting as it was, keeps a `.bak` copy,
 and running it again, from a moved checkout or from a release after a checkout, replaces only foreman's own entries.
 Tool-use hooks run in the background, so they never slow a tool call.
 
@@ -25,7 +25,7 @@ the normal case. It talks only to `127.0.0.1`, and sends:
   directory each time
 - on prompt submit, the first 300 characters of the prompt
 - on a notification, the first 200 characters of its message
-- when a turn ends, how many subagents and shells still run
+- when a turn ends, how many subagents and shells still run, or the kind of API error that ended it, never its text
 - after a tool, the path of an edited file, the name of a skill, or that a command was a commit or a test run and whether
   it passed: never a command's text, a file's content or any other tool input
 

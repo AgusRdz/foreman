@@ -79,7 +79,7 @@ function workspaceOf(s) {
 const isLive = (s) => s.state !== 'ended';
 const samePath = (a, b) => (process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b);
 
-const withoutEnd = ({ endedAt, exitCode, waitingSince, parked, background, ...rest }) => rest;
+const withoutEnd = ({ endedAt, exitCode, waitingSince, parked, background, stopped, ...rest }) => rest;
 
 export function createSessionManager({ registry, getHost, getConfig, port, env, resolveClaude, newId, now, onChange, onWaiting = () => {}, running = async () => null }) {
   // Sessions started outside foreman, known only by their hooks and only while they live.

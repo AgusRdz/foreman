@@ -135,14 +135,23 @@ export function nextWaiting(sessions, selectedId) {
 }
 
 // The server stamps a time only on some transitions, so the latest of those stands in for "last activity".
-export const lastActivityAt = (s) => [s.createdAt, s.lastAnsweredAt, s.waitingSince, s.endedAt].filter(Boolean).sort().at(-1);
+export const lastActivityAt = (s) => [s.createdAt, s.lastAnsweredAt, s.waitingSince, s.stopped?.at, s.endedAt].filter(Boolean).sort().at(-1);
 
 export const stateCounts = (sessions) => ({
   waiting: sessions.filter((s) => s.state === 'waiting' && !s.parked).length,
   working: sessions.filter((s) => s.state === 'working' && !s.parked).length,
 });
 
-export const stateLabel = (s) => (s.state === 'working' && s.background ? `working, ${s.background} in background` : s.state);
+const STOPPED = {
+  interrupted: 'interrupted', rate_limit: 'usage or rate limit reached', authentication_failed: 'not logged in', oauth_org_not_allowed: 'organization not allowed',
+  account_on_hold: 'account on hold', billing_error: 'billing problem', invalid_request: 'request refused', model_not_found: 'model not found',
+  server_error: 'server error', max_output_tokens: 'answer too long', cloud_credential_error: 'cloud credentials problem',
+};
+
+export function stateLabel(s) {
+  if (s.state === 'working' && s.background) return `working, ${s.background} in background`;
+  return s.state === 'idle' && s.stopped ? `idle, ${STOPPED[s.stopped.why] ?? 'API error'}` : s.state;
+}
 
 const DAY_MS = 86_400_000;
 
@@ -324,12 +333,12 @@ export function rankItems(items, typed) {
 // ---- sounds ------------------------------------------------------------------------------------------------------
 
 // What to play for the step from one session list to the next: a new wait wins over a finished turn, and a session
-// seen for the first time is silent.
+// seen for the first time, or a turn I interrupted, is silent.
 export function soundEvent(before, after) {
   const old = new Map(before.map((s) => [s.id, s]));
   const known = after.filter((s) => old.has(s.id));
   if (known.some((s) => s.state === 'waiting' && s.waitingSince !== old.get(s.id).waitingSince)) return 'waiting';
-  return known.some((s) => s.state === 'idle' && old.get(s.id).state === 'working') ? 'done' : null;
+  return known.some((s) => s.state === 'idle' && s.stopped?.why !== 'interrupted' && old.get(s.id).state === 'working') ? 'done' : null;
 }
 
 // ---- schedules ---------------------------------------------------------------------------------------------------

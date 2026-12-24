@@ -19,5 +19,9 @@ requested.
 | Pause above a 5-hour or a 7-day usage percentage | none |
 | Active hours by weekday | always |
 
+A review you interrupt gives its place to the next one. One that an API error stopped, such as a usage limit, keeps its
+place, so the next pull requests do not run into the same error; when no place is left, the status line says so. Go on
+with that session, or kill it, to free the place.
+
 A head already reviewed is written to `~/.foreman/auto-review.json` and never launched twice. Auto-review starts from an
 Inbox refresh, so the Inbox's active hours and its pause while the screen is locked hold it back too.

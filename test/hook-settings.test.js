@@ -17,7 +17,7 @@ test('the command quotes both paths and uses forward slashes for Git Bash', () =
 
 test('every foreman event gets exactly one hook entry', () => {
   const out = installHooks({}, CMD);
-  assert.deepEqual(HOOK_EVENTS, ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'Notification', 'Stop', 'SessionEnd']);
+  assert.deepEqual(HOOK_EVENTS, ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'Notification', 'Stop', 'StopFailure', 'Interrupt', 'SessionEnd']);
   for (const event of HOOK_EVENTS) {
     const hooks = foreman(out, event);
     assert.equal(hooks.length, 1, event);
