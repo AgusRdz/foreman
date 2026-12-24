@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { launchPlan } from '../src/server/actions.js';
 import {
-  actionsFor, autoReviewLine, cardTitle, clonesUnder, commandPreview, contextLine, contextPercent, filterRepos, filterSessions, inboxView, itemKey,
+  actionsFor, autoReviewLine, cardTitle, isDone, shownState, clonesUnder, commandPreview, contextLine, contextPercent, filterRepos, filterSessions, inboxView, itemKey,
   keyOnlyActions, kindOf, lastActivityAt, launchBlocker, launchKinds, needsKey, nextWaiting, plainActions, branchLine, diffLineKind, rankItems, reviewTags, soundEvent, contextTone, hasNews, isStale, sinceLooked, stateLabel, cronWords, repoName, reviewActions, sessionFor, splitSessions,
   stateCounts, syncLabel, tokenDetail, usageLabel, groupByWorkspace, groupState, sessionsHere, holdsCheckout, worktreeLoss,
   EFFORTS, MODELS, OTHER_MODEL, PERMISSION_MODES, launchOptions, modelChoice,
@@ -152,7 +152,7 @@ test('the last activity is the latest of the times the session recorded, and the
   assert.equal(lastActivityAt(sess('a')), '2026-01-01T00:00:00Z');
   assert.equal(lastActivityAt(sess('a', { lastAnsweredAt: '2026-01-02T00:00:00Z', waitingSince: '2026-01-01T12:00:00Z' })), '2026-01-02T00:00:00Z');
   assert.equal(lastActivityAt(sess('a', { state: 'ended', lastAnsweredAt: '2026-01-02T00:00:00Z', endedAt: '2026-01-03T00:00:00Z' })), '2026-01-03T00:00:00Z');
-  assert.deepEqual(stateCounts([sess('a', { state: 'waiting' }), sess('b', { state: 'working' }), sess('c', { state: 'working' }), sess('d'), sess('e', { state: 'ended' })]), { waiting: 1, working: 2 });
+  assert.deepEqual(stateCounts([sess('a', { state: 'waiting' }), sess('b', { state: 'working' }), sess('c', { state: 'working' }), sess('d'), sess('e', { state: 'ended' })]), { waiting: 1, done: 0, working: 2 });
 });
 
 const item = (source, kind, key, extra) => ({ source, kind, key, title: `Title ${key}`, repo: 'octo/widgets', author: 'ana', url: 'https://example.com/x', ...extra });
@@ -344,7 +344,7 @@ test('a parked session is listed apart, and neither counts nor is the next waiti
   const list = [at('a', 1, 'waiting', { reason: 'QA' }), at('b', 2, 'waiting'), at('c', 3, 'working', { reason: 'x' })];
   const { live, parked } = splitSessions(list);
   assert.deepEqual([live.map((s) => s.id), parked.map((s) => s.id)], [['b'], ['a', 'c']]);
-  assert.deepEqual(stateCounts(list), { waiting: 1, working: 0 });
+  assert.deepEqual(stateCounts(list), { waiting: 1, done: 0, working: 0 });
   assert.equal(nextWaiting(list, 'b').id, 'b');
 });
 
@@ -394,4 +394,30 @@ test('assigned issues get their own section, after the pull requests, and GitLab
   assert.equal(itemKey(item('gitlab', 'issue', '7')), '#7');
   assert.equal(itemKey(item('gitlab', 'review', '7')), '!7');
   assert.deepEqual(actionsFor([{ id: 'fix', appliesTo: ['github-issue'] }, { id: 'rev', appliesTo: ['github-review'] }], item('github', 'issue', '4')).map((a) => a.id), ['fix']);
+});
+
+test('a session is done when it finished a turn after I last looked and I am not looking, until I look', () => {
+  const finished = { id: 'a', state: 'idle', lastAnsweredAt: '2026-12-24T10:00:00Z' };
+  assert.equal(isDone(finished, null, null), true, 'never looked at');
+  assert.equal(isDone(finished, { at: '2026-12-24T09:00:00Z' }, null), true, 'looked before it finished');
+  assert.equal(isDone(finished, { at: '2026-12-24T10:05:00Z' }, null), false, 'looked after it finished');
+  assert.equal(isDone(finished, null, 'a'), false, 'on screen now');
+  assert.equal(isDone({ ...finished, stopped: { why: 'interrupted' } }, null, null), false, 'a turn cut short is plain idle');
+  assert.equal(isDone({ id: 'b', state: 'idle' }, null, null), false, 'never answered');
+  assert.equal(isDone({ ...finished, state: 'working' }, null, null), false);
+  const done = { ...finished, done: true };
+  assert.equal(shownState(done), 'done');
+  assert.equal(stateLabel(done), 'done');
+  assert.deepEqual(stateCounts([done, { ...done, id: 'p', parked: { reason: 'x' } }]), { waiting: 0, done: 1, working: 0 });
+  assert.equal(groupState([{ state: 'working' }, done]), 'done', 'a group with one done shows done over working');
+  assert.equal(groupState([{ state: 'waiting' }, done]), 'waiting');
+});
+
+test('Alt+J goes to the next one waiting, and with none waiting, to the next one done', () => {
+  const list = [
+    { id: 'a', state: 'idle', createdAt: '1' }, { id: 'b', state: 'idle', done: true, createdAt: '2' }, { id: 'c', state: 'working', createdAt: '3' },
+  ];
+  assert.equal(nextWaiting(list, 'a')?.id, 'b');
+  assert.equal(nextWaiting([...list, { id: 'd', state: 'waiting', createdAt: '4' }], 'a')?.id, 'd');
+  assert.equal(nextWaiting(list.filter((s) => !s.done), 'a'), null);
 });

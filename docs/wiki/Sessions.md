@@ -24,6 +24,13 @@ once or some minutes later; one that failed by itself stays, so you can read why
 
 When a turn ends but subagents or shells it started still run, the session shows **working, N in background**.
 
+A session that finished a turn while you were not looking at it shows **done**, in green, and the header counts them
+(**2 done**). It is plain **idle** again once you have looked at it, in its own view or as the focused tile of a
+desktop, for a few seconds.
+
+After the computer restarts, or the pty-host is stopped, the sessions it ran end with it. A notice at the top of the list
+says how many, with **Resume them**, which brings them all back in their conversations, and **Not now**.
+
 A turn that stopped short leaves the session idle and says why: **idle, interrupted**, or the API error that ended it,
 such as **idle, usage or rate limit reached**. It goes away with your next prompt. This needs the hooks of this version:
 when the header says **Hooks need an update**, click it and press **Install hooks**. Interruptions need Claude Code 2.1.335 or later.
@@ -35,7 +42,8 @@ how many there are, and the dot of the one that most needs you (waiting, then wo
 repository, and so does a folder inside it.
 
 Click a heading to fold the group. The browser remembers it, and a folded group still opens for the session selected in
-it. A repository with one live session has no heading. `Alt+1` to `Alt+9` and `Alt+J` follow this order, folded or not.
+it. A repository with one live session has no heading. `Alt+1` to `Alt+9` and `Alt+J` follow this order, folded or not; `Alt+J` goes to the next session waiting for you, or with
+none waiting, to the next one done.
 
 ## A session open
 

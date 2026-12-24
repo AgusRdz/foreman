@@ -133,7 +133,7 @@ const link = createHostLink({
   pipe: hostPipe(),
   token: ensureToken(home),
   onExit: (id, code) => manager.exited(id, code),
-  onGone: (id) => manager.exited(id, null),
+  onGone: (id) => manager.lost(id),
 });
 const updates = createUpdateWatch({ current: version, binary: isBinary, manager: packageManager, exe: process.execPath, home, enabled: () => currentConfig().updates.check });
 updates.start();

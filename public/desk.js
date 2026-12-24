@@ -1,5 +1,5 @@
 import { el } from './dom.js';
-import { cardTitle, repoName, stateLabel } from './model.js';
+import { cardTitle, repoName, shownState, stateLabel } from './model.js';
 import { createTerminal } from './terminal.js';
 
 // How many sessions one desktop may hold is a setting; this is only the most a browser's kept desktops are read with.
@@ -237,7 +237,7 @@ export function createDesk(root, { send, onOpen, onFocus, onError, limit }) {
       const s = byId.get(id);
       const tile = tileFor(id);
       tile.node.classList.toggle('waiting', s.state === 'waiting');
-      tile.dot.className = `dot ${s.state}`;
+      tile.dot.className = `dot ${shownState(s)}`;
       tile.name.textContent = cardTitle(s, actions);
       tile.name.title = s.actualCwd ?? s.cwd;
       tile.info.textContent = `${repoName(s)}, ${s.state === 'waiting' && s.asks ? `asks: ${s.asks}` : stateLabel(s)}`;

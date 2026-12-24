@@ -619,3 +619,31 @@ test('dismissing a session tells the server, which may clear what Claude kept fo
   await manager.dismiss(id);
   assert.deepEqual(dismissed, [id]);
 });
+
+test('a restart that took the pty-host along marks its sessions, which come back together or are let be', async () => {
+  const { dir, manager, host, calls } = setup();
+  const a = await manager.create({ cwd: dir });
+  const b = await manager.create({ cwd: dir });
+  const c = await manager.create({ cwd: dir });
+  host.list = async () => [{ id: c.id, alive: false, exitCode: 0 }];
+  await manager.reconcile();
+  const byId = () => Object.fromEntries(manager.list().map((s) => [s.id, s]));
+  assert.deepEqual([byId()[a.id].cutShort, byId()[b.id].cutShort, byId()[c.id].cutShort], [true, true, undefined], 'one that exited by itself was not cut short');
+  host.list = async () => [];
+  const results = await manager.resumeCut({ cols: 100, rows: 30 });
+  assert.deepEqual(results.map((r) => [r.id, r.resumed]), [[a.id, true], [b.id, true]]);
+  assert.equal(byId()[a.id].state, 'starting');
+  assert.equal(byId()[a.id].cutShort, undefined, 'resumed, it is no longer marked');
+  assert.deepEqual(calls.filter(([k]) => k === 'spawn').slice(-2).map(([, spec]) => spec.args.slice(0, 2)), [['--resume', a.id], ['--resume', b.id]]);
+});
+
+test('a session the pty-host no longer knows is cut short, and Not now clears the marks', async () => {
+  const { dir, manager } = setup();
+  const { id } = await manager.create({ cwd: dir });
+  manager.lost(id);
+  assert.equal(manager.list()[0].state, 'ended');
+  assert.equal(manager.list()[0].cutShort, true);
+  manager.forgetCut();
+  assert.equal(manager.list()[0].cutShort, null);
+  assert.deepEqual(await manager.resumeCut({}), []);
+});

@@ -153,6 +153,11 @@ export function createApp({ manager, changes, worktrees, skills, images, favorit
     if (req.method !== 'POST') throw fail(405, 'method not allowed');
     if (pathname === '/api/paste-image') return pasteImage(req, res);
     if (pathname === '/api/sessions') return sendJson(res, 201, await manager.create(await jsonBody(req)));
+    if (pathname === '/api/sessions/resume-cut') return sendJson(res, 200, await manager.resumeCut(await jsonBody(req)));
+    if (pathname === '/api/sessions/forget-cut') {
+      manager.forgetCut();
+      return sendJson(res, 200, { ok: true });
+    }
     if (pathname === '/api/repos/favorite') {
       const { path: repo, favorite } = await jsonBody(req);
       if (!(await repos.list()).some((r) => r.path === repo)) throw fail(404, 'unknown repository');

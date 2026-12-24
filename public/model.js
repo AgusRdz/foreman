@@ -122,16 +122,25 @@ export function sessionsHere(sessions, path) {
 // The server lets one session without a worktree hold a checkout for an action that is not isolated.
 export const holdsCheckout = (sessions, path) => sessions.some((s) => isLive(s) && !s.external && !s.worktree && s.cwd === path);
 
-const URGENCY = ['waiting', 'working', 'starting', 'idle'];
+const URGENCY = ['waiting', 'done', 'working', 'starting', 'idle'];
 
 // The state a folded group shows: the one most in need of me.
-export const groupState = (group) => URGENCY.find((state) => group.some((s) => s.state === state)) ?? 'idle';
+// A session that finished a turn after I last looked at it, and that I am not looking at: done until I do. An idle one I
+// saw finish, or one whose turn was cut short, is plain idle.
+export const isDone = (s, seen, viewing) => s.state === 'idle' && !s.stopped && Boolean(s.lastAnsweredAt) && s.id !== viewing && (!seen || seen.at < s.lastAnsweredAt);
 
-// The waiting session after the selected one in list order, wrapping around; null when none waits.
+// The state a session is shown in: its own, or done.
+export const shownState = (s) => (s.done ? 'done' : s.state);
+
+export const groupState = (group) => URGENCY.find((state) => group.some((s) => shownState(s) === state)) ?? 'idle';
+
+// The waiting session after the selected one in list order, wrapping around, or else the next one done; null when
+// neither is there.
 export function nextWaiting(sessions, selectedId) {
   const { live } = splitSessions(sessions);
   const from = live.findIndex((s) => s.id === selectedId) + 1;
-  return [...live.slice(from), ...live.slice(0, from)].find((s) => s.state === 'waiting') ?? null;
+  const around = [...live.slice(from), ...live.slice(0, from)];
+  return around.find((s) => s.state === 'waiting') ?? around.find((s) => s.done) ?? null;
 }
 
 // The server stamps a time only on some transitions, so the latest of those stands in for "last activity".
@@ -139,6 +148,7 @@ export const lastActivityAt = (s) => [s.createdAt, s.lastAnsweredAt, s.waitingSi
 
 export const stateCounts = (sessions) => ({
   waiting: sessions.filter((s) => s.state === 'waiting' && !s.parked).length,
+  done: sessions.filter((s) => s.done && !s.parked).length,
   working: sessions.filter((s) => s.state === 'working' && !s.parked).length,
 });
 
@@ -149,6 +159,7 @@ const STOPPED = {
 };
 
 export function stateLabel(s) {
+  if (s.done) return 'done';
   if (s.state === 'working' && s.background) return `working, ${s.background} in background`;
   return s.state === 'idle' && s.stopped ? `idle, ${STOPPED[s.stopped.why] ?? 'API error'}` : s.state;
 }

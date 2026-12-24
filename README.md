@@ -27,7 +27,7 @@ foreman runs on your machine only, on `127.0.0.1`, under your own `claude`, `gh`
 - **Every session in one list.** Each one is a real `claude` in its own terminal, with its state (working, waiting for
   you, idle), how full its context is, and what it did since you last looked. Sessions of one repository sit together.
 - **Know when you are needed.** One notification when a session waits for you, a sound if you like, a count on the app
-  icon, and `Alt+J` to jump to the next one waiting.
+  icon, `Alt+J` to jump to the next one waiting, and **done** on a session that finished while you looked elsewhere.
 - **Desktops.** Up to 16 sessions side by side, each in its own terminal, on up to nine desktops.
 - **Your pull requests as an inbox.** GitHub and GitLab review requests, your own, and the issues assigned to you, with
   buttons that start a session on one: a review, a fix, whatever your actions say. An action's prompt can be a Claude
@@ -122,7 +122,7 @@ downloaded with a browser makes the system ask first. See
 | Shortcut | Does |
 | - | - |
 | `Alt+1` … `Alt+9` | open the session in that place |
-| `Alt+J` | the next session waiting for you |
+| `Alt+J` | the next session waiting for you, or else the next one done |
 | `Alt+N` / `Alt+K` | New session / the command palette |
 | `Alt+M` / `Ctrl+Alt+1` … `9` | the desktop / a desktop by its place |
 | `Alt+I` / `Alt+,` | Inbox / Settings |

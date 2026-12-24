@@ -159,6 +159,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .top .pill { cursor: default; }
 .pill.warn { color: var(--waiting); border-color: color-mix(in srgb, var(--waiting) 45%, var(--panel)); }
 .pill.accent { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--panel)); }
+.pill.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, var(--panel)); }
 button.pill { cursor: pointer; padding: 3px 11px; }
 button.pill.on { color: var(--text); border-color: var(--accent); background: var(--selected); }
 #error { flex: none; margin: 8px 14px 0; padding: 6px 10px; border-radius: 8px; background: color-mix(in srgb, var(--waiting) 18%, transparent); color: var(--waiting); }
@@ -216,6 +217,7 @@ body.sidebar-collapsed .session.selected .rail-pos { color: var(--text); }
 
 .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; background: var(--ended); }
 .dot.idle { background: var(--idle); }
+.dot.done { background: var(--ok); }
 .dot.waiting { background: var(--waiting); }
 .dot.working { background: var(--working); --pulse: var(--working); animation: pulse 2s ease-out infinite; }
 .dot.starting { background: var(--starting); --pulse: var(--starting); animation: pulse 2s ease-out infinite; }
@@ -453,3 +455,8 @@ dialog.image-view { width: fit-content; min-width: 320px; max-width: calc(100vw 
 dialog.image-view img { display: block; max-width: calc(100vw - 72px); max-height: calc(100vh - 140px); margin: 0 auto; border-radius: 6px; }
 dialog.image-view footer { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
 dialog.image-view footer .muted { flex: 1; font-size: 12px; }
+
+/* After a restart ended sessions: what happened, and the way back. */
+.cut-short { margin: 0 0 10px; padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; font-size: 13px; }
+.cut-short p { margin: 0 0 8px; }
+.cut-short .row { margin: 0; }

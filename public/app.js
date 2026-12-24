@@ -7,7 +7,7 @@ import { el } from './dom.js';
 import { createInbox } from './inbox.js';
 import { icon } from './icons.js';
 import { shortcutOf } from './keys.js';
-import { cardTitle, hasNews, isLive, itemKey, keyOnlyActions, kindOf, needsKey, nextWaiting, sinceLooked, soundEvent, stateCounts } from './model.js';
+import { cardTitle, hasNews, isDone, isLive, itemKey, keyOnlyActions, kindOf, needsKey, nextWaiting, sinceLooked, soundEvent, stateCounts } from './model.js';
 import { busyButtons, openNewSession } from './new-session.js';
 import { openPalette } from './palette.js';
 import { createSeen } from './seen.js';
@@ -83,9 +83,35 @@ $('sidebar-toggle').onclick = () => {
 };
 
 let badge = null;
+// After a restart of the computer or the pty-host, the sessions it ended can all come back at once.
+function renderCut() {
+  const cut = sessions.filter((s) => s.state === 'ended' && s.cutShort).length;
+  $('cut-short').hidden = cut === 0;
+  if (!cut) return;
+  $('cut-short').replaceChildren(
+    el('p', {}, `A restart ended ${cut === 1 ? 'a session' : `${cut} sessions`}.`),
+    el('div', { class: 'row' },
+      el('button', { type: 'button', class: 'btn sm primary', onclick: resumeCut }, cut === 1 ? 'Resume it' : 'Resume them'),
+      el('button', { type: 'button', class: 'btn sm ghost', onclick: guard(() => api('POST', '/api/sessions/forget-cut', {})) }, 'Not now')));
+}
+
+const resumeCut = guard(async () => {
+  $('cut-short').querySelectorAll('button').forEach((b) => { b.disabled = true; });
+  const results = await api('POST', '/api/sessions/resume-cut', terminalSize());
+  const failed = results.filter((r) => !r.resumed);
+  if (failed.length) showError(`${failed.length === 1 ? 'A session' : `${failed.length} sessions`} could not be resumed: ${failed[0].error}`);
+  else toaster.show({ title: `${results.length === 1 ? 'The session is' : `${results.length} sessions are`} running again` });
+});
+
+// The session on screen: the one open, or the tile in focus on a desktop.
+const viewingId = () => ({ session: selectedId, desk: desk.focused }[view] ?? null);
+
+// The sessions as drawn: one that finished a turn I have not seen is done.
+const withDone = () => sessions.map((s) => (isDone(s, seen.of(s.id), viewingId()) ? { ...s, done: true } : s));
+
 function renderPills() {
-  const { waiting, working } = stateCounts(sessions);
-  for (const [id, count, label] of [['pill-waiting', waiting, 'waiting'], ['pill-working', working, 'working']]) {
+  const { waiting, done, working } = stateCounts(withDone());
+  for (const [id, count, label] of [['pill-waiting', waiting, 'waiting'], ['pill-done', done, 'done'], ['pill-working', working, 'working']]) {
     $(id).hidden = count === 0;
     $(id).textContent = `${count} ${label}`;
   }
@@ -442,15 +468,17 @@ $('open-inbox').onclick = showInbox;
 $('open-settings').onclick = toggleSettings;
 
 function renderAll() {
-  seen.look(view === 'session' ? selectedId : null, sessions);
+  seen.look(viewingId(), sessions);
   renderPills();
+  renderCut();
+  const shown = withDone();
   renderSessions({ kindsRoot: $('kinds'), cardsRoot: $('cards') }, {
-    sessions, actions: config.actions, tokens, selectedId: { session: selectedId, desk: desk.focused }[view] ?? null, kind, hasNews: (s) => hasNews(s, seen.of(s.id)), onKind: (id) => { kind = id; renderAll(); }, onSelect: pick, onRename: rename, onEditEnd: backToWork,
+    sessions: shown, actions: config.actions, tokens, selectedId: { session: selectedId, desk: desk.focused }[view] ?? null, kind, hasNews: (s) => hasNews(s, seen.of(s.id)), onKind: (id) => { kind = id; renderAll(); }, onSelect: pick, onRename: rename, onEditEnd: backToWork,
   });
-  const session = sessions.find((s) => s.id === selectedId);
+  const session = shown.find((s) => s.id === selectedId);
   if (view === 'session' && session) detail.render(session, config.actions, tokens, sinceLooked(session, seen.of(session.id)));
   imageStrip.update(view === 'session' ? session ?? null : null);
-  desk.render(sessions, config.actions);
+  desk.render(shown, config.actions);
   inbox.update({ snapshot: inboxSnapshot, autoReview: autoReviewStatus, actions: config.actions, sessions });
 }
 
@@ -510,7 +538,7 @@ addEventListener('focus', () => checkHooks().catch(() => {}));
 
 // The tour, kept as the number of the last one seen. A first visit gets every step; someone who saw an earlier one gets
 // the steps added since, once; Show the tour, from the palette, gives all of them.
-const TOUR_VERSION = 3;
+const TOUR_VERSION = 4;
 const tourSeen = () => Number(localStorage.getItem(TOUR_KEY)) || 0;
 
 function showTour(onlyNew = false) {
@@ -523,7 +551,7 @@ function showTour(onlyNew = false) {
     { target: '#install-app', version: 3, title: 'Install app', text: 'foreman in a window of its own, with its icon in the Dock or the taskbar: one click, and the browser asks.' },
     { target: '#update-available', version: 3, title: 'A new release', text: 'foreman checks for new releases by itself. Press this to see what is new and update; your sessions keep running.' },
     { target: '#new-session', title: 'New session', text: 'Starts Claude Code in a repository, on its own or with one of your actions, and shows the sessions already there (Alt+N).' },
-    { target: '.sessions', version: 2, title: 'Sessions', text: 'Every session with its state, those of one repository together. Alt+1 to Alt+9 open one by its place, Alt+J goes to the next one waiting for you, and F2 renames a card.' },
+    { target: '.sessions', version: 4, title: 'Sessions', text: 'Every session with its state, those of one repository together; done, in green, means it finished while you looked elsewhere. Alt+1 to Alt+9 open one by its place, Alt+J goes to the next one waiting for you or else done, and F2 renames a card.' },
     { target: '#open-inbox', title: 'Inbox', text: 'Your pull and merge requests and the issues assigned to you, with buttons that start an action on them. Turn GitHub or GitLab on in Settings, Integrations.' },
     { target: '#open-desk', version: 2, title: 'Desktops', text: 'Sessions side by side, each in its own terminal, as many as Settings, Sessions allows. Several desktops are tabs: Ctrl+Alt+1 to 9 move between them (Alt+M).' },
     { target: '#open-settings', version: 3, title: 'Settings', text: 'Actions, schedules, notifications and sounds of your own, themes and terminal fonts, Find your size for text that suits your eyes and screen, updates, the health checklist, and Quit foreman (Alt+,).' },
@@ -535,7 +563,7 @@ function showTour(onlyNew = false) {
 // ---- palette -----------------------------------------------------------------------------------------------------
 
 function goToWaiting() {
-  const target = nextWaiting(sessions, view === 'desk' ? desk.focused : selectedId);
+  const target = nextWaiting(withDone(), view === 'desk' ? desk.focused : selectedId);
   if (!target) return;
   if (kind !== 'all' && kindOf(target) !== kind) kind = 'all';
   pick(target.id);
@@ -587,7 +615,7 @@ function paletteItems() {
     })),
     ...keyOnlyActions(config.actions).map((a) => ({ group: 'Launch', label: a.label || a.id, run: () => openNew(a) })),
     ...[
-      ['New session', 'Alt+N', () => openNew()], ['Open the inbox', 'Alt+I', showInbox], ['Open the desktop', 'Alt+M', showDesk], ['Go to the next waiting session', 'Alt+J', goToWaiting],
+      ['New session', 'Alt+N', () => openNew()], ['Open the inbox', 'Alt+I', showInbox], ['Open the desktop', 'Alt+M', showDesk], ['Go to the next session waiting or done', 'Alt+J', goToWaiting],
       ['Open settings', 'Alt+,', () => showView('settings')], ['Show the tour', null, showTour], ...(installed() ? [] : [['Install foreman as an app', null, installApp]]), ['Check for updates', null, () => api('POST', '/api/update/check').then((next) => { update = next; renderPills(); settings.setUpdate(update); if (update.available) offerUpdate(); else if (update.problem) showError(update.problem); else toaster.show({ title: `foreman ${update.current} is the latest version` }); })], ['Collapse or expand the sidebar', 'Alt+S', () => $('sidebar-toggle').click()],
       ['Quit foreman (sessions keep running)', null, () => quitForeman(false)], ['Quit foreman and end every session', null, () => quitForeman(true)],
     ].map(([label, hint, run]) => ({ group: 'Command', label, hint, run })),

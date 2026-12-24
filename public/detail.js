@@ -1,6 +1,6 @@
 import { deferWhilePressed, el } from './dom.js';
 import { ageLabel } from './keys.js';
-import { cardTitle, contextLine, contextTone, isLive, stateLabel, tokenDetail } from './model.js';
+import { cardTitle, contextLine, contextTone, isLive, shownState, stateLabel, tokenDetail } from './model.js';
 
 // The header card above the terminal. While the name is being edited a redraw would throw the typing away, so redraws
 // wait until the edit ends.
@@ -75,7 +75,7 @@ export function createDetail(root, { onRename, onRestart, onKill, onDismiss, onP
       el('div', { class: 'head' },
         input || el('span', { class: 'name' }, name),
         el('span', { class: 'spacer' }),
-        el('span', { class: `state ${s.state}` }, el('span', { class: `dot ${s.state}` }), stateLabel(s)),
+        el('span', { class: `state ${shownState(s)}` }, el('span', { class: `dot ${shownState(s)}` }), stateLabel(s)),
         editing
           ? [el('button', { type: 'button', class: 'btn ghost sm', onclick: () => finish(true) }, editing === 'park' ? 'Park' : 'Save'), el('button', { type: 'button', class: 'btn ghost sm', onclick: () => finish(false) }, 'Cancel')]
           : buttons),

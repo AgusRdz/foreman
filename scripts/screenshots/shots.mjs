@@ -64,7 +64,7 @@ await wait(1500);
 
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, colorScheme: 'dark' });
 page.on('pageerror', (e) => console.log('pageerror', e.message));
-await page.addInitScript(() => { localStorage.setItem('foreman.toured', '3'); });
+await page.addInitScript(() => { localStorage.setItem('foreman.toured', '4'); });
 await page.goto(base);
 await page.waitForTimeout(1500);
 const shot = async (name) => { await page.waitForTimeout(700); await page.screenshot({ path: `/shots/${name}.png` }); console.log('shot', name); };

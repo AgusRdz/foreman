@@ -5,7 +5,7 @@
 | Shortcut | Does |
 | - | - |
 | `Alt+1` to `Alt+9` | select the session listed in that position |
-| `Alt+J` | select the next session waiting for you |
+| `Alt+J` | select the next session waiting for you, or else the next one done |
 | `Alt+I` / `Alt+,` | Inbox / Settings |
 | `Alt+M` | the desktop |
 | `Ctrl+Alt+1` to `Ctrl+Alt+9` | go to the desktop in that position (not with AltGr) |

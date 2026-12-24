@@ -1,6 +1,6 @@
 import { deferWhilePressed, el } from './dom.js';
 import { ageLabel } from './keys.js';
-import { cardTitle, contextPercent, contextTone, filterSessions, groupByWorkspace, groupState, isStale, lastActivityAt, launchKinds, repoName, splitSessions, stateLabel, tokenDetail } from './model.js';
+import { cardTitle, contextPercent, contextTone, filterSessions, groupByWorkspace, groupState, isStale, lastActivityAt, launchKinds, repoName, shownState, splitSessions, stateLabel, tokenDetail } from './model.js';
 
 const SHORTCUTS = 9;
 
@@ -107,7 +107,7 @@ function card(s, { position, actions, tokens, selected, news, onSelect, extra })
       }
     },
   },
-  el('span', { class: `dot ${s.state}`, title: s.state }),
+  el('span', { class: `dot ${shownState(s)}`, title: shownState(s) }),
   el('div', { class: 'body' },
     el('div', { class: 'title' }, editing === s.id ? nameInput(s, title) : el('span', { class: 'name' }, title, news && el('span', { class: 'news', title: 'Something new since you last looked', role: 'img', 'aria-label': 'new activity' })), position < SHORTCUTS && el('span', { class: 'pos' }, `Alt+${position + 1}`)),
     el('div', { class: 'sub' },

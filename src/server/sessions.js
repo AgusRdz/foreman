@@ -89,7 +89,7 @@ function workspaceOf(s) {
 const isLive = (s) => s.state !== 'ended';
 const samePath = (a, b) => (process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b);
 
-const withoutEnd = ({ endedAt, exitCode, waitingSince, parked, background, stopped, killed, ...rest }) => rest;
+const withoutEnd = ({ endedAt, exitCode, waitingSince, parked, background, stopped, killed, cutShort, ...rest }) => rest;
 
 export function createSessionManager({ registry, getHost, getConfig, port, env, resolveClaude, newId, now, onChange, onWaiting = () => {}, running = async () => null, exitWait = EXIT_WAIT_MS, onDismissed = () => {} }) {
   // Sessions started outside foreman, known only by their hooks and only while they live.
@@ -346,8 +346,35 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
         if (!known.has(session.id)) continue;
         const pty = byId.get(session.id);
         if (pty?.alive) continue;
-        patch(session.id, applyExit(session, pty?.exitCode, now()));
+        // A pty the host never heard of went with it: the computer restarted, or the host was stopped.
+        const ended = applyExit(session, pty?.exitCode, now());
+        patch(session.id, ended && !pty ? { ...ended, cutShort: true } : ended);
       }
+    },
+
+    // The pty-host no longer knows a session it ran, which a restart of the host does to all of them.
+    lost(id) {
+      const session = registry.get(id);
+      const ended = session && applyExit(session, null, now());
+      if (ended) patch(id, { ...ended, cutShort: true });
+    },
+
+    // The sessions a restart ended, resumed one after the other; each says how it went.
+    async resumeCut(size) {
+      const results = [];
+      for (const s of registry.all().filter((x) => x.state === 'ended' && x.cutShort)) {
+        try {
+          await this.resume(s.id, size);
+          results.push({ id: s.id, resumed: true });
+        } catch (err) {
+          results.push({ id: s.id, resumed: false, error: err.message });
+        }
+      }
+      return results;
+    },
+
+    forgetCut() {
+      for (const s of registry.all().filter((x) => x.cutShort)) patch(s.id, { cutShort: null });
     },
   };
 }
