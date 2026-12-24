@@ -3,6 +3,8 @@
 A desktop shows several sessions side by side, each in its own terminal. Open it with `Alt+M` or the grid button in the
 header.
 
+![Four sessions side by side on a desktop](../images/desktop.png)
+
 ## Tiles
 
 One session fills the desktop, two sit next to each other, three or four make two rows, and more make a grid. A desktop

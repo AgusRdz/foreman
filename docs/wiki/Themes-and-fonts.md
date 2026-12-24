@@ -5,6 +5,8 @@
 Settings, Appearance picks light, dark or following the system, with one theme for each side. It applies at once,
 terminal included; Save keeps it.
 
+![Settings, Appearance: themes, the terminal font and fonts to install](../images/themes.png)
+
 | Light | Dark |
 | - | - |
 | Light | Dark |
@@ -73,6 +75,8 @@ to the eye is the angle the text takes up. Reading is fluent from an x-height (t
 about 9'.
 
 **Find your size**, under the fonts, works it out in three steps.
+
+![Find your size: the reading test, each line with its size and angle](../images/find-your-size.png)
 
 1. **Your screen**: how far your eyes are from it, and the size of a pixel. For the pixel, press **Calibrate with a
    card**, hold any bank or ID card flat on the screen, and move the slider until the box is as wide as the card.

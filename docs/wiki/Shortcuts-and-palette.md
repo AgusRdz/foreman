@@ -25,4 +25,6 @@ The [Inbox](Inbox.md#keys) and the [Changes tab](Sessions.md#the-changes-tab) ha
 to run, a desktop or a command, then the arrows and `Enter`. With a session open it also offers what its card does.
 Initials work too: `nw` finds "Go to the next waiting session".
 
+![The command palette](../images/palette.png)
+
 Some things are only there: **Show the tour**, **Quit foreman**, and **Quit and end every session**.

@@ -4,6 +4,8 @@
 
 **+** in the header, or `Alt+N`, opens the New session dialog:
 
+![The New session dialog](../images/new-session.png)
+
 1. Pick a repository from the folders in Settings, Repositories, or one of those folders itself, to start a plain session
    where several repositories live.
 2. Pick **Plain session**, or an [action](Actions.md) that needs no inbox item. An action whose prompt uses only `{key}`

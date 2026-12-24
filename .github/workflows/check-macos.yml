@@ -1,0 +1,62 @@
+# Runs both macOS executables of a published release on a macOS runner: they start, serve the page and run a session in
+# a pty. It is its own workflow so the release never waits for a macOS runner, which can sit long in the queue; it starts
+# when the release workflow finishes for a tag, or by hand for any published tag.
+name: check-macos
+run-name: check-macos ${{ github.event.workflow_run.head_branch || inputs.tag }}
+
+on:
+  workflow_run:
+    workflows: [release]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published tag to check, such as v0.9.0
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  check-macos:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && startsWith(github.event.workflow_run.head_branch, 'v'))
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - name: Download the published macOS archives and check them against the signed sums
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.workflow_run.head_branch || inputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir dist && cd dist
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern 'foreman-darwin-*.tar.gz' --pattern SHA256SUMS
+          grep 'foreman-darwin-' SHA256SUMS | shasum -a 256 -c -
+      - name: Both executables run, serve the page and start a session in a pty
+        run: |
+          set -euo pipefail
+          cd dist
+          fake="$RUNNER_TEMP/bin"
+          mkdir -p "$fake"
+          cat > "$fake/claude" <<'EOF'
+          #!/bin/sh
+          echo "on $(uname -m) with $(tty)" > "$FAKE_MARK"
+          exec sleep 20
+          EOF
+          chmod +x "$fake/claude"
+          for arch in arm64 x64; do
+            dir="$RUNNER_TEMP/$arch"
+            mkdir -p "$dir/home" "$dir/work"
+            tar -xzf "foreman-darwin-$arch.tar.gz" -C "$dir" --strip-components=1
+            codesign --verify --verbose=1 "$dir/foreman"
+            "$dir/foreman" version
+            export FOREMAN_HOME="$dir/home" FOREMAN_PORT=7499 FOREMAN_PIPE="$dir/pipe" FAKE_MARK="$dir/mark"
+            PATH="$fake:/usr/bin:/bin" "$dir/foreman" start > "$dir/server.log" 2>&1 &
+            for _ in $(seq 1 40); do curl -fs http://127.0.0.1:7499/api/sessions > /dev/null && break; sleep 0.25; done
+            curl -fs -o /dev/null http://127.0.0.1:7499/vendor/xterm.js
+            curl -fs -X POST -H 'content-type: application/json' -d "{\"cwd\":\"$dir/work\",\"cols\":80,\"rows\":24}" http://127.0.0.1:7499/api/sessions > /dev/null
+            for _ in $(seq 1 40); do [ -s "$FAKE_MARK" ] && break; sleep 0.25; done
+            cat "$FAKE_MARK" || { cat "$dir/server.log"; exit 1; }
+            "$dir/foreman" stop --all
+          done
+

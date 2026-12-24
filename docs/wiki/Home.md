@@ -6,6 +6,8 @@ session's context is, run sessions on a schedule, and let it review pull request
 
 It runs on your own machine, on `127.0.0.1`, under your own `claude`, `gh` and `glab` logins. Nothing is uploaded.
 
+![A session open in foreman, with the session list grouped by repository](../images/session.png)
+
 ## Pages
 
 **Start**
