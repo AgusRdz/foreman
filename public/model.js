@@ -243,10 +243,17 @@ export const sessionFor = (sessions, item, action) => sessions.find((s) => isLiv
 
 const KEY = /^\d{1,9}$/;
 
-// Suggestions only: any model name goes. The other two are the lists of the server's launch.js, which a test compares.
+// The models listed; any other goes under Other. The other two are the lists of the server's launch.js, which a test compares.
 export const MODELS = ['fable', 'opus', 'sonnet', 'haiku'];
 export const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 export const PERMISSION_MODES = ['manual', 'acceptEdits', 'plan', 'auto', 'dontAsk'];
+
+// What the list of models shows for one: itself, the default when empty, or Other, which has a box for its name.
+export const OTHER_MODEL = 'other';
+export const modelChoice = (model) => {
+  const name = (model ?? '').trim();
+  return !name || MODELS.includes(name) ? name : OTHER_MODEL;
+};
 
 // What a launch starts from: the options of its action, or the defaults, which are empty.
 export const launchOptions = (action) => ({ model: action?.model ?? '', effort: action?.effort ?? '', permissionMode: action?.permissionMode ?? '' });

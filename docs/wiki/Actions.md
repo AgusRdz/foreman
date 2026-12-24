@@ -35,7 +35,7 @@ the editor your system gives text files. A skill of a plugin or of the repositor
 
 | Option | In `config.json` | Flag | Values |
 | - | - | - | - |
-| Model | `model` | `--model` | `fable`, `opus`, `sonnet`, `haiku` or any model name |
+| Model | `model` | `--model` | `fable`, `opus`, `sonnet`, `haiku`, or any model name under **Other…** |
 | Effort | `effort` | `--effort` | `low`, `medium`, `high`, `xhigh`, `max` |
 | Permission mode | `permissionMode` | `--permission-mode` | `manual`, `acceptEdits`, `plan`, `auto`, `dontAsk` |
 

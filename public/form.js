@@ -1,5 +1,5 @@
 import { el } from './dom.js';
-import { EFFORTS, MODELS, PERMISSION_MODES } from './model.js';
+import { EFFORTS, MODELS, OTHER_MODEL, PERMISSION_MODES, modelChoice } from './model.js';
 
 // A titled block of a settings page.
 export const panel = (title, hint, ...children) => el('section', { class: 'panel' }, el('h2', {}, title), hint && el('p', { class: 'muted' }, hint), children);
@@ -36,18 +36,21 @@ export function activeHours(label, holder, render) {
 export const select = (options, current, set, props = {}) => el('select', { onchange: (ev) => set(ev.target.value), ...props },
   options.map(([value, label]) => el('option', { value, selected: value === current }, label)));
 
-let modelLists = 0;
-
 // The model, effort and permission mode of holder, each empty for claude's own default.
 export function launchOptionFields(holder, changed = () => {}) {
   const set = (name) => (value) => { holder[name] = value; changed(); };
   const choice = (name, values) => select([['', 'Default'], ...values.map((v) => [v, v])], holder[name] ?? '', set(name));
-  const id = `models-${++modelLists}`;
-  const model = text(() => holder.model, set('model'), { placeholder: 'Default', maxLength: 128 });
-  // An attribute, since an input's list property cannot be written.
-  model.setAttribute('list', id);
+  const shown = modelChoice(holder.model);
+  const other = text(() => (shown === OTHER_MODEL ? holder.model : ''), set('model'), {
+    hidden: shown !== OTHER_MODEL, placeholder: 'Full model name', 'aria-label': 'Model name', maxLength: 128,
+  });
+  const model = select([['', 'Default'], ...MODELS.map((m) => [m, m]), [OTHER_MODEL, 'Other\u2026']], shown, (value) => {
+    other.hidden = value !== OTHER_MODEL;
+    set('model')(other.hidden ? value : other.value);
+    if (!other.hidden) other.focus();
+  });
   return el('div', { class: 'row' },
-    field('Model', [model, el('datalist', { id }, MODELS.map((value) => el('option', { value })))]),
+    field('Model', [model, other]),
     field('Effort', choice('effort', EFFORTS)),
     field('Permission mode', choice('permissionMode', PERMISSION_MODES)));
 }

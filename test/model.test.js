@@ -5,7 +5,7 @@ import {
   actionsFor, autoReviewLine, cardTitle, clonesUnder, commandPreview, contextLine, contextPercent, filterRepos, filterSessions, inboxView, itemKey,
   keyOnlyActions, kindOf, lastActivityAt, launchBlocker, launchKinds, needsKey, nextWaiting, plainActions, branchLine, diffLineKind, rankItems, reviewTags, soundEvent, contextTone, hasNews, isStale, sinceLooked, stateLabel, cronWords, repoName, reviewActions, sessionFor, splitSessions,
   stateCounts, syncLabel, tokenDetail, usageLabel, groupByWorkspace, groupState, sessionsHere, holdsCheckout, worktreeLoss,
-  EFFORTS, MODELS, PERMISSION_MODES, launchOptions,
+  EFFORTS, MODELS, OTHER_MODEL, PERMISSION_MODES, launchOptions, modelChoice,
 } from '../public/model.js';
 import { EFFORTS as SERVER_EFFORTS, PERMISSION_MODES as SERVER_MODES, cleanLaunchOptions, newSessionArgs } from '../src/server/launch.js';
 
@@ -241,6 +241,14 @@ test('the page offers exactly the efforts and permission modes the server takes,
   assert.deepEqual(PERMISSION_MODES, SERVER_MODES);
   assert.equal(PERMISSION_MODES.includes('bypassPermissions'), false);
   for (const model of MODELS) assert.deepEqual(cleanLaunchOptions({ model }), { model });
+});
+
+test('the model list shows a model it has as itself, no model as the default, and any other one as Other', () => {
+  assert.equal(modelChoice(undefined), '');
+  assert.equal(modelChoice(' '), '');
+  for (const model of MODELS) assert.equal(modelChoice(model), model);
+  assert.equal(modelChoice('claude-opus-5-6'), OTHER_MODEL);
+  assert.equal(MODELS.includes(OTHER_MODEL), false);
 });
 
 test('launch needs a chosen place, a number when the action asks for one, and a plain session in a folder', () => {
