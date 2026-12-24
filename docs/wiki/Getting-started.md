@@ -47,6 +47,31 @@ tar -xzf foreman-win32-x64.tar.gz -C "$env:USERPROFILE\.foreman\bin" --strip-com
 & "$env:USERPROFILE\.foreman\bin\foreman.exe" start
 ```
 
+### If your system blocks foreman
+
+foreman is not signed by Apple or Microsoft ([why](Security-and-privacy.md#unsigned-by-apple-and-microsoft)). With the
+install script, `foreman update` or **Update now** there is nothing to do. When you downloaded the archive with a
+browser, the system marks it, and asks before running it. First [check the archive](Security-and-privacy.md#checking-a-release-by-hand),
+then:
+
+**macOS** says *"foreman" cannot be opened because Apple cannot check it for malicious software*, or *Apple could not
+verify "foreman" is free of malware*. Clear the browser's mark from the whole folder, which also covers the terminal
+library inside it:
+
+```sh
+xattr -dr com.apple.quarantine ~/.foreman/bin
+```
+
+The other way is System Settings, Privacy & Security, **Open Anyway** under the message about foreman, then **Open** in
+the dialog; macOS may ask again for files inside the folder, which the command above avoids.
+
+**Windows** shows *Windows protected your PC* (SmartScreen). Either choose **More info**, then **Run anyway**, or clear
+the mark from every file before the first run, in PowerShell:
+
+```powershell
+Get-ChildItem -Recurse "$env:USERPROFILE\.foreman\bin" | Unblock-File
+```
+
 ### WSL
 
 Install `claude`, and `gh` or `glab` if you use them, inside the distro, then foreman with the install script above,

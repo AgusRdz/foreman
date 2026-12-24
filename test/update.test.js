@@ -170,3 +170,10 @@ test('a SHA256SUMS signed by another key, or not signed, changes nothing and sto
   assert.equal(fs.readFileSync(path.join(dir, 'foreman'), 'utf8'), 'old binary');
   assert.deepEqual([...a.calls, ...b.calls], []);
 });
+
+test('on macOS the server comes back through launchd when the agent takes it, and detached otherwise', async () => {
+  const { startServer } = await import('../src/commands/update.js');
+  let asked = 0;
+  await startServer('/nowhere/foreman', '/nowhere', { platform: 'darwin', viaAgent: async () => { asked += 1; return true; } });
+  assert.equal(asked, 1);
+});

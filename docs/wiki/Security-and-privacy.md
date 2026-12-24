@@ -55,6 +55,48 @@ checks the hash, and the attestation when `gh` is logged in. To check an archive
 gh attestation verify foreman-darwin-arm64.tar.gz --repo AgusRdz/foreman
 ```
 
+### Checking a release by hand
+
+Everything `foreman update` checks can be checked with standard tools. The release key's public half is
+[`docs/foreman-release.pub`](https://github.com/AgusRdz/foreman/blob/main/docs/foreman-release.pub) in the repository
+(the same key is in `src/commands/update.js`):
+
+```
+-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAnTZYjke/vCnRZnFNlO1kacZkf7bcFORg1S8ExGoidWQ=
+-----END PUBLIC KEY-----
+```
+
+With the archive, `SHA256SUMS`, `SHA256SUMS.sig` and that key saved as `foreman-release.pub` in one folder:
+
+```sh
+# 1. SHA256SUMS is signed by foreman's release key (the signature is written in hex)
+xxd -r -p SHA256SUMS.sig > SHA256SUMS.sig.bin
+openssl pkeyutl -verify -pubin -inkey foreman-release.pub -rawin -in SHA256SUMS -sigfile SHA256SUMS.sig.bin
+# Signature Verified Successfully
+
+# 2. the archive is the one listed in it
+shasum -a 256 -c SHA256SUMS --ignore-missing          # sha256sum on Linux
+# foreman-darwin-arm64.tar.gz: OK
+
+# 3. it was built by this repository's release workflow
+gh attestation verify foreman-darwin-arm64.tar.gz --repo AgusRdz/foreman
+```
+
+On Windows, PowerShell compares the hash: `(Get-FileHash foreman-win32-x64.tar.gz).Hash.ToLower()` against its line in
+`SHA256SUMS`; the signature check needs OpenSSL, which Git for Windows includes.
+
+## Unsigned by Apple and Microsoft
+
+foreman is free and has no paid code signing: the macOS executable is signed ad hoc, not notarized by Apple, and the
+Windows one is not signed. What vouches for a release is the signature and attestation above, which you can check.
+The cost is a warning when a file comes from a browser download:
+
+- **The install script and `foreman update` never meet it.** `curl` and foreman's own download do not mark the file as
+  downloaded from the internet, so neither macOS nor Windows asks.
+- **A browser download is marked**, and the system then asks before running it. Check the archive first, as above, then
+  clear the mark: see [Getting started](Getting-started.md#if-your-system-blocks-foreman).
+
 The release workflow pins every action to a commit, and the macOS build pins the Node it starts from and its signing
 tool to their hashes.
 

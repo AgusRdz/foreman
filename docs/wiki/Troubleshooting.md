@@ -15,6 +15,8 @@
 | A blue button sits at the terminal's cursor | The system's writing tools are on: turn them off in Settings, Sessions. |
 | The usage meter says "usage unavailable" | foreman asks `claude -p "/usage"`. From Git Bash, a bare `/usage` argument becomes a Windows path, so try it from PowerShell or `cmd`. foreman itself is not affected. |
 | Settings say they changed elsewhere | The file was edited by hand or from another tab: press Reload. |
+| macOS: *"foreman" cannot be opened* or *Apple could not verify "foreman"* | The archive came from a browser. Check it, then `xattr -dr com.apple.quarantine ~/.foreman/bin` ([more](Getting-started.md#if-your-system-blocks-foreman)). |
+| Windows: *Windows protected your PC* | **More info**, then **Run anyway**; or `Get-ChildItem -Recurse "$env:USERPROFILE\.foreman\bin" \| Unblock-File` ([more](Getting-started.md#if-your-system-blocks-foreman)). |
 | `foreman update` refuses a release | Its signature or its hash did not match, and nothing was changed. Try again later, and report it if it stays. |
 
 The server's log is in `~/.foreman/server.out.log` and `server.err.log` when it runs from autostart or the install

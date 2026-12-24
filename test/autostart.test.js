@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { installAgent, installWindows, launchAgent, loadAgent, serverCommand, startScript, uninstallAgent, uninstallWindows, wslServerCommand } from '../src/autostart.js';
+import { installAgent, installWindows, launchAgent, loadAgent, serverCommand, startAgent, startScript, uninstallAgent, uninstallWindows, wslServerCommand } from '../src/autostart.js';
 
 const command = serverCommand({ node: 'C:\\Program Files\\nodejs\\node.exe', script: 'C:\\dev\\my repo\\src\\server\\index.js' });
 const LOGS = 'C:\\Users\\me\\.foreman';
@@ -84,4 +84,19 @@ test('loading the launch agent takes out any loaded one first, then starts it in
     ['launchctl', 'bootout', 'gui/501/foreman.server'],
     ['launchctl', 'bootstrap', 'gui/501', '/Users/me/Library/LaunchAgents/foreman.server.plist'],
   ]);
+});
+
+test('after an update the server starts through its launch agent: kickstart, else loading it, else not at all', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'foreman-agent-'));
+  const calls = [];
+  const ok = async (cmd, args) => { calls.push(args.join(' ')); };
+  assert.equal(await startAgent({ dir, launchctl: ok, uid: 501 }), false, 'no agent installed');
+  fs.writeFileSync(path.join(dir, 'foreman.server.plist'), '<plist/>');
+  assert.equal(await startAgent({ dir, launchctl: ok, uid: 501 }), true);
+  assert.deepEqual(calls, ['kickstart gui/501/foreman.server']);
+  calls.length = 0;
+  const unloaded = async (cmd, args) => { calls.push(args[0]); if (args[0] === 'kickstart') throw new Error('not loaded'); };
+  assert.equal(await startAgent({ dir, launchctl: unloaded, uid: 501 }), true);
+  assert.deepEqual(calls, ['kickstart', 'bootout', 'bootstrap']);
+  assert.equal(await startAgent({ dir, launchctl: async () => { throw new Error('no launchd'); }, uid: 501 }), false);
 });

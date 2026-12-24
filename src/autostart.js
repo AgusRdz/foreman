@@ -129,6 +129,24 @@ export async function loadAgent(file, { launchctl = run, uid = process.getuid() 
   await launchctl('launchctl', ['bootstrap', `gui/${uid}`, file]);
 }
 
+// Starts the server through its launch agent, when there is one, so launchd keeps watching it: kickstart when the job is
+// loaded, which it stays after a clean stop, else loading it. False when there is no agent, or launchd would not.
+export async function startAgent({ dir = agentsDir(), launchctl = run, uid = process.getuid?.() } = {}) {
+  const file = agentFile(dir);
+  if (!fs.existsSync(file)) return false;
+  try {
+    await launchctl('launchctl', ['kickstart', `gui/${uid}/${LABEL}`]);
+    return true;
+  } catch {
+    try {
+      await loadAgent(file, { launchctl, uid });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+}
+
 export function uninstallAgent({ dir = agentsDir() } = {}) {
   const file = agentFile(dir);
   if (!fs.existsSync(file)) return [];

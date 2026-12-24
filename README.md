@@ -77,6 +77,10 @@ its own.
 
 **Windows** and **WSL**: see [Getting started](https://github.com/AgusRdz/foreman/wiki/Getting-started).
 
+foreman is free and not signed by Apple or Microsoft: with the script there is nothing to do, but an archive
+downloaded with a browser makes the system ask first. See
+[If your system blocks foreman](https://github.com/AgusRdz/foreman/wiki/Getting-started#if-your-system-blocks-foreman).
+
 ## Using it
 
 1. Add the folder where you keep your clones in Settings, Repositories (`Alt+,`).
