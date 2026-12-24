@@ -1,0 +1,28 @@
+# Shortcuts and palette
+
+## Everywhere
+
+| Shortcut | Does |
+| - | - |
+| `Alt+1` to `Alt+9` | select the session listed in that position |
+| `Alt+J` | select the next session waiting for you |
+| `Alt+I` / `Alt+,` | Inbox / Settings |
+| `Alt+M` | the desktop |
+| `Ctrl+Alt+1` to `Ctrl+Alt+9` | go to the desktop in that position (not with AltGr) |
+| `Alt+N` | New session |
+| `Alt+K` | the command palette |
+| `Alt+S` | collapse or expand the sidebar |
+| `F2` | on a card in the sidebar or a desktop's tab, rename it |
+| `Shift+Enter` | in the terminal, a line break instead of sending the prompt |
+
+In a browser tab some `Alt` shortcuts can meet the browser's own. In [the app](The-app.md)'s own window they do not.
+
+The [Inbox](Inbox.md#keys) and the [Changes tab](Sessions.md#the-changes-tab) have keys of their own.
+
+## The palette
+
+`Alt+K` opens the command palette. Type a few letters to find a session, an inbox item, an action to launch, a schedule
+to run, a desktop or a command, then the arrows and `Enter`. With a session open it also offers what its card does.
+Initials work too: `nw` finds "Go to the next waiting session".
+
+Some things are only there: **Show the tour**, **Quit foreman**, and **Quit and end every session**.

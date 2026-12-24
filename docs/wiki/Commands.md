@@ -1,0 +1,38 @@
+# Commands
+
+`foreman help` lists them. From a checkout each one is an npm script: `npm start`, `npm run doctor`,
+`npm run stop -- --all`.
+
+| Command | Does |
+| - | - |
+| `foreman` or `foreman start` | Runs the server, by default on `http://127.0.0.1:7430`. When another foreman already answers on the port it says so and ends without error; when another program holds the port it fails. |
+| `foreman stop` | Stops the server. Sessions keep running in the pty-host. |
+| `foreman stop --all` | Also stops the pty-host, ending every session in it. Each conversation can be resumed later. |
+| `foreman doctor` | A checklist of what foreman needs; exits 1 when a required check fails. |
+| `foreman install-hooks [settings file]` | Adds foreman's hooks to Claude Code's settings, `~/.claude/settings.json` by default, keeping a `.bak` copy. |
+| `foreman install-autostart [--desktop]` | Starts the server at logon, and on macOS right away ([Getting started](Getting-started.md#autostart)). |
+| `foreman uninstall-autostart` | Removes it. |
+| `foreman update [--check] [--force]` | Installs the latest release after checking its signature and hash; `--check` only tells, `--force` installs even when it is not newer. |
+| `foreman version` | The version. |
+
+Two more are run by foreman itself: `foreman hook`, which Claude Code runs on every hook event, and `foreman pty-host`,
+the process that holds the sessions' terminals.
+
+## doctor
+
+`foreman doctor` checks:
+
+- Node.js: built into the release, or 22 or newer for a checkout
+- `claude` on `PATH`, with its version
+- `gh` and `glab` installed and logged in; required only for an inbox you turned on, and it never prints account names or
+  tokens
+- foreman's hooks in `~/.claude/settings.json`, and that they run this copy of foreman
+- the port free, or answered by foreman
+
+The same checklist is in Settings, Integrations, with whether autostart is installed.
+
+## The pty-host
+
+The sessions' terminals live in a separate process, the pty-host, which the server starts when it needs it. That is
+why sessions survive `foreman stop`, a crash of the server and `foreman update`. Only `foreman stop --all`, **Quit and
+end every session** in the page, or the machine shutting down end them.

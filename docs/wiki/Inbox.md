@@ -1,0 +1,31 @@
+# Inbox
+
+The Inbox (`Alt+I`) lists your pull requests on GitHub and merge requests on GitLab: those waiting for your review, and
+your own. It is what foreman shows when no session is selected.
+
+Turn GitHub or GitLab on in Settings, Integrations. foreman asks `gh` and `glab`, under your own logins, every few
+minutes (5 by default), and optionally only during some hours and while the screen is unlocked. GitLab can be a
+self-hosted host.
+
+## An item
+
+Each item shows its CI, conflicts, approvals, whether someone else asked for changes and, on a review request, what your
+own review says. An item whose repository has a local clone in your repository folders gets the buttons of your
+[actions](Actions.md), which start a session on it.
+
+When a project was renamed or moved, a clone with the old address is still found, and the item says **origin uses old
+path**.
+
+**Snooze** hides a review request until it changes in any way. The **snoozed** button next to the heading shows the
+hidden ones.
+
+## Keys
+
+| Key | Does |
+| - | - |
+| `/` | focus the filter box |
+| `j` / `k` | move |
+| `Enter` | run the first action, or show the session already working on it |
+| `o` | open in the browser |
+| `s` | snooze a review request |
+| `r` | refresh |

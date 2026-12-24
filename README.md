@@ -11,6 +11,9 @@ review the pull requests waiting on you.
 
 It runs on your machine only, on `127.0.0.1`, under your own `claude`, `gh` and `glab` logins. Nothing is uploaded.
 
+The [wiki](docs/wiki/Home.md) covers each part in more depth: getting started, sessions, desktops, the Inbox, the app,
+notifications, themes and fonts, every setting, security and development.
+
 ## Requirements
 
 - [Claude Code](https://docs.claude.com/en/docs/claude-code) (`claude` on `PATH`)
@@ -76,14 +79,14 @@ buttons.
 | - | - |
 | `Alt+1` to `Alt+9` | select the session listed in that position |
 | `Alt+I` / `Alt+,` | Inbox / Settings |
-| `Alt+M` | the desktop: up to four sessions side by side |
+| `Alt+M` | the desktop: sessions side by side |
 | `Ctrl+Alt+1` to `Ctrl+Alt+9` | go to the desktop in that position (not with AltGr) |
 | `Alt+N` | New session |
 | `Alt+K` | the command palette |
 | `Alt+J` | select the next session waiting for you |
 | `Shift+Enter` | in the terminal, a line break instead of sending the prompt |
 | `Alt+S` | collapse or expand the sidebar |
-| `F2` | on a card in the sidebar, rename that session |
+| `F2` | on a card in the sidebar or a desktop's tab, rename it |
 | `/` | in the Inbox, focus the filter box |
 | `j` / `k`, `Enter`, `o` | in the Inbox, move, run the first action (or show its session), open in the browser |
 | `s` / `r` | in the Inbox, snooze a review request, refresh |
@@ -147,8 +150,9 @@ Click a file for its diff. It is read-only, never fetches, and reads again when 
 turn, or with the refresh button. Keys: `j`/`k` or the arrows move, `Enter` opens a diff, `Esc` goes back to the files and
 then to the terminal, `r` refreshes. It also says when another live session works in the same folder.
 
-The **desktop** (`Alt+M` or the grid button in the header) shows up to four sessions side by side, each in its own
-terminal: one fills it, two sit next to each other, three or four make two rows. **Add to** and the desktop's name on a session's card
+The **desktop** (`Alt+M` or the grid button in the header) shows sessions side by side, each in its own terminal, four
+by default and up to 16 (Settings, Sessions): one fills it, two sit next to each other, three or four make two rows, and
+more make a grid. **Add to** and the desktop's name on a session's card
 puts it there, and the × on its tile takes it off. Only the tile you clicked takes the keyboard, and it has an accent
 border; a tile waiting for you has an amber one. On the desktop, `Alt+1` to `Alt+9`, `Alt+J` and a click on a card focus
 the session's tile when it has one, and open the session on its own otherwise. **Open** on a tile does that too. A session
@@ -244,7 +248,8 @@ changed elsewhere asks you to reload first.
 Nothing changes until **Save**; **Discard** goes back to what is saved, and leaving with unsaved changes asks first.
 
 A warning in the header says when the Claude Code hooks are missing or belong to another foreman. The tour of the first visit
-can be run again from the command palette (`Alt+K`, **Show the tour**).
+can be run again from the command palette (`Alt+K`, **Show the tour**); a later version that adds steps shows only the
+new ones, once.
 
 ## Custom themes
 

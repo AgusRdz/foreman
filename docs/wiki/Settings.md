@@ -1,0 +1,20 @@
+# Settings
+
+Settings (`Alt+,`) are stored in `~/.foreman/config.json`. Nothing changes until **Save**, the one button for every tab;
+**Discard** goes back to what is saved, and leaving with unsaved changes asks first. A save that meets a file changed
+elsewhere, by hand or from another tab, asks you to reload first.
+
+| Tab | Holds |
+| - | - |
+| Repositories | folders searched, three levels deep, for git repositories, with how many clones each holds. Type a path (`~` works) or pick one with Browse. They find the local clone of an inbox item and the folders New session offers. |
+| [Actions](Actions.md) | named prompts that start a session |
+| [Schedules](Schedules.md) | actions or commands on a cron schedule |
+| [Auto-review](Auto-review.md) | reviews that start by themselves |
+| Appearance | light, dark or system, and a [theme](Themes-and-fonts.md) for each |
+| Sessions | the terminal's font, size and line height; [fonts to install](Themes-and-fonts.md#terminal-fonts); the system's writing and dictation tools in the terminal (off by default); whether sessions started outside foreman are listed; how many sessions a [desktop](Desktops.md) holds; [Quit](The-app.md#quitting) |
+| [Notifications](Notifications-and-sounds.md) | notifications, sounds, your own sounds |
+| Integrations | GitHub and GitLab for the [Inbox](Inbox.md), how often and when to poll; the health checklist (`foreman doctor` and autostart); the server port, which takes effect after a restart |
+
+A warning in the header says when Claude Code's hooks are missing or belong to another copy of foreman.
+
+Every value is in the [configuration reference](Configuration-reference.md).

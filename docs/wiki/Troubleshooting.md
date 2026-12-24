@@ -1,0 +1,21 @@
+# Troubleshooting
+
+**Run `foreman doctor` first.** It names what is missing and how to fix it.
+
+| Problem | What to do |
+| - | - |
+| The header says the hooks are missing, or a session never leaves "starting", or shows no context meter | The hooks are missing or run another copy of foreman: `foreman install-hooks`, then start a new session. |
+| Port already in use | Another program holds it. Set `FOREMAN_PORT`, or `port` in `config.json`. A second `foreman start` while foreman runs says so and ends without error. |
+| The app says foreman is not running | `foreman start`. With autostart it starts at the next logon. |
+| No notification appears | Allow notifications for foreman (**Allow notifications** in the header). On macOS, the system's come from Script Editor: allow them in System Settings, Notifications, and check that no Focus mode is on. |
+| The app icon shows no count | It needs the notifications permission, and a foreman window open. |
+| No sound plays | The browser holds sound back until you click or type in the page once after it loads. |
+| A sound of your own is not offered | Its name takes lowercase letters, digits and dashes; it must be MP3, WAV, OGG or M4A and under 1 MB. Press **Look for new sounds**. |
+| A font just installed does not show | Restart the browser or the app. |
+| A blue button sits at the terminal's cursor | The system's writing tools are on: turn them off in Settings, Sessions. |
+| The usage meter says "usage unavailable" | foreman asks `claude -p "/usage"`. From Git Bash, a bare `/usage` argument becomes a Windows path, so try it from PowerShell or `cmd`. foreman itself is not affected. |
+| Settings say they changed elsewhere | The file was edited by hand or from another tab: press Reload. |
+| `foreman update` refuses a release | Its signature or its hash did not match, and nothing was changed. Try again later, and report it if it stays. |
+
+The server's log is in `~/.foreman/server.out.log` and `server.err.log` when it runs from autostart or the install
+script.

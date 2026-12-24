@@ -1,0 +1,60 @@
+# Development
+
+## Without Node on your machine
+
+The `Makefile` runs Node in the `dev` container from `docker-compose.yml`, which keeps its own Linux `node_modules` in a
+volume.
+
+```sh
+make install       # builds the container and installs the dependencies
+make up            # starts the container; make down stops it
+make shell         # a shell in the container
+make logs          # the container's output
+make test          # the tests
+make build         # the Linux release of this machine's architecture, in dist/
+make build-macos   # both macOS releases, built on Linux as the release workflow does, in dist/
+make uninstall     # removes the container, its image and its volumes
+```
+
+The container only holds Node. foreman starts `claude` and receives its hooks, so foreman itself runs on the host: from
+a release built with `make build` or `make build-macos`, or with Node there. `make npm CMD="..."` and
+`make npx CMD="..."` pass a command on, and refuse the scripts that would run foreman in the container.
+
+## With Node
+
+```sh
+npm install
+npm test
+npm start
+```
+
+## The code
+
+- `src/cli.js` and `src/commands/`: the `foreman` commands
+- `src/server/`: the server, the session manager, the Inbox, schedules, auto-review, config, themes, sounds and fonts
+- `src/pty-host/`: the process that holds the terminals
+- `hook/foreman-hook.js`: what Claude Code runs on each hook event
+- `public/`: the page, plain modules with no build step
+- `scripts/`: the build, the macOS build and the install script
+
+Tests use `node --test` and synthetic fixtures only.
+
+## The release
+
+The release is one folder: the `foreman` executable, a Node single executable application with foreman inside, next to
+node-pty, the page and xterm.
+
+A release is a `v*` tag that matches the version in `package.json`: set the version, commit, then `git tag v0.2.0` and
+`git push origin v0.2.0`. The release workflow:
+
+1. builds Linux (x64 and arm64) and Windows (x64) on their own runners, runs the tests and a smoke test of each
+   executable;
+2. builds macOS (arm64 and x64) on Linux, from the official macOS Node of the same version, signed ad hoc with
+   `rcodesign`, since macOS runners can wait long in the queue;
+3. runs both macOS executables on a macOS runner, a session in a pty included, without holding up the release;
+4. signs `SHA256SUMS` with the release key, attests each archive and publishes them.
+
+Started by hand from the Actions tab, it only builds, and keeps the archives as artifacts of the run.
+`node scripts/build.js --target darwin-arm64 --node <path>` does a macOS build by hand.
+
+The release key's private half is the repository secret `SIGNING_KEY`; its public half is in `src/commands/update.js`.

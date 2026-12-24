@@ -1,0 +1,93 @@
+# Sessions
+
+Each session is a real `claude` process in a terminal of its own. foreman starts it, keeps it in the pty-host, and learns
+what it does from Claude Code's hooks.
+
+## The list
+
+The sidebar lists every session. A card shows:
+
+- a dot for its state: starting, working, waiting for you, idle, ended
+- its name, the repository folder, and how long since its last activity
+- how full its context window is; hover the percentage for the tokens read or written fresh, written to and read from
+  the cache. It turns amber at 80% and red at 90%.
+- a summary of what it did since you last had it open for three seconds or more: prompts, edits and files, commits,
+  test runs, subagents and the last skill. A dot after the name means there is something new.
+
+The chips above the list filter by how a session was started: plain, or by one of your [actions](Actions.md). Live
+sessions come first, in the order they were opened, so a session keeps its place and its `Alt` number. Ended ones follow
+under **Ended**.
+
+When a turn ends but subagents or shells it started still run, the session shows **working · N in background**.
+
+## Groups
+
+Live sessions in one repository sit together, where the oldest of them is, under a heading with the repository's name,
+how many there are, and the dot of the one that most needs you (waiting, then working). Its worktrees count as the
+repository, and so does a folder inside it.
+
+Click a heading to fold the group. The browser remembers it, and a folded group still opens for the session selected in
+it. A repository with one live session has no heading. `Alt+1` to `Alt+9` and `Alt+J` follow this order, folded or not.
+
+## A session open
+
+Selecting a card shows, over the terminal:
+
+- its name, with **Rename**, **Restart** (stops and resumes it) and **Kill**, which both ask first; for an ended one,
+  **Resume** and **Dismiss** (forgets it)
+- **Add to desktop**, which puts it on a [desktop](Desktops.md)
+- the folder it runs in
+- the context line, such as `Context 131.8k of 1M (13%) · 2.5k out · model`. The window is 1M tokens for current models,
+  and 200K for Haiku and the generations before 4.6, or when the model id ends in `[1m]`.
+- what the session asks while it waits for you, and your last prompt
+
+In the terminal, web links open in a new tab, what Claude copies in its fullscreen mode reaches your clipboard, an image
+you paste goes to Claude, and `Shift+Enter` is a line break instead of sending the prompt.
+
+The system's writing and dictation tools are off in the terminal, so their button does not sit at its cursor.
+Settings, Sessions turns them on, for dictating a prompt.
+
+## Names
+
+**Rename**, or `F2` on a card, names a session, up to 80 characters. In the sidebar `Enter` saves, `Esc` or leaving the
+field cancels, and an empty name goes back to the generated title.
+
+A `/rename` typed in the session names it here too, read from its transcript, and the later of the two wins. A plain
+session with no name shows the title Claude Code gave the conversation; one started by an action keeps its action and
+number.
+
+## Parking
+
+**Park** sets a session aside with a reason, for one that waits on somebody else. Parked sessions are listed under the
+live ones and left out of `Alt+J` and the header counts; after two working days they show **stale**. A park ends with your
+next prompt, when the session starts a new wait, or with **Unpark**.
+
+## Sessions started outside foreman
+
+Sessions you start with `claude` in any terminal are listed too, while they run. Their terminal is where you opened them,
+so here they can be watched, renamed and parked, not typed into, and they cannot go on a desktop. A name given here is
+forgotten when foreman restarts, unless it came from `/rename`. Turn them off in Settings, Sessions.
+
+## The Changes tab
+
+**Changes**, next to **Terminal**, shows what the session did to its repository: the branch and how far it is from the
+default one, the commits ahead (up to 50), and every changed file, committed or not, with its added and removed lines.
+Click a file for its diff.
+
+It is read-only, never fetches, and reads again when you open it, when the session finishes a turn, or with the refresh
+button. It also says when another live session works in the same folder.
+
+| Key | Does |
+| - | - |
+| `j` / `k`, arrows | move |
+| `Enter` | open the diff |
+| `Esc` | back to the files, then to the terminal |
+| `r` | refresh |
+
+## Where the numbers come from
+
+The context numbers come from the session's transcript in `~/.claude/projects`, reading only the bytes added since the
+last look, every ten seconds while the page is visible. A missing or unreadable transcript shows nothing. The last
+prompt is the first 300 characters of what you last sent, taken from the prompt-submit hook.
+
+Sessions survive `foreman stop`, a crash of the server and `foreman update`; see [Commands](Commands.md#the-pty-host).

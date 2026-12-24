@@ -1,0 +1,45 @@
+# Launching sessions
+
+## New session
+
+**+** in the header, or `Alt+N`, opens the New session dialog:
+
+1. Pick a repository from the folders in Settings, Repositories, or one of those folders itself, to start a plain session
+   where several repositories live.
+2. Pick **Plain session**, or an [action](Actions.md) that needs no inbox item. An action whose prompt uses only `{key}`
+   asks for the number.
+3. Optionally, give the session a name.
+
+The box under it shows the command that will start. The star on a repository adds it to **Favorites**, the tab the dialog
+then opens on. In the filter box, up and down move, `Enter` chooses, and left and right switch tabs while it is empty.
+
+Sessions also start from the buttons on an [Inbox](Inbox.md) item, from [schedules](Schedules.md), from
+[auto-review](Auto-review.md) and from the palette (`Alt+K`).
+
+## Already here
+
+When the chosen repository already has sessions, **Already here** lists the live ones with **Open**, and the last three
+that ended with **Resume**, so you can go back to one instead of starting another.
+
+## Worktrees
+
+**In a new worktree** gives the session a checkout of its own, `.claude/worktrees/<name>` in the repository, so it can run
+next to another one.
+
+An action that is not isolated needs the repository to itself. When a session already holds the checkout, the box is
+ticked for you (you can untick it), and if the launch is still refused, foreman offers to show that session or to start
+in a worktree.
+
+A worktree stays on disk after its session ends; `git worktree remove` deletes it. The first time, foreman adds
+`.claude/worktrees/` to the repository's `.git/info/exclude`, so the main checkout does not list it as untracked. That is
+the only thing foreman itself writes in a repository.
+
+## Resuming
+
+Resuming an ended session starts `claude --resume` in the directory the session really ran in, which for an isolated
+action is a worktree, and falls back to the folder it was started from if that is gone.
+
+## The plan, not the API
+
+`ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` are left out of every session and scheduled command, so they use the plan
+`claude` is logged in to instead of paying the API per token.
