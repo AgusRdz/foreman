@@ -28,9 +28,6 @@ A turn that stopped short leaves the session idle and says why: **idle, interrup
 such as **idle, usage or rate limit reached**. It goes away with your next prompt. This needs the hooks of this version:
 when the header says **Hooks need an update**, click it and press **Install hooks**. Interruptions need Claude Code 2.1.335 or later.
 
-Images Claude shows inline, such as a screenshot you paste, are drawn in the terminal too. foreman tells Claude its
-terminal can draw them, so a session started before the release that brought this shows them once it is restarted.
-
 ## Groups
 
 Live sessions in one repository sit together, where the oldest of them is, under a heading with the repository's name,

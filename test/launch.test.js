@@ -24,13 +24,13 @@ test('resume is --resume with the session id', () => {
 
 test('the session env adds the id and port to the base env without touching it', () => {
   const base = { PATH: 'x' };
-  assert.deepEqual(sessionEnv(base, id, 7430), { PATH: 'x', FOREMAN_SESSION: id, FOREMAN_PORT: '7430', CLAUDE_CODE_FORCE_TERMINAL_IMAGES: '1' });
+  assert.deepEqual(sessionEnv(base, id, 7430), { PATH: 'x', FOREMAN_SESSION: id, FOREMAN_PORT: '7430' });
   assert.deepEqual(base, { PATH: 'x' });
 });
 
 test('API keys never reach a session, so it uses the plan claude is logged in to', () => {
   const env = sessionEnv({ PATH: 'x', ANTHROPIC_API_KEY: 'k', ANTHROPIC_AUTH_TOKEN: 't' }, id, 7430);
-  assert.deepEqual(env, { PATH: 'x', FOREMAN_SESSION: id, FOREMAN_PORT: '7430', CLAUDE_CODE_FORCE_TERMINAL_IMAGES: '1' });
+  assert.deepEqual(env, { PATH: 'x', FOREMAN_SESSION: id, FOREMAN_PORT: '7430' });
 });
 
 test('a worktree goes in as one --worktree=name argument ahead of the prompt', () => {

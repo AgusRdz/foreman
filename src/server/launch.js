@@ -35,5 +35,5 @@ export function withoutApiKeys(base) {
   return rest;
 }
 
-// Claude draws images inline only in a terminal it knows can, which it cannot ask foreman's; the page's terminal can.
-export const sessionEnv = (base, id, port) => ({ ...withoutApiKeys(base), FOREMAN_SESSION: id, FOREMAN_PORT: String(port), CLAUDE_CODE_FORCE_TERMINAL_IMAGES: '1' });
+// Claude is not told to draw images: forced, it picks kitty's unicode placeholders, which the page's terminal cannot draw.
+export const sessionEnv = (base, id, port) => ({ ...withoutApiKeys(base), FOREMAN_SESSION: id, FOREMAN_PORT: String(port) });
