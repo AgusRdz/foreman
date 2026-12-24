@@ -221,7 +221,7 @@ const settings = createSettings($('settings-view'), {
   onSession: (id) => select(id),
   onQuit: (all) => quitForeman(all),
   onPermission: () => { renderPills(); reportPage(true); },
-  onUpdate: () => offerUpdate(),
+  onUpdate: (next) => { update = next; renderPills(); offerUpdate(); },
 });
 
 function showView(name) {
