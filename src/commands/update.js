@@ -6,7 +6,7 @@ import { createHash, createPublicKey, verify } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { startAgent } from '../autostart.js';
+import { startAgent, startUnit } from '../autostart.js';
 import { foremanHome } from '../paths.js';
 import { installDir, isBinary, version } from '../runtime.js';
 import { stopServer } from './stop.js';
@@ -84,10 +84,12 @@ function swap(from, into, aside) {
   }
 }
 
-// The server comes back through its launch agent on macOS, so launchd goes on restarting it after a failure; otherwise,
+// The server comes back through its launch agent on macOS or its user service on Linux, so they go on restarting it
+// after a failure; otherwise,
 // or when launchd will not, detached, writing where autostart's would.
-async function startServer(exe, home, { platform = process.platform, viaAgent = startAgent } = {}) {
+async function startServer(exe, home, { platform = process.platform, viaAgent = startAgent, viaUnit = startUnit } = {}) {
   if (platform === 'darwin' && (await viaAgent())) return;
+  if (platform === 'linux' && (await viaUnit())) return;
   const out = fs.openSync(path.join(home, 'server.out.log'), 'a');
   const err = fs.openSync(path.join(home, 'server.err.log'), 'a');
   spawn(exe, ['start'], { detached: true, stdio: ['ignore', out, err], windowsHide: true }).unref();

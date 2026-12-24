@@ -74,6 +74,7 @@ jobs:
         shell: pwsh
         env:
           FOREMAN_NO_OPEN: '1'
+          GH_TOKEN: ${{ github.token }}
         run: |
           ./scripts/install.ps1
           $exe = Join-Path $env:USERPROFILE '.foreman\bin\foreman.exe'
@@ -92,14 +93,27 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
-      - name: install.sh installs the latest release, and foreman answers
+      - name: install.sh installs the latest release as a systemd user service, which restarts it after a failure
         env:
           FOREMAN_NO_OPEN: '1'
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          sudo loginctl enable-linger "$USER"
+          export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+          for _ in $(seq 1 20); do systemctl --user show-environment > /dev/null 2>&1 && break; sleep 0.5; done
           sh scripts/install.sh
           ~/.foreman/bin/foreman version
+          for _ in $(seq 1 40); do curl -fs -o /dev/null http://127.0.0.1:7430/api/sessions && break; sleep 0.25; done
+          systemctl --user is-active foreman.service
+          pid=$(systemctl --user show -p MainPID --value foreman.service)
+          kill -9 "$pid"
+          sleep 6
+          for _ in $(seq 1 40); do curl -fs -o /dev/null http://127.0.0.1:7430/api/sessions && break; sleep 0.25; done
+          [ "$(systemctl --user show -p MainPID --value foreman.service)" != "$pid" ]
           curl -fs -o /dev/null http://127.0.0.1:7430/api/sessions
           ~/.foreman/bin/foreman update --check
           sh scripts/install.sh | grep -q 'already installed'
           ~/.foreman/bin/foreman stop
+          sleep 2
+          [ "$(systemctl --user is-active foreman.service || true)" != active ]

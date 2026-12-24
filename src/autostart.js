@@ -156,8 +156,73 @@ export function uninstallAgent({ dir = agentsDir() } = {}) {
   return [file];
 }
 
+// Linux: a systemd user service, which starts the server when you log in and again when it ends in failure.
+// KillMode=process leaves the pty-host, and so the sessions, alone when the server restarts or stops.
+const UNIT = 'foreman.service';
+const unitsDir = () => path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'systemd', 'user');
+const unitQuoted = (value) => `"${String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/%/g, '%%')}"`;
+
+export const systemdUnit = ({ node, script, home, path: list }) => `[Unit]
+Description=foreman, a workspace for Claude Code sessions
+
+[Service]
+ExecStart=${unitQuoted(node)} ${unitQuoted(script)}
+Environment=${unitQuoted(`PATH=${list}`)}
+Restart=on-failure
+KillMode=process
+StandardOutput=append:${path.join(home, 'server.out.log')}
+StandardError=append:${path.join(home, 'server.err.log')}
+
+[Install]
+WantedBy=default.target
+`;
+
+// Whether this Linux runs systemd with a user session that systemctl --user can reach.
+export async function hasUserSystemd({ systemctl = run } = {}) {
+  if (!fs.existsSync('/run/systemd/system')) return false;
+  try {
+    await systemctl('systemctl', ['--user', 'show-environment']);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function installUnit({ dir = unitsDir(), home, systemctl = run, load = true, ...spec }) {
+  for (const folder of [dir, home]) fs.mkdirSync(folder, { recursive: true });
+  const file = path.join(dir, UNIT);
+  fs.writeFileSync(file, systemdUnit({ home, ...spec }));
+  if (load) {
+    await systemctl('systemctl', ['--user', 'daemon-reload']);
+    await systemctl('systemctl', ['--user', 'enable', '--now', UNIT]);
+  }
+  return [file];
+}
+
+export async function uninstallUnit({ dir = unitsDir(), systemctl = run, load = true } = {}) {
+  const file = path.join(dir, UNIT);
+  if (!fs.existsSync(file)) return [];
+  if (load) await systemctl('systemctl', ['--user', 'disable', UNIT]).catch(() => {});
+  fs.rmSync(file);
+  if (load) await systemctl('systemctl', ['--user', 'daemon-reload']).catch(() => {});
+  return [file];
+}
+
+// Starts the server through its user service when it is installed, so systemd keeps watching it; restart also replaces
+// a server still exiting. False when there is no service, or systemd would not.
+export async function startUnit({ dir = unitsDir(), systemctl = run } = {}) {
+  if (!fs.existsSync(path.join(dir, UNIT))) return false;
+  try {
+    await systemctl('systemctl', ['--user', 'restart', UNIT]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function autostartState({ platform = process.platform, wsl = isWsl() } = {}) {
   if (platform === 'darwin') return { supported: true, installed: fs.existsSync(agentFile(agentsDir())) };
+  if (platform === 'linux' && !wsl) return { supported: await hasUserSystemd(), installed: fs.existsSync(path.join(unitsDir(), UNIT)) };
   if (platform !== 'win32' && !wsl) return { supported: false, installed: false };
   try {
     return { supported: true, installed: fs.existsSync(windowsFiles(await windowsFolders({ wsl })).start) };

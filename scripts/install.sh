@@ -62,9 +62,11 @@ echo "foreman $("$DIR/foreman" version) is installed in $DIR."
 if [ "$os" = darwin ] || grep -qi microsoft /proc/version 2> /dev/null; then
   "$DIR/foreman" install-autostart
   [ "$os" = darwin ] || nohup "$DIR/foreman" start >> "$HOME/.foreman/server.out.log" 2>> "$HOME/.foreman/server.err.log" &
+elif [ -d /run/systemd/system ] && systemctl --user show-environment > /dev/null 2>&1; then
+  "$DIR/foreman" install-autostart
 else
   nohup "$DIR/foreman" start >> "$HOME/.foreman/server.out.log" 2>> "$HOME/.foreman/server.err.log" &
-  echo "There is no autostart on Linux: run $DIR/foreman start after a restart, or add it to your session's startup."
+  echo "No systemd user session here, so no autostart: run $DIR/foreman start after you log in."
 fi
 
 # The page opens in the browser once the server answers, where Install app puts foreman in a window of its own.

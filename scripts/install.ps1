@@ -34,7 +34,12 @@ try {
   }
   Write-Host 'SHA-256 checked.'
 
-  if ((Get-Command gh -ErrorAction SilentlyContinue) -and ((& gh auth status 2>&1) -match 'Logged in')) {
+  $ghReady = $false
+  if (Get-Command gh -ErrorAction SilentlyContinue) {
+    & gh auth status *> $null
+    $ghReady = $LASTEXITCODE -eq 0
+  }
+  if ($ghReady) {
     & gh attestation verify (Join-Path $tmp $name) --repo $Repo *> $null
     if ($LASTEXITCODE -ne 0) { Write-Error "foreman: $name has no valid attestation from $Repo; nothing was installed." }
     Write-Host "Attestation verified: built by the release workflow of $Repo."

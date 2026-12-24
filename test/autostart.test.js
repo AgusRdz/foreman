@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { installAgent, installWindows, launchAgent, loadAgent, serverCommand, startAgent, startScript, uninstallAgent, uninstallWindows, wslServerCommand } from '../src/autostart.js';
+import { installAgent, installUnit, installWindows, launchAgent, loadAgent, serverCommand, startAgent, startUnit, systemdUnit, uninstallUnit, startScript, uninstallAgent, uninstallWindows, wslServerCommand } from '../src/autostart.js';
 
 const command = serverCommand({ node: 'C:\\Program Files\\nodejs\\node.exe', script: 'C:\\dev\\my repo\\src\\server\\index.js' });
 const LOGS = 'C:\\Users\\me\\.foreman';
@@ -99,4 +99,34 @@ test('after an update the server starts through its launch agent: kickstart, els
   assert.equal(await startAgent({ dir, launchctl: unloaded, uid: 501 }), true);
   assert.deepEqual(calls, ['kickstart', 'bootout', 'bootstrap']);
   assert.equal(await startAgent({ dir, launchctl: async () => { throw new Error('no launchd'); }, uid: 501 }), false);
+});
+
+test('on Linux a systemd user service starts the server at login and after a failure, and leaves the sessions alone', () => {
+  const unit = systemdUnit({ node: '/home/me/.foreman/bin/foreman', script: 'start', home: '/home/me/.foreman', path: '/usr/bin:/bin' });
+  assert.match(unit, /^ExecStart="\/home\/me\/\.foreman\/bin\/foreman" "start"$/m);
+  assert.match(unit, /^Environment="PATH=\/usr\/bin:\/bin"$/m);
+  assert.match(unit, /^Restart=on-failure$/m);
+  assert.match(unit, /^KillMode=process$/m);
+  assert.match(unit, /^StandardOutput=append:\/home\/me\/\.foreman\/server\.out\.log$/m);
+  assert.match(unit, /^WantedBy=default\.target$/m);
+  assert.match(systemdUnit({ node: '/a "b"/100%', script: 's', home: '/h', path: '' }), /ExecStart="\/a \\"b\\"\/100%%"/);
+});
+
+test('installing the service enables it now; removing it disables it; an update restarts through it', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'foreman-unit-'));
+  const home = path.join(dir, 'home');
+  const calls = [];
+  const systemctl = async (cmd, args) => { calls.push(args.join(' ')); };
+  const [file] = await installUnit({ dir, home, systemctl, node: '/x/foreman', script: 'start', path: '/bin' });
+  assert.equal(file, path.join(dir, 'foreman.service'));
+  assert.deepEqual(calls, ['--user daemon-reload', '--user enable --now foreman.service']);
+  calls.length = 0;
+  assert.equal(await startUnit({ dir, systemctl }), true);
+  assert.deepEqual(calls, ['--user restart foreman.service']);
+  calls.length = 0;
+  assert.deepEqual(await uninstallUnit({ dir, systemctl }), [file]);
+  assert.deepEqual(calls, ['--user disable foreman.service', '--user daemon-reload']);
+  assert.equal(fs.existsSync(file), false);
+  assert.equal(await startUnit({ dir, systemctl }), false);
+  assert.deepEqual(await uninstallUnit({ dir, systemctl }), []);
 });

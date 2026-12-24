@@ -28,7 +28,8 @@ The script:
    workflow ([Security and privacy](Security-and-privacy.md));
 3. unpacks it in `~/.foreman/bin`;
 4. adds foreman's hooks to `~/.claude/settings.json`, keeping the old file as `settings.json.bak`;
-5. on macOS and in WSL, sets up [autostart](#autostart), which also starts foreman right away; on Linux, starts it;
+5. sets up [autostart](#autostart) where there is one (macOS, WSL, and Linux with systemd), which also starts foreman
+   right away; elsewhere, starts it;
 6. opens `http://127.0.0.1:7430` in your browser (`FOREMAN_NO_OPEN=1` skips it), where **Install app** puts foreman in
    a window of its own.
  If foreman is already installed, the script says so and points to `foreman update`.
@@ -137,7 +138,10 @@ foreman uninstall-autostart   # removes it
   with its icon, which starts the server if needed and opens the page. `--desktop` adds the same shortcut to the
   desktop.
 - **WSL**: the same as Windows; Windows starts the server inside the distro.
-- **Linux**: not supported. Add `foreman start` to your session's startup.
+- **Linux**: a systemd user service, `~/.config/systemd/user/foreman.service`, which starts the server when you log in
+  and again if it stops on a failure; `foreman stop` stops it until the next login. It needs systemd with a user
+  session (`systemctl --user` works); without one, add `foreman start` to your session's startup. To keep it running
+  while you are logged out, `loginctl enable-linger`.
 
 The server's output goes to `server.out.log` and `server.err.log` in `~/.foreman` (in `%LOCALAPPDATA%\foreman` from WSL),
 and they are not rotated. Autostart holds the path of the foreman executable, the port and, on macOS and WSL, your

@@ -71,8 +71,8 @@ curl -fsSL https://raw.githubusercontent.com/AgusRdz/foreman/main/scripts/instal
 ```
 
 It checks the download against its signed SHA-256 (and its attestation, when `gh` is logged in), installs foreman in
-`~/.foreman/bin`, adds its hooks to Claude Code's settings (keeping a backup) and starts it; on macOS and WSL it also
-starts at every logon. Then it opens **http://127.0.0.1:7430**, where **Install app** puts foreman in a window of
+`~/.foreman/bin`, adds its hooks to Claude Code's settings (keeping a backup) and starts it, and again at every logon
+(on Linux, with systemd). Then it opens **http://127.0.0.1:7430**, where **Install app** puts foreman in a window of
 its own.
 
 **Windows**, in PowerShell:
