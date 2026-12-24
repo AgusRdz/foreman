@@ -14,7 +14,7 @@ const ACTIONS = [
 ];
 const ITEM = { key: '42', url: 'https://example.com/octo/widgets/pull/42', repo: 'octo/widgets', title: 'T' };
 
-function setup({ onWaiting, running, showExternalSessions = true, claude = '/bin/claude', ptys = [], actions = ACTIONS, dismissEnded = null } = {}) {
+function setup({ onWaiting, running, showExternalSessions = true, claude = '/bin/claude', ptys = [], actions = ACTIONS, dismissEnded = null, exitWait } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'foreman-sess-'));
   const calls = [];
   const host = {
@@ -37,6 +37,7 @@ function setup({ onWaiting, running, showExternalSessions = true, claude = '/bin
     onWaiting,
     running,
     onChange: () => changes.push(manager.list().map((s) => `${s.id}:${s.state}`)),
+    exitWait,
   });
   return { dir, calls, host, manager, changes, tick: (ms) => { now += ms; } };
 }
@@ -290,6 +291,25 @@ test('resume starts claude --resume in the same cwd and sets the session back to
   assert.equal(spec.cwd, path.resolve(dir));
   assert.equal(spec.env.FOREMAN_SESSION, id);
   await assert.rejects(manager.resume('ghost'), { status: 404 });
+});
+
+test('a resume right after SessionEnd waits for the old process to exit, and says so when it does not', async () => {
+  const ptys = [{ id: 'id-1', alive: true }];
+  const { dir, manager, calls } = setup({ ptys, exitWait: 1000 });
+  const { id } = await manager.create({ cwd: dir });
+  manager.hook({ session: id, event: 'SessionEnd' });
+  setTimeout(() => { ptys[0].alive = false; }, 250);
+  const resumed = await manager.resume(id);
+  assert.equal(resumed.state, 'starting');
+  const spawns = calls.filter(([c]) => c === 'spawn');
+  assert.equal(spawns.length, 2);
+  assert.deepEqual(spawns[1][1].args, ['--resume', id]);
+
+  const stuck = setup({ ptys: [{ id: 'id-1', alive: true }], exitWait: 200 });
+  const { id: other } = await stuck.manager.create({ cwd: stuck.dir });
+  stuck.manager.hook({ session: other, event: 'SessionEnd' });
+  await assert.rejects(stuck.manager.resume(other), { status: 409, message: /still stopping/ });
+  assert.equal(stuck.manager.list()[0].state, 'ended');
 });
 
 test('resume runs in the directory the session really ran in, and falls back to the original one when it is gone', async () => {

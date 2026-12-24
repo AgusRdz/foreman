@@ -12,6 +12,9 @@ const PROMPT_MAX = 2000;
 const TITLE_PROMPT_MAX = 60;
 const NAME_MAX = 80;
 const REASON_MAX = 200;
+// Claude's SessionEnd hook ends a session before its process has exited, so a resume waits this long for the old one.
+const EXIT_WAIT_MS = 5000;
+const EXIT_POLL_MS = 100;
 const EXTERNAL_ID = /^[\w-]{1,64}$/;
 
 const fail = (status, message, more) => Object.assign(new Error(message), { status, ...more });
@@ -88,7 +91,7 @@ const samePath = (a, b) => (process.platform === 'win32' ? a.toLowerCase() === b
 
 const withoutEnd = ({ endedAt, exitCode, waitingSince, parked, background, stopped, ...rest }) => rest;
 
-export function createSessionManager({ registry, getHost, getConfig, port, env, resolveClaude, newId, now, onChange, onWaiting = () => {}, running = async () => null }) {
+export function createSessionManager({ registry, getHost, getConfig, port, env, resolveClaude, newId, now, onChange, onWaiting = () => {}, running = async () => null, exitWait = EXIT_WAIT_MS }) {
   // Sessions started outside foreman, known only by their hooks and only while they live.
   const outside = new Map();
   const find = (id) => registry.get(id) ?? outside.get(id);
@@ -134,6 +137,14 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
     }
     apply(event);
     return true;
+  }
+
+  async function untilExited(id) {
+    const host = await getHost();
+    for (let waited = 0; (await host.list()).some((p) => p.id === id && p.alive); waited += EXIT_POLL_MS) {
+      if (waited >= exitWait) throw fail(409, 'the session is still stopping; try again in a moment');
+      await new Promise((resolve) => { setTimeout(resolve, EXIT_POLL_MS); });
+    }
   }
 
   async function launch(session, args, size, cwd = session.cwd) {
@@ -227,6 +238,7 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
           // gone: the original folder is the best that is left
         }
       }
+      await untilExited(id);
       // Stored before the spawn for the same reason as in create.
       registry.put(next);
       try {
