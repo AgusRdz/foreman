@@ -32,6 +32,11 @@ function appliesLabel(appliesTo) {
 // A prompt box as tall as its text, up to the most the stylesheet allows.
 const fitHeight = (box) => { box.style.height = 'auto'; box.style.height = `${box.scrollHeight + 2}px`; };
 
+const DISMISS_CHOICES = [['', 'Keep it until I dismiss it'], ['0', 'Remove it at once'], ['1', 'Remove it after a minute'], ['5', 'Remove it after 5 minutes'], ['15', 'Remove it after 15 minutes'], ['60', 'Remove it after an hour']];
+
+// A number typed into config.json by hand is offered too, so the choice shown is the one saved.
+const dismissChoices = (minutes) => (minutes === null || DISMISS_CHOICES.some(([v]) => v === String(minutes)) ? DISMISS_CHOICES : [...DISMISS_CHOICES, [String(minutes), `Remove it after ${minutes} minutes`]]);
+
 const newAction = () => ({ id: '', label: '', prompt: '', appliesTo: [], isolated: true });
 // A column with no title, the buttons', is named for screen readers.
 const table = (headers, rows) => el('div', { class: 'table-wrap' }, el('table', { class: 'grid' }, el('thead', {}, el('tr', {}, headers.map((h) => el('th', {}, h || el('span', { class: 'sr-only' }, 'Actions'))))), el('tbody', {}, rows)));
@@ -250,7 +255,10 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
       el('p', { class: 'muted' }, 'Off by default, so their button does not sit at the cursor; on, it offers dictation, for saying a prompt to Claude instead of typing it.'),
       check('Screen reader support in the terminal', () => draft.terminal.screenReader, (on) => { draft.terminal.screenReader = on; }),
       el('p', { class: 'muted' }, 'Lets VoiceOver, NVDA or Orca read what the session prints and what you type. It costs some speed, so it is off unless you use one.')),
-    panel('Session list', null, check('Show sessions started outside foreman', () => draft.showExternalSessions, (on) => { draft.showExternalSessions = on; })),
+    panel('Session list', null,
+      check('Show sessions started outside foreman', () => draft.showExternalSessions, (on) => { draft.showExternalSessions = on; }),
+      field('When a session ends cleanly, as with exit', select(dismissChoices(draft.dismissEnded), draft.dismissEnded === null ? '' : String(draft.dismissEnded), (v) => { draft.dismissEnded = v === '' ? null : Number(v); }),
+        'Only an exit code of 0 counts: a session that fails stays, so you can read why.')),
     panel('Desktops', null,
       field('Sessions on one desktop (1 to 16)', number(() => draft.desktopSessions, (v) => { draft.desktopSessions = v; }, { min: 1, max: 16 }),
         'Each one is a live terminal, so more than 4 can slow the page down, and the tiles get small on a laptop screen. A desktop that already holds more keeps them.')),

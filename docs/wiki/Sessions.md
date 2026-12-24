@@ -19,7 +19,8 @@ The sidebar lists every session. A card shows:
 With sessions of more than one kind, chips above the list filter by how a session was started: plain, by one of your
 [actions](Actions.md), or outside foreman. Live
 sessions come first, in the order they were opened, so a session keeps its place and its `Alt` number. Ended ones follow
-under **Ended**.
+under **Ended**, until you dismiss them. Settings, Sessions can remove one that ended cleanly, as with `exit`, at once or
+some minutes later; one that failed stays, so you can read why.
 
 When a turn ends but subagents or shells it started still run, the session shows **working, N in background**.
 

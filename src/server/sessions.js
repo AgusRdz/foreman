@@ -299,6 +299,15 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
     exited(id, code) {
       const session = registry.get(id);
       if (session) patch(id, applyExit(session, code, now()));
+      if (getConfig().dismissEnded === 0) this.sweepEnded();
+    },
+
+    // Settings may forget a session that ended cleanly, at once or some minutes after; one that failed stays, to be read.
+    async sweepEnded() {
+      const minutes = getConfig().dismissEnded;
+      if (minutes === null || minutes === undefined) return;
+      const due = registry.all().filter((s) => s.state === 'ended' && s.exitCode === 0 && Date.parse(s.endedAt) + minutes * 60_000 <= now());
+      for (const s of due) await this.dismiss(s.id).catch(() => {});
     },
 
     // After a server restart the pty-host is the truth about which sessions still run.

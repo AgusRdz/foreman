@@ -37,6 +37,7 @@ export const defaultConfig = () => ({
   terminal: { fontFamily: '', fontSize: 14, lineHeight: 1, letterSpacing: 0, fontWeight: 400, ligatures: true, writingTools: false, screenReader: false },
   showExternalSessions: true,
   desktopSessions: 4,
+  dismissEnded: null,
   updates: { check: true },
 });
 
@@ -242,6 +243,7 @@ export function validateConfig(input) {
     terminal: validateTerminal(input.terminal),
     showExternalSessions: flag(input.showExternalSessions, 'showExternalSessions', true),
     desktopSessions: whole(input.desktopSessions, 'desktopSessions', 4, 1, 16),
+    dismissEnded: input.dismissEnded === null ? null : whole(input.dismissEnded, 'dismissEnded', null, 0, 1440),
     updates: validateUpdates(input.updates),
     theme: validateTheme(input.theme),
   };

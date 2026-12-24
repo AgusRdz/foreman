@@ -688,6 +688,8 @@ function connect() {
     } else if (msg.type === 'sessions') {
       const before = sessions;
       sessions = msg.sessions;
+      // Settings may remove a session that ended cleanly; one on screen then goes as a Dismiss would.
+      if (view === 'session' && before.some((s) => s.id === selectedId) && !sessions.some((s) => s.id === selectedId)) showInbox();
       seen.keepOnly(sessions);
       desk.keepOnly(sessions);
       const heard = soundEvent(before, sessions);

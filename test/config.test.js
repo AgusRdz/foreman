@@ -24,7 +24,7 @@ test('a full config round trips and unknown fields are dropped from the output',
   assert.deepEqual(validateConfig(input), {
     port: 7500, roots: [abs], actions: [action()],
     inbox: { github: { enabled: true }, gitlab: { enabled: true, host: 'git.example.org' }, pollMinutes: 10, activeHours: null },
-    schedules: [], autoReview: defaultConfig().autoReview, notifications: defaultConfig().notifications, terminal: { fontFamily: '', fontSize: 14, lineHeight: 1, letterSpacing: 0, fontWeight: 400, ligatures: true, writingTools: false, screenReader: false }, showExternalSessions: true, desktopSessions: 4, updates: { check: true }, theme: { mode: 'system', light: 'light', dark: 'dark' },
+    schedules: [], autoReview: defaultConfig().autoReview, notifications: defaultConfig().notifications, terminal: { fontFamily: '', fontSize: 14, lineHeight: 1, letterSpacing: 0, fontWeight: 400, ligatures: true, writingTools: false, screenReader: false }, showExternalSessions: true, desktopSessions: 4, dismissEnded: null, updates: { check: true }, theme: { mode: 'system', light: 'light', dark: 'dark' },
   });
 });
 
@@ -281,4 +281,13 @@ test('a notification sound is a built-in one or own:<name>, for a file of your o
 
 test('an action may apply to the issues assigned to me on GitHub and GitLab', () => {
   assert.deepEqual(validateConfig({ actions: [action({ id: 'fix', prompt: 'Fix {url}', appliesTo: ['github-issue', 'gitlab-issue'] })] }).actions[0].appliesTo, ['github-issue', 'gitlab-issue']);
+});
+
+test('a cleanly ended session is kept, removed at once or after up to a day of minutes', () => {
+  assert.equal(validateConfig({}).dismissEnded, null);
+  assert.equal(validateConfig({ dismissEnded: 0 }).dismissEnded, 0);
+  assert.equal(validateConfig({ dismissEnded: 15 }).dismissEnded, 15);
+  bad({ dismissEnded: -1 }, /dismissEnded/);
+  bad({ dismissEnded: 1441 }, /dismissEnded/);
+  bad({ dismissEnded: '5' }, /dismissEnded/);
 });

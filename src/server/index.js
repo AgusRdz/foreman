@@ -149,7 +149,7 @@ app.server.listen(port, '127.0.0.1', () => {
   console.log(`foreman listening on http://127.0.0.1:${port}`);
   inbox.start().catch(report('inbox'));
   scheduler.start();
-  setInterval(() => manager.pruneOutside(), PRUNE_MS).unref();
+  setInterval(() => { manager.pruneOutside(); manager.sweepEnded(); }, PRUNE_MS).unref();
   manager.reconcile().catch((err) => console.error(`foreman: could not reach the pty-host: ${err.message}`));
 });
 

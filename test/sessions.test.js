@@ -14,7 +14,7 @@ const ACTIONS = [
 ];
 const ITEM = { key: '42', url: 'https://example.com/octo/widgets/pull/42', repo: 'octo/widgets', title: 'T' };
 
-function setup({ onWaiting, running, showExternalSessions = true, claude = '/bin/claude', ptys = [], actions = ACTIONS } = {}) {
+function setup({ onWaiting, running, showExternalSessions = true, claude = '/bin/claude', ptys = [], actions = ACTIONS, dismissEnded = null } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'foreman-sess-'));
   const calls = [];
   const host = {
@@ -28,7 +28,7 @@ function setup({ onWaiting, running, showExternalSessions = true, claude = '/bin
   const manager = createSessionManager({
     registry: createRegistry(path.join(dir, 'sessions.json')),
     getHost: async () => host,
-    getConfig: () => ({ actions, showExternalSessions }),
+    getConfig: () => ({ actions, showExternalSessions, dismissEnded }),
     port: 7430,
     env: { PATH: 'x' },
     resolveClaude: () => claude,
@@ -122,6 +122,33 @@ test('dismiss forgets an ended session and its exited terminal, and refuses a li
   await manager.dismiss(id);
   assert.deepEqual(manager.list(), []);
   assert.deepEqual(calls.at(-1), ['kill', id]);
+});
+
+test('a session that ends cleanly is removed when Settings says, and one that fails stays', async () => {
+  const later = setup({ dismissEnded: 5 });
+  const { id: clean } = await later.manager.create({ cwd: later.dir });
+  const { id: failed } = await later.manager.create({ cwd: later.dir });
+  later.manager.exited(clean, 0);
+  later.manager.exited(failed, 1);
+  later.tick(4 * 60_000);
+  await later.manager.sweepEnded();
+  assert.deepEqual(later.manager.list().map((s) => s.id), [clean, failed]);
+  later.tick(60_000);
+  await later.manager.sweepEnded();
+  assert.deepEqual(later.manager.list().map((s) => s.id), [failed]);
+
+  const atOnce = setup({ dismissEnded: 0 });
+  const { id } = await atOnce.manager.create({ cwd: atOnce.dir });
+  atOnce.manager.exited(id, 0);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(atOnce.manager.list(), []);
+
+  const kept = setup();
+  const { id: stays } = await kept.manager.create({ cwd: kept.dir });
+  kept.manager.exited(stays, 0);
+  kept.tick(24 * 60 * 60_000);
+  await kept.manager.sweepEnded();
+  assert.equal(kept.manager.list().length, 1);
 });
 
 test('the last prompt from the hook is kept on the session', async () => {
