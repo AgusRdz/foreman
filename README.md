@@ -18,7 +18,7 @@
   <img alt="macOS, Windows, Linux, WSL" src="https://img.shields.io/badge/runs%20on-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux%20%C2%B7%20WSL-555">
 </p>
 
-![A session open in foreman: the session list grouped by repository on the left, the session's terminal on the right](docs/images/session.png)
+![A session open in foreman: the session list grouped by repository on the left, the session's terminal on the right, with the images pasted into it beside its tabs](docs/images/session.png)
 
 foreman runs on your machine only, on `127.0.0.1`, under your own `claude`, `gh` and `glab` logins. Nothing is uploaded.
 
@@ -64,7 +64,7 @@ foreman runs on your machine only, on `127.0.0.1`, under your own `claude`, `gh`
     <td align="center">Find your size: text that suits your eyes</td>
   </tr>
   <tr>
-    <td><img src="docs/images/inbox.png" alt="The Inbox: pull requests waiting for review and your own, with CI, conflicts and action buttons"></td>
+    <td><img src="docs/images/inbox.png" alt="The Inbox: pull requests waiting for review, your own and the issues assigned to you, with CI, conflicts and action buttons"></td>
     <td><img src="docs/images/themes.png" alt="Settings, Appearance: themes, the terminal font and fonts to install"></td>
   </tr>
   <tr>

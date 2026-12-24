@@ -3,7 +3,7 @@
 Each session is a real `claude` process in a terminal of its own. foreman starts it, keeps it in the pty-host, and learns
 what it does from Claude Code's hooks.
 
-![The session list and an open session](../images/session.png)
+![The session list and an open session, with the images pasted into it beside its tabs](../images/session.png)
 
 ## The list
 

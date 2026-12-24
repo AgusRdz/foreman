@@ -1,4 +1,4 @@
-.PHONY: install up down shell logs test build build-macos uninstall npm npx
+.PHONY: install up down shell logs test build build-macos screenshots uninstall npm npx
 
 # Node runs in the dev container, so developing needs only Docker on the host. foreman itself runs on the host, where it
 # starts claude and gets its hooks: the npm scripts that run it are refused here instead of starting it in the container.
@@ -34,6 +34,13 @@ build: up
 # Both macOS releases, built on Linux as the release workflow does, in dist/.
 build-macos: up
 	$(IN) sh scripts/build-macos.sh
+
+# The README's screenshots, from sample sessions of a made-up organization, in dist/shots: see scripts/screenshots.
+screenshots: up
+	docker build -q -t foreman-screenshots scripts/screenshots
+	mkdir -p dist/shots
+	docker run --rm -v "$(CURDIR)":/src:ro -v foreman-node-modules:/nm:ro -v "$(CURDIR)/scripts/screenshots":/ui:ro \
+		-v "$(CURDIR)/dist/shots":/shots foreman-screenshots sh /ui/run.sh
 
 # The container, its image and its volumes; dist/ stays.
 uninstall:
