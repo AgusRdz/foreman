@@ -16,7 +16,8 @@ The sidebar lists every session. A card shows:
 - a summary of what it did since you last had it open for three seconds or more: prompts, edits and files, commits,
   test runs, subagents and the last skill. A dot after the name means there is something new.
 
-The chips above the list filter by how a session was started: plain, or by one of your [actions](Actions.md). Live
+With sessions of more than one kind, chips above the list filter by how a session was started: plain, by one of your
+[actions](Actions.md), or outside foreman. Live
 sessions come first, in the order they were opened, so a session keeps its place and its `Alt` number. Ended ones follow
 under **Ended**.
 

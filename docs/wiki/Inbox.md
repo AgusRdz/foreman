@@ -11,9 +11,13 @@ self-hosted host.
 
 ## An item
 
-Each item shows its CI, conflicts, approvals, whether someone else asked for changes and, on a review request, what your
-own review says. An item whose repository has a local clone in your repository folders gets the buttons of your
-[actions](Actions.md), which start a session on it.
+Each item shows its repository, author and age, then its CI, conflicts, approvals, whether someone else asked for changes
+and, on a review request, what your own review says; only what needs attention is in color. An item whose repository has
+a local clone in your repository folders gets the buttons of your [actions](Actions.md), which start a session on it.
+The first is outlined on every row and filled on the row you mark with `j` and `k` or a click, the one `Enter` runs.
+
+Until GitHub or GitLab first answers, the Inbox says it is loading; **Nothing matches** means they answered and nothing
+fits the filter.
 
 When a project was renamed or moved, a clone with the old address is still found, and the item says **origin uses old
 path**.
