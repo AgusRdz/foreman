@@ -67,24 +67,40 @@ ligature does not span a change of color, and the cursor on one covers half of i
 
 ## Find your size
 
-**Find your size**, under the fonts, recommends a starting point, then lets you adjust it by hand.
+How large text should be depends first on your screen: how far you sit from it and how large a pixel is. What matters
+to the eye is the angle the text takes up. Reading is fluent from an x-height (the height of a lowercase x) of about
+12 minutes of arc, and fastest from about 15'. 14 pixels on a laptop at 50 cm is about 10'; on a 27" monitor at 65 cm,
+about 9'.
 
-- **Reading test**: lines of code from 11 to 24 pixels, in your terminal font. Sit as you usually do, with the glasses
-  you use for the screen, and pick the smallest line you read without effort or leaning in. The recommendation is one
-  size above it, as a margin for long sessions.
-- **Your eyes**: what affects how you see the screen (myopia, astigmatism, eye strain, blur or ghosting, crowding, light
-  sensitivity) and, optionally, the sphere (SPH) and cylinder (CYL) of your prescription, written as on it, such as
-  `-2.00`. With two eyes, use the stronger value.
+**Find your size**, under the fonts, works it out in three steps.
 
-The recommendations come from [harmonia-vision](https://github.com/AgusRdz/harmonia-vision), calibrated on real use:
-with myopia, never a size that makes you lean into the screen, from 15 pixels at -0.50 to 22 at -5.00. Astigmatism and
-crowding add line height and letter spacing, eye strain and ghosting a size each, and strong myopia with ghosting a
-heavier weight. For a terminal, line height gets half of the editor's extra room, so boxes and borders stay joined, and
-letter spacing is in whole pixels.
+1. **Your screen**: how far your eyes are from it, and the size of a pixel. For the pixel, press **Calibrate with a
+   card**, hold any bank or ID card flat on the screen, and move the slider until the box is as wide as the card.
+   Without a calibration foreman guesses, and can be a fifth off. This browser keeps both.
+2. A starting point, one of two ways:
+   - **Reading test**: lines of code from 11 to 24 pixels in your terminal font, each with its angle. Sit as you
+     usually do, with the glasses you use for the screen, and pick the smallest line you read without effort or leaning
+     in. The recommendation is one size above it, as a margin for long sessions. It already includes your eyes.
+   - **Your eyes**: whether you wear glasses or contacts at the screen, whether you are 45 or older without glasses for
+     near, eye strain, soft or doubled letters, crowding, light sensitivity and, optionally, the sphere (SPH) and
+     cylinder (CYL) of your prescription, written as on it, such as `-2.00`.
+3. **Adjust by hand**: sliders for size (with its angle), line height, letter spacing and weight, with the terminal as
+   it is now next to how it would look. **Use these** puts the values in the terminal settings, and Save keeps them.
 
-Each recommendation says why. The sliders change size, line height, letter spacing and weight, with the terminal as it
-is now next to how it would look. **Use these** puts the values in the terminal settings, and Save keeps them.
+How **Your eyes** decides:
 
-The prescription stays in the page, in memory: foreman does not save or send it, and only the sizes reach the settings.
-It is a help for comfort, not a substitute for eye care: if strain, headaches or blurred vision go on, see an
-optometrist or ophthalmologist.
+- It aims for 12', or 15' for eyes that tire, at your distance and pixel size.
+- Glasses worn at the screen correct the prescription, so then it changes nothing. Without them, a nearsighted eye sees
+  sharply only out to 1/sphere (100 cm at -1.00, 50 cm at -2.00): the screen is blurred only past that. A farsighted eye
+  needs more focus up close.
+- From about 45, the eye keeps little comfortable near focus: a close screen without glasses for near blurs.
+- Blur raises the size in step with how far out of focus the screen is, and soft letters add a little and a heavier
+  weight. Crowding and uncorrected astigmatism add line height; crowding adds a pixel between letters.
+- When glasses would help more than a larger size, or even 32 pixels is not enough, it says so.
+
+Each recommendation says why. The prescription stays in the page, in memory: foreman does not save or send it, and only
+the sizes reach the settings. It is a help for comfort, not a substitute for eye care: if strain, headaches or blurred
+vision go on, see an optometrist or ophthalmologist.
+
+The angles come from reading research: Legge and Bigelow, *Does print size matter for reading?* (2011), and Legge and
+Cheung, *Psychophysics of reading* (2004).

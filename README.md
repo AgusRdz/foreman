@@ -223,11 +223,11 @@ changed elsewhere asks you to reload first.
   them; on by default), which apply when you save. **Fonts for the terminal** lists Cascadia Code, Fira Code, JetBrains
   Mono and Victor Mono: **Install** downloads one that is missing, from a pinned commit of Google Fonts, checks its
   SHA-256 and installs it for your user only (`~/Library/Fonts`, `~/.local/share/fonts` or your own Windows fonts), and
-  **Use** puts it in the Font box. **Find your size** recommends a size, from a reading test (the smallest line you read
-  without effort, plus one) or from your eyes (myopia, astigmatism, eye strain and so on, and optionally the sphere and
-  cylinder of your prescription, with the engine of [harmonia-vision](https://github.com/AgusRdz/harmonia-vision)), then
-  lets you adjust size, line height, letter spacing and weight by hand against a preview. The prescription stays in the
-  page and is never saved or sent; **Use these** puts only the sizes in the terminal settings.
+  **Use** puts it in the Font box. **Find your size** recommends a size from how far you sit and how large a pixel is (measured
+  with a card held to the screen), then from a reading test or from your eyes (glasses at the screen, age, strain and,
+  optionally, your prescription), and lets you adjust size, line height, letter spacing and weight by hand against a
+  preview. The prescription stays in the page and is never saved or sent; **Use these** puts only the sizes in the
+  terminal settings.
 - **Sessions**: whether sessions started outside foreman are listed, and how many sessions one desktop holds. The
   system's writing and dictation tools are off in the terminal, so their button does not sit at the
   cursor; a switch turns them on, for dictating a prompt to Claude. **Quit foreman** stops the server from the page: closing the window does not, and leaves
