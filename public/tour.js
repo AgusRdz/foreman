@@ -6,6 +6,7 @@ const GAP = 12;
 // reaches what is behind it.
 export function startTour(dialog, steps) {
   const shown = steps.filter((s) => document.querySelector(s.target)?.offsetWidth);
+  if (!shown.length) return;
   let at = 0;
   let marked = null;
 

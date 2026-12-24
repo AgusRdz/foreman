@@ -382,18 +382,26 @@ $('hooks-warning').onclick = () => { showView('settings'); settings.showTab('int
 $('notify-allow').onclick = () => Notification.requestPermission().then(() => { renderPills(); reportPage(true); });
 addEventListener('focus', () => checkHooks().catch(() => {}));
 
-function showTour() {
-  localStorage.setItem(TOUR_KEY, '1');
-  startTour($('tour-dialog'), [
+// The tour, kept as the number of the last one seen. A first visit gets every step; someone who saw an earlier one gets
+// the steps added since, once; Show the tour, from the palette, gives all of them.
+const TOUR_VERSION = 2;
+const tourSeen = () => Number(localStorage.getItem(TOUR_KEY)) || 0;
+
+function showTour(onlyNew = false) {
+  const since = onlyNew ? tourSeen() : 0;
+  localStorage.setItem(TOUR_KEY, String(TOUR_VERSION));
+  const steps = [
     ...(hooksMissing ? [{ target: '#hooks-warning', title: 'First, the hooks', text: 'Foreman learns what each session does from Claude Code hooks. Run "foreman install-hooks" ("npm run install-hooks" in a checkout); this warning goes away when they are in place.' }] : []),
     ...(config.roots.length ? [] : [{ target: '#open-settings', title: 'Your repositories', text: 'In Settings, Repositories, add the folder where you keep your clones. New session and the Inbox use it.' }]),
-    { target: '#new-session', title: 'New session', text: 'Starts Claude Code in a repository, on its own or with one of your actions (Alt+N).' },
-    { target: '.sessions', title: 'Sessions', text: 'Every session with its state. Alt+1 to Alt+9 open one by its place, and Alt+J goes to the next one waiting for you.' },
+    { target: '#notify-allow', version: 2, title: 'Notifications', text: 'Allow them once: this window then tells you when a session waits for you, as foreman, a click opens it, and the app icon counts them.' },
+    { target: '#new-session', title: 'New session', text: 'Starts Claude Code in a repository, on its own or with one of your actions, and shows the sessions already there (Alt+N).' },
+    { target: '.sessions', version: 2, title: 'Sessions', text: 'Every session with its state, those of one repository together. Alt+1 to Alt+9 open one by its place, Alt+J goes to the next one waiting for you, and F2 renames a card.' },
     { target: '#open-inbox', title: 'Inbox', text: 'Your pull and merge requests, with buttons that start an action on them. Turn GitHub or GitLab on in Settings, Integrations.' },
-    { target: '#open-desk', title: 'Desktop', text: 'Up to four sessions side by side, each in its own terminal. Add one with Add to desktop on its card (Alt+M).' },
-    { target: '#open-settings', title: 'Settings', text: 'Actions, schedules, notifications, themes and the health checklist (Alt+,).' },
-    { target: '#brand', title: 'Everything else', text: 'Alt+K finds any session, item or command from a few letters, this tour included.' },
-  ]);
+    { target: '#open-desk', version: 2, title: 'Desktops', text: 'Sessions side by side, each in its own terminal, as many as Settings, Sessions allows. Several desktops are tabs: Ctrl+Alt+1 to 9 move between them (Alt+M).' },
+    { target: '#open-settings', version: 2, title: 'Settings', text: 'Actions, schedules, notifications and sounds of your own, themes, terminal fonts to install, the health checklist, and Quit foreman (Alt+,).' },
+    { target: '#brand', version: 2, title: 'Everything else', text: 'Alt+K finds any session, item or command from a few letters, this tour included. Install foreman as an app from the browser to have it in a window of its own.' },
+  ];
+  startTour($('tour-dialog'), steps.filter((s) => (s.version ?? 1) > since));
 }
 
 // ---- palette -----------------------------------------------------------------------------------------------------
@@ -596,6 +604,6 @@ startTokenMeter({
 }).refresh();
 const linked = location.hash.startsWith('#session=');
 Promise.all([settings.load(), checkHooks().catch(() => {})]).then(([loaded]) => { config = loaded; setTheme(loaded.theme); applyTerminal(loaded.terminal); renderAll();
-  if (!linked && !localStorage.getItem(TOUR_KEY)) showTour();
+  if (!linked && tourSeen() < TOUR_VERSION) showTour(tourSeen() > 0);
 }).catch((err) => showError(err.message));
 renderAll();
