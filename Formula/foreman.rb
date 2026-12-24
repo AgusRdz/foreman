@@ -2,28 +2,28 @@
 class Foreman < Formula
   desc "Local workspace for running and supervising parallel Claude Code sessions"
   homepage "https://github.com/AgusRdz/foreman"
-  version "0.9.20"
+  version "0.9.21"
   license "MIT"
 
   on_macos do
     on_arm do
-      url "https://github.com/AgusRdz/foreman/releases/download/v0.9.20/foreman-darwin-arm64.tar.gz"
-      sha256 "e50ea59ccbbc821c00afb8020f590be4768feecab0c88625d1d73a1225954319"
+      url "https://github.com/AgusRdz/foreman/releases/download/v0.9.21/foreman-darwin-arm64.tar.gz"
+      sha256 "5e988f7b4a1875a1084d0b67c71ca3bf15ef48004fe50c0c0d371496e6471bcf"
     end
     on_intel do
-      url "https://github.com/AgusRdz/foreman/releases/download/v0.9.20/foreman-darwin-x64.tar.gz"
-      sha256 "a84be2954a0ec1a2ff28e18e9565e95230f330ecf50e8de31f3236fec354e325"
+      url "https://github.com/AgusRdz/foreman/releases/download/v0.9.21/foreman-darwin-x64.tar.gz"
+      sha256 "b74d932605eb6b8066e5562c53e78910b02f1c7345ef43f80cccbea06400ae33"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/AgusRdz/foreman/releases/download/v0.9.20/foreman-linux-arm64.tar.gz"
-      sha256 "7c69bcb2b603161d54e219e0cdd9ba1fd65ca691171f28d56957d1de6728ac3d"
+      url "https://github.com/AgusRdz/foreman/releases/download/v0.9.21/foreman-linux-arm64.tar.gz"
+      sha256 "b2953cb61fb45c150f867d35bbf706c1e6f93b06ce28352f38245ab6f3e93f5a"
     end
     on_intel do
-      url "https://github.com/AgusRdz/foreman/releases/download/v0.9.20/foreman-linux-x64.tar.gz"
-      sha256 "b4ab0939665b3d75100782551a86418ebb7813a51b049fbcfba1288756ffd5df"
+      url "https://github.com/AgusRdz/foreman/releases/download/v0.9.21/foreman-linux-x64.tar.gz"
+      sha256 "adcccc7a743976aa8488387076bd978582272a7ce14361f718ef2ae93d6559ad"
     end
   end
 
