@@ -1,4 +1,4 @@
-import { el } from './dom.js';
+import { deferWhilePressed, el } from './dom.js';
 import { ageLabel } from './keys.js';
 import { cardTitle, contextPercent, contextTone, filterSessions, groupByWorkspace, groupState, isStale, lastActivityAt, launchKinds, repoName, splitSessions, stateLabel, tokenDetail } from './model.js';
 
@@ -118,9 +118,11 @@ function card(s, { position, actions, tokens, selected, news, onSelect, extra })
   position < SHORTCUTS && el('span', { class: 'rail-pos' }, String(position + 1)));
 }
 
+let redraw = null;
 export function renderSessions(roots, props) {
   latest = { roots, props };
-  if (!editing) draw();
+  redraw ??= deferWhilePressed(roots.cardsRoot.parentElement, () => { if (!editing) draw(); });
+  if (!editing) redraw();
 }
 
 function draw() {

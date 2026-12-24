@@ -1,4 +1,4 @@
-import { el } from './dom.js';
+import { deferWhilePressed, el } from './dom.js';
 import { icon } from './icons.js';
 import { ageLabel } from './keys.js';
 import { actionsFor, autoReviewLine, inboxView, itemKey, reviewTags, sessionFor, syncLabel } from './model.js';
@@ -69,6 +69,8 @@ export function createInbox(root, { onRefresh, onLaunch, onShow, onSnooze }) {
         el('a', { href: item.url, target: '_blank', rel: 'noopener noreferrer', class: 'btn icon sm', title: 'Open in the browser', 'aria-label': 'Open in the browser' }, icon('external', 15))));
   }
 
+  const redraw = deferWhilePressed(root, () => draw());
+
   function draw() {
     if (!state) return;
     const { snapshot, autoReview } = state;
@@ -97,7 +99,10 @@ export function createInbox(root, { onRefresh, onLaunch, onShow, onSnooze }) {
   }
 
   return {
-    update(next) { state = next; draw(); },
+    update(next) {
+      state = next;
+      redraw();
+    },
     // Clears the filters that could hide the item, then marks and scrolls to it.
     reveal(item) {
       Object.assign(ui, { source: null, query: '', showSnoozed: ui.showSnoozed || Boolean(item.snoozed), at: item.url });

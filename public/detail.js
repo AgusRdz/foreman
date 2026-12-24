@@ -1,4 +1,4 @@
-import { el } from './dom.js';
+import { deferWhilePressed, el } from './dom.js';
 import { ageLabel } from './keys.js';
 import { cardTitle, contextLine, contextTone, isLive, stateLabel, tokenDetail } from './model.js';
 
@@ -34,6 +34,8 @@ export function createDetail(root, { onRename, onRestart, onKill, onDismiss, onP
         : [{ label: 'Resume', run: () => onRestart(s) }, { label: 'Dismiss', run: () => onDismiss(s) }]),
     ];
   }
+
+  const redraw = deferWhilePressed(root, () => { if (last && !editing) draw(); });
 
   function draw() {
     const { session: s, actions, tokens, since } = last;
@@ -96,7 +98,7 @@ export function createDetail(root, { onRename, onRestart, onKill, onDismiss, onP
         confirming = null;
       }
       last = { session, actions, tokens, since };
-      if (!editing) draw();
+      if (!editing) redraw();
     },
   };
 }

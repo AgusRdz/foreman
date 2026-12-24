@@ -12,3 +12,26 @@ export function el(tag, props = {}, ...children) {
   node.append(...children.flat(Infinity).filter((c) => c !== undefined && c !== null && c !== false));
   return node;
 }
+
+// A redraw between a press and its release takes the pressed element away, and its click with it, and every hook asks
+// for one. The returned function draws at once, or, while a pointer is down in root, once it is released, after the
+// click has run.
+export function deferWhilePressed(root, draw) {
+  let held = false;
+  let pending = false;
+  root.addEventListener('pointerdown', () => { held = true; });
+  const release = () => {
+    if (!held) return;
+    held = false;
+    if (pending) {
+      pending = false;
+      setTimeout(draw);
+    }
+  };
+  addEventListener('pointerup', release, true);
+  addEventListener('pointercancel', release, true);
+  return () => {
+    if (held) pending = true;
+    else draw();
+  };
+}
