@@ -1,7 +1,7 @@
 # Inbox
 
 The Inbox (`Alt+I`) lists your pull requests on GitHub and merge requests on GitLab: those waiting for your review, and
-your own. It is what foreman shows when no session is selected.
+your own. Under them come the open issues assigned to you. It is what foreman shows when no session is selected.
 
 ![The Inbox, with review requests and your own pull requests](../images/inbox.png)
 
@@ -11,13 +11,16 @@ self-hosted host.
 
 ## An item
 
-Each item shows its repository, author and age, then its CI, conflicts, approvals, whether someone else asked for changes
+Each item shows its repository, author and age; a pull or merge request then shows its CI, conflicts, approvals, whether someone else asked for changes
 and, on a review request, what your own review says; only what needs attention is in color. An item whose repository has
 a local clone in your repository folders gets the buttons of your [actions](Actions.md), which start a session on it.
 The first is outlined on every row and filled on the row you mark with `j` and `k` or a click, the one `Enter` runs.
 
-Until GitHub or GitLab first answers, the Inbox says it is loading; **Nothing matches** means they answered and nothing
-fits the filter.
+An issue has no branch to review, so give it an action of its own, such as one that starts work on it (see
+[Actions](Actions.md)); with none, its row has only the link.
+
+Until GitHub or GitLab first answers, the Inbox says it is loading. **Nothing waits for you** means they answered with
+nothing; **Nothing matches** means nothing fits the filter.
 
 When a project was renamed or moved, a clone with the old address is still found, and the item says **origin uses old
 path**.

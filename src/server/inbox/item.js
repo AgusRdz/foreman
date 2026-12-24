@@ -1,3 +1,5 @@
+import { normalizeRemote } from '../repos.js';
+
 const KEY = /^\d{1,9}$/;
 const REPO = /^\w[\w.-]*(?:\/\w[\w.-]*)+$/;
 const URL_MAX = 500;
@@ -23,7 +25,13 @@ export function cleanItemFields({ key, url, repo, title }) {
   return { key, url: href, repo, title: cleanTitle(title) };
 }
 
-export const KINDS = ['review', 'mine'];
+export const KINDS = ['review', 'mine', 'issue'];
+
+// An issue assigned to me: none of a pull request's facts, so the page and auto-review treat it like any item.
+export const issueItem = (source, { key, url, repo, title }, { author, updatedAt, projectId }) => ({
+  source, kind: 'issue', key, title, url, repo, remote: normalizeRemote(`https://${new URL(url).hostname}/${repo}`), author: author ?? '', draft: false,
+  updatedAt, headSha: null, ci: 'none', projectId: String(projectId ?? ''), conflicts: false, approvals: null, changesRequested: false, myReview: null,
+});
 
 // A provider fetches each kind on its own, so one failing query still leaves the other kind on the page.
 export async function listKinds(fetchKind) {

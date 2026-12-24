@@ -1,5 +1,5 @@
 import { normalizeRemote } from '../repos.js';
-import { cleanItemFields, eachLimit, listKinds, parseJson } from './item.js';
+import { cleanItemFields, eachLimit, issueItem, listKinds, parseJson } from './item.js';
 
 const DETAILS_AT_ONCE = 4;
 const CI = {
@@ -35,7 +35,17 @@ export function createGitlabProvider({ run, host }) {
     if (item.kind === 'review') item.myReview = MY_REVIEW[reviewers.find((r) => r.user?.username === me)?.state] ?? 'none';
   }
 
+  async function fetchIssues() {
+    const list = await glab(`issues?scope=all&state=opened&assignee_username=${encodeURIComponent(me)}&per_page=50`);
+    if (!Array.isArray(list)) throw new Error('glab returned an unexpected answer');
+    return list.map((issue) => {
+      const fields = cleanItemFields({ key: String(issue?.iid), url: issue?.web_url, repo: String(issue?.references?.full ?? '').split('#')[0], title: issue?.title });
+      return fields && issueItem('gitlab', fields, { author: issue.author?.username, updatedAt: issue.updated_at, projectId: issue.project_id });
+    }).filter(Boolean);
+  }
+
   async function fetchKind(kind) {
+    if (kind === 'issue') return fetchIssues();
     const list = await glab(`merge_requests?scope=all&state=opened&${FILTER[kind]}=${encodeURIComponent(me)}&per_page=50`);
     if (!Array.isArray(list)) throw new Error('glab returned an unexpected answer');
     const items = list.map((mr) => toItem(kind, mr)).filter(Boolean);

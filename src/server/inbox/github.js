@@ -1,19 +1,23 @@
 import { normalizeRemote } from '../repos.js';
-import { cleanItemFields, listKinds, parseJson } from './item.js';
+import { cleanItemFields, issueItem, listKinds, parseJson } from './item.js';
 
-const SEARCH = { review: 'review-requested:@me', mine: 'author:@me' };
+const SEARCH = { review: 'is:pr review-requested:@me', mine: 'is:pr author:@me', issue: 'is:issue assignee:@me' };
 const CI = { SUCCESS: 'success', FAILURE: 'failed', ERROR: 'failed', PENDING: 'running', EXPECTED: 'running' };
 
-const query = (kind) => `query { viewer { login } search(query: "is:pr is:open ${SEARCH[kind]} archived:false", type: ISSUE, first: 50) { nodes { ... on PullRequest {
+const PULL_REQUEST = `... on PullRequest {
   number title url isDraft updatedAt headRefOid mergeable repository { nameWithOwner databaseId } author { login }
   viewerLatestReview { state } latestOpinionatedReviews(first: 20) { nodes { state author { login } } }
-  commits(last: 1) { nodes { commit { statusCheckRollup { state } } } } } } } }`;
+  commits(last: 1) { nodes { commit { statusCheckRollup { state } } } } }`;
+const ISSUE = '... on Issue { number title url updatedAt repository { nameWithOwner databaseId } author { login } }';
+
+const query = (kind) => `query { viewer { login } search(query: "${SEARCH[kind]} is:open archived:false", type: ISSUE, first: 50) { nodes { ${kind === 'issue' ? ISSUE : PULL_REQUEST} } } }`;
 
 const MY_REVIEW = { APPROVED: 'approved', CHANGES_REQUESTED: 'changes', COMMENTED: 'commented', PENDING: 'started', DISMISSED: 'removed' };
 
 function toItem(kind, node, me) {
   const fields = cleanItemFields({ key: String(node?.number), url: node?.url, repo: node?.repository?.nameWithOwner, title: node?.title });
   if (!fields) return null;
+  if (kind === 'issue') return issueItem('github', fields, { author: node.author?.login, updatedAt: node.updatedAt, projectId: node.repository.databaseId });
   const reviews = (node.latestOpinionatedReviews?.nodes ?? []).filter(Boolean);
   return {
     source: 'github', kind, key: fields.key, title: fields.title, url: fields.url, repo: fields.repo, remote: normalizeRemote(`https://github.com/${fields.repo}`),

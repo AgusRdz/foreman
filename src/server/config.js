@@ -7,7 +7,7 @@ import { cronProblem } from './schedules.js';
 import { OWN_SOUND } from './sounds.js';
 import { DARK_THEMES, LIGHT_THEMES, THEME_NAME } from './themes.js';
 
-export const KINDS = ['github-review', 'github-mine', 'gitlab-review', 'gitlab-mine'];
+export const KINDS = ['github-review', 'github-mine', 'github-issue', 'gitlab-review', 'gitlab-mine', 'gitlab-issue'];
 
 export const SOUNDS = ['nudge', 'knock', 'lantern', 'question', 'soft-bell', 'settle', 'warm-chord', 'low-pair'];
 

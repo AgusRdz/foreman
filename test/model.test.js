@@ -360,3 +360,11 @@ test('an idle session says why its last turn stopped short, and an interrupted o
   assert.equal(soundEvent([{ id: 1, state: 'working' }], [stopped('interrupted')]), null);
   assert.equal(soundEvent([{ id: 1, state: 'working' }], [stopped('rate_limit')]), 'done');
 });
+
+test('assigned issues get their own section, after the pull requests, and GitLab writes them with #', () => {
+  const snap = { enabled: ['github', 'gitlab'], errors: {}, items: [item('github', 'issue', '4'), item('github', 'review', '2'), item('gitlab', 'issue', '7')] };
+  assert.deepEqual(inboxView(snap, {}).blocks.map((b) => b.sections.map((x) => x.heading)), [['GitHub: review requested (1)', 'GitHub: assigned issues (1)'], ['GitLab: assigned issues (1)']]);
+  assert.equal(itemKey(item('gitlab', 'issue', '7')), '#7');
+  assert.equal(itemKey(item('gitlab', 'review', '7')), '!7');
+  assert.deepEqual(actionsFor([{ id: 'fix', appliesTo: ['github-issue'] }, { id: 'rev', appliesTo: ['github-review'] }], item('github', 'issue', '4')).map((a) => a.id), ['fix']);
+});

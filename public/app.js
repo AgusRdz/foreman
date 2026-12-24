@@ -479,7 +479,7 @@ function showTour(onlyNew = false) {
     { target: '#update-available', version: 3, title: 'A new release', text: 'foreman checks for new releases by itself. Press this to see what is new and update; your sessions keep running.' },
     { target: '#new-session', title: 'New session', text: 'Starts Claude Code in a repository, on its own or with one of your actions, and shows the sessions already there (Alt+N).' },
     { target: '.sessions', version: 2, title: 'Sessions', text: 'Every session with its state, those of one repository together. Alt+1 to Alt+9 open one by its place, Alt+J goes to the next one waiting for you, and F2 renames a card.' },
-    { target: '#open-inbox', title: 'Inbox', text: 'Your pull and merge requests, with buttons that start an action on them. Turn GitHub or GitLab on in Settings, Integrations.' },
+    { target: '#open-inbox', title: 'Inbox', text: 'Your pull and merge requests and the issues assigned to you, with buttons that start an action on them. Turn GitHub or GitLab on in Settings, Integrations.' },
     { target: '#open-desk', version: 2, title: 'Desktops', text: 'Sessions side by side, each in its own terminal, as many as Settings, Sessions allows. Several desktops are tabs: Ctrl+Alt+1 to 9 move between them (Alt+M).' },
     { target: '#open-settings', version: 3, title: 'Settings', text: 'Actions, schedules, notifications and sounds of your own, themes and terminal fonts, Find your size for text that suits your eyes and screen, updates, the health checklist, and Quit foreman (Alt+,).' },
     { target: '#brand', version: 2, title: 'Everything else', text: 'Alt+K finds any session, item or command from a few letters, this tour included. Install foreman as an app from the browser to have it in a window of its own.' },
@@ -537,7 +537,7 @@ function paletteItems() {
       return { group: 'Session', label: cardTitle(s, config.actions), detail: `${s.parked ? `parked: ${s.parked.reason}` : s.state}, ${s.actualCwd ?? s.cwd}`, hint: at >= 0 && at < 9 && `Alt+${at + 1}`, run: () => pick(s.id) };
     }),
     ...(inboxSnapshot?.items ?? []).map((item) => ({
-      group: 'Inbox', typedOnly: true, label: `${itemKey(item)} ${item.title}`, detail: `${item.repo}, ${item.kind === 'mine' ? 'mine' : 'review requested'}`,
+      group: 'Inbox', typedOnly: true, label: `${itemKey(item)} ${item.title}`, detail: `${item.repo}, ${{ mine: 'mine', issue: 'assigned issue' }[item.kind] ?? 'review requested'}`,
       run: () => { showInbox(); inbox.reveal(item); },
     })),
     ...keyOnlyActions(config.actions).map((a) => ({ group: 'Launch', label: a.label || a.id, run: () => openNew(a) })),

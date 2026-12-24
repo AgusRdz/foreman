@@ -77,7 +77,7 @@ export function createInbox(root, { onRefresh, onLaunch, onShow, onSnooze }) {
     if (!snapshot) {
       chips.replaceChildren();
       synced.textContent = '';
-      list.replaceChildren(el('p', { class: 'placeholder' }, 'Loading pull and merge requests\u2026'));
+      list.replaceChildren(el('p', { class: 'placeholder' }, 'Loading the inbox\u2026'));
       return;
     }
     const view = inboxView(snapshot, ui);
@@ -102,7 +102,8 @@ export function createInbox(root, { onRefresh, onLaunch, onShow, onSnooze }) {
     rows = view.blocks.flatMap((b) => b.sections.flatMap((s) => s.items));
     // Before the first answer from gh or glab there is nothing to match yet, which is not the same as nothing there.
     const loading = view.chips.length && snapshot.pending?.length > 0;
-    const empty = !view.chips.length ? 'No source is enabled. Turn GitHub or GitLab on under Settings, Integrations.' : loading ? 'Loading pull and merge requests\u2026' : 'Nothing matches.';
+    const empty = !view.chips.length ? 'No source is enabled. Turn GitHub or GitLab on under Settings, Integrations.' : loading ? 'Loading the inbox\u2026'
+      : ui.query.trim() ? 'Nothing matches.' : 'Nothing waits for you.';
     list.replaceChildren(...(view.blocks.some((b) => b.sections.length) ? sections : [...sections, el('p', { class: 'placeholder' }, empty)]));
   }
 

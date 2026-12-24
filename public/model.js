@@ -191,9 +191,10 @@ export function sinceLooked(session, seen, now = Date.now()) {
 // ---- inbox -------------------------------------------------------------------------------------------------------
 
 const SOURCE_LABELS = { github: 'GitHub', gitlab: 'GitLab' };
-const SECTION_LABELS = [['review', 'Review requested'], ['mine', 'Mine']];
+const SECTION_LABELS = [['review', 'Review requested'], ['mine', 'Mine'], ['issue', 'Assigned issues']];
 
-export const itemKey = (item) => `${item.source === 'gitlab' ? '!' : '#'}${item.key}`;
+// GitLab writes a merge request as !12 and an issue as #12.
+export const itemKey = (item) => `${item.source === 'gitlab' && item.kind !== 'issue' ? '!' : '#'}${item.key}`;
 
 const matches = (item, query) => [item.key, item.title, item.repo, item.author].some((field) => String(field ?? '').toLowerCase().includes(query));
 

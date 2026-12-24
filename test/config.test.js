@@ -278,3 +278,7 @@ test('a notification sound is a built-in one or own:<name>, for a file of your o
     assert.throws(() => validateConfig({ notifications: { doneSound: bad } }), /own:<name> for a sound of your own/, bad);
   }
 });
+
+test('an action may apply to the issues assigned to me on GitHub and GitLab', () => {
+  assert.deepEqual(validateConfig({ actions: [action({ id: 'fix', prompt: 'Fix {url}', appliesTo: ['github-issue', 'gitlab-issue'] })] }).actions[0].appliesTo, ['github-issue', 'gitlab-issue']);
+});

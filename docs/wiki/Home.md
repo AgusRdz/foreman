@@ -20,7 +20,7 @@ It runs on your own machine, on `127.0.0.1`, under your own `claude`, `gh` and `
 - [Sessions](Sessions.md): the session list, states, names, groups, parking, the Changes tab
 - [Launching sessions](Launching-sessions.md): New session, worktrees, the sessions already in a repository
 - [Desktops](Desktops.md): sessions side by side, and several desktops
-- [Inbox](Inbox.md): your pull and merge requests, with buttons that start sessions on them
+- [Inbox](Inbox.md): your pull and merge requests and assigned issues, with buttons that start sessions on them
 - [Actions](Actions.md), [Schedules](Schedules.md) and [Auto-review](Auto-review.md)
 - [Shortcuts and palette](Shortcuts-and-palette.md)
 - [The app](The-app.md): foreman in a window of its own, its icon badge, when the server is not running, quitting

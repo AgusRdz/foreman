@@ -33,8 +33,8 @@ const gh = (nodesByKind) => async (name, args) => {
   assert.deepEqual(args.slice(0, 3), ['api', 'graphql', '-f']);
   const query = args[3];
   assert.match(query, /^query=/);
-  const kind = query.includes('review-requested:@me') ? 'review' : query.includes('author:@me') ? 'mine' : assert.fail(query);
-  const result = nodesByKind[kind];
+  const kind = query.includes('review-requested:@me') ? 'review' : query.includes('author:@me') ? 'mine' : query.includes('assignee:@me') ? 'issue' : assert.fail(query);
+  const result = nodesByKind[kind] ?? [];
   if (result instanceof Error) throw result;
   return JSON.stringify({ data: { search: { nodes: result } } });
 };
@@ -93,7 +93,8 @@ function glab(byPath) {
         return JSON.stringify(result);
       }
     }
-    return assert.fail(endpoint);
+    // Most tests are about merge requests and have no issues.
+    return endpoint.startsWith('issues?') ? '[]' : assert.fail(endpoint);
   };
   return { run, calls };
 }
@@ -116,7 +117,7 @@ test('github reviews say who approved, whether someone else asked for changes, a
     pr(1, { mergeable: 'CONFLICTING', repository: { nameWithOwner: 'o/w', databaseId: 77 }, viewerLatestReview: { state: 'APPROVED' }, latestOpinionatedReviews: { nodes: [review('APPROVED', 'me'), review('CHANGES_REQUESTED', 'bob')] } }),
     pr(2, { viewerLatestReview: { state: 'CHANGES_REQUESTED' }, latestOpinionatedReviews: { nodes: [review('CHANGES_REQUESTED', 'me')] } }),
   ];
-  const run = async () => JSON.stringify({ data: { viewer: { login: 'me' }, search: { nodes } } });
+  const run = async (_name, args) => JSON.stringify({ data: { viewer: { login: 'me' }, search: { nodes: args[3].includes('is:issue') ? [] : nodes } } });
   const { items } = await createGithubProvider({ run }).list();
   const facts = (i) => [i.projectId, i.conflicts, i.approvals.given, i.changesRequested, i.myReview];
   assert.deepEqual(items.map(facts), [['77', true, 1, true, 'approved'], ['', false, 0, false, 'changes'], ['77', true, 1, true, null], ['', false, 0, false, null]]);
@@ -173,6 +174,36 @@ test('one failing gitlab query reports an error and keeps the other kind', async
   const { items, error } = await createGitlabProvider({ run }).list();
   assert.deepEqual(items.map((i) => i.key), ['8']);
   assert.equal(error, 'glab failed: 500');
+});
+
+const issue = (n, over = {}) => ({
+  number: n, title: `Bug ${n}`, url: `https://github.com/octo/widgets/issues/${n}`, updatedAt: '2026-12-21T10:00:00Z', repository: { nameWithOwner: 'Octo/Widgets', databaseId: 77 }, author: { login: 'dan' }, ...over,
+});
+
+test('issues assigned to me come from their own query, with none of a pull request\'s facts', async () => {
+  const queries = [];
+  const run = async (name, args) => { queries.push(args[3]); return gh({ review: [pr(1)], issue: [issue(5), issue(6, { url: 'http://insecure.example/x' })] })(name, args); };
+  const { items, error } = await createGithubProvider({ run }).list();
+  assert.equal(error, undefined);
+  assert.ok(queries.some((q) => q.includes('is:issue assignee:@me is:open archived:false') && q.includes('... on Issue {')));
+  assert.ok(queries.filter((q) => !q.includes('is:issue')).every((q) => q.includes('is:pr ')));
+  assert.deepEqual(items.find((i) => i.kind === 'issue'), {
+    source: 'github', kind: 'issue', key: '5', title: 'Bug 5', url: 'https://github.com/octo/widgets/issues/5', repo: 'Octo/Widgets',
+    remote: 'github.com/octo/widgets', author: 'dan', draft: false, updatedAt: '2026-12-21T10:00:00Z', headSha: null, ci: 'none',
+    projectId: '77', conflicts: false, approvals: null, changesRequested: false, myReview: null,
+  });
+  assert.equal(items.filter((i) => i.kind === 'issue').length, 1);
+});
+
+test('gitlab issues assigned to me keep their #key and project, and need no details', async () => {
+  const { run, calls } = glab({
+    user: { username: 'carol' }, merge_requests: [],
+    'issues?scope=all&state=opened&assignee_username=carol&per_page=50': [{ iid: 3, title: 'Crash', web_url: 'https://git.example.org/acme/api/-/issues/3', references: { full: 'acme/api#3' }, author: { username: 'bob' }, updated_at: '2026-12-21T09:00:00Z', project_id: 9 }],
+  });
+  const { items, error } = await createGitlabProvider({ run }).list();
+  assert.equal(error, undefined);
+  assert.deepEqual(items.map((i) => [i.kind, i.key, i.repo, i.remote, i.projectId, i.author]), [['issue', '3', 'acme/api', 'git.example.org/acme/api', '9', 'bob']]);
+  assert.ok(!calls.some((a) => a.at(-1).startsWith('projects/')));
 });
 
 test('gitlab answers of the wrong shape are errors, not crashes', async () => {
