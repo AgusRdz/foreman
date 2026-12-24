@@ -1,0 +1,38 @@
+# Runs check-release again when GitHub had no macOS runner for it: after 15 minutes in the queue such a job is cancelled
+# without a single step, which says nothing about the release. Up to three attempts in all; a check that ran and failed is
+# left as it is. It waits for each attempt itself, since a run started again with the workflow's own token may not
+# trigger another workflow.
+name: retry-check-release
+run-name: retry ${{ github.event.workflow_run.display_title }}
+
+on:
+  workflow_run:
+    workflows: [check-release]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Run again the jobs that never got a runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          run="repos/$GH_REPO/actions/runs/$RUN"
+          for attempt in 2 3; do
+            verdict=$(gh api "$run/jobs" --jq '[.jobs[] | select(.conclusion != "success" and .conclusion != "skipped")]
+              | if length == 0 then "passed" elif all(.conclusion == "cancelled" and (.steps | length) == 0) then "never ran" else "failed" end')
+            echo "attempt $((attempt - 1)): $verdict"
+            [ "$verdict" = 'never ran' ] || exit 0
+            gh run rerun "$RUN" --failed
+            until [ "$(gh api "$run" --jq '"\(.run_attempt) \(.status)"')" = "$attempt completed" ]; do sleep 30; done
+          done
+          echo "attempt 3: $(gh api "$run" --jq .conclusion)"
