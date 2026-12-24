@@ -46,6 +46,13 @@
     </section>
   </main>
 
+  <div id="offline" class="offline" role="alert" hidden>
+    <div class="offline-card">
+      <h2>foreman is not running</h2>
+      <p>This window comes back on its own as soon as it starts again. Start it with <code>foreman start</code> (<code>npm start</code> in a checkout), or let autostart do it at logon.</p>
+      <p class="muted">Your sessions keep running unless foreman was stopped with <code>--all</code>.</p>
+    </div>
+  </div>
   <div id="toasts" aria-live="polite"></div>
   <dialog id="new-dialog" aria-labelledby="new-title"></dialog>
   <dialog id="leave-dialog" aria-labelledby="leave-title"></dialog>

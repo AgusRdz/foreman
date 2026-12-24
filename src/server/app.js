@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -10,7 +11,7 @@ import { checkRequest, readBody } from './security.js';
 import { nextRuns } from './schedules.js';
 
 const PUBLIC_FILES = new Set([
-  'index.html', 'favicon.svg', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'style.css', 'app.js', 'api.js', 'dom.js', 'form.js', 'icons.js', 'keys.js', 'model.js', 'themes.js', 'toast.js', 'tour.js', 'theme-template.css', 'tokens.js', 'usage.js',
+  'index.html', 'favicon.svg', 'manifest.webmanifest', 'sw.js', 'offline.html', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'style.css', 'app.js', 'api.js', 'dom.js', 'form.js', 'icons.js', 'keys.js', 'model.js', 'themes.js', 'toast.js', 'tour.js', 'theme-template.css', 'tokens.js', 'usage.js',
   'sessions-list.js', 'terminal.js', 'desk.js', 'detail.js', 'changes.js', 'seen.js', 'palette.js', 'sounds.js', 'inbox.js', 'new-session.js', 'folder-chooser.js', 'settings.js', 'schedules-settings.js', 'auto-review-settings.js', 'health-settings.js',
 ]);
 const TYPES = {
@@ -59,6 +60,8 @@ export function createApp({ manager, changes, favorites, configStore, repos, inb
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4 * INPUT_MAX });
   const themesDir = path.join(home, 'themes');
   const soundsDir = path.join(home, 'sounds');
+  // Tells a page that reconnects whether this is still the server it loaded from, or one started since.
+  const boot = randomUUID();
   const portOf = () => server.address().port;
 
   async function jsonBody(req) {
@@ -214,6 +217,7 @@ export function createApp({ manager, changes, favorites, configStore, repos, inb
     let host;
     const attached = new Set();
     const out = (msg) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(msg));
+    ws.send(JSON.stringify({ type: 'hello', boot }));
     ws.send(sessionsMessage());
     ws.send(inboxMessage());
     ws.send(autoReviewMessage(autoReview.status()));

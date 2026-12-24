@@ -118,9 +118,15 @@ const link = createHostLink({
 });
 app = createApp({ manager, changes, favorites: createFavorites(path.join(home, 'favorite-repos.json')), configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks: () => hooksFacts(settingsFile, hookSignature), openHost: link.open, publicDir, vendor, home });
 
-app.server.on('error', (err) => {
-  console.error(err.code === 'EADDRINUSE' ? `foreman: port ${port} is already in use (set FOREMAN_PORT)` : `foreman: ${err.message}`);
-  process.exit(1);
+// A foreman already on the port is not a failure: autostart restarts a server that fails, and would keep trying.
+app.server.on('error', async (err) => {
+  if (err.code !== 'EADDRINUSE') {
+    console.error(`foreman: ${err.message}`);
+    process.exit(1);
+  }
+  const foreman = await fetch(`http://127.0.0.1:${port}/api/sessions`, { signal: AbortSignal.timeout(2000) }).then((res) => res.ok, () => false);
+  console.error(foreman ? `foreman: already running on port ${port}` : `foreman: port ${port} is already in use (set FOREMAN_PORT)`);
+  process.exit(foreman ? 0 : 1);
 });
 app.server.listen(port, '127.0.0.1', () => {
   fs.mkdirSync(home, { recursive: true });

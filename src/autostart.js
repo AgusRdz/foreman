@@ -98,7 +98,8 @@ const agentsDir = () => path.join(os.homedir(), 'Library', 'LaunchAgents');
 const agentFile = (dir) => path.join(dir, `${LABEL}.plist`);
 const xml = (text) => text.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
 
-// launchd starts it with a bare PATH, so this shell's goes along: claude, gh and glab are looked up there.
+// launchd starts it with a bare PATH, so this shell's goes along: claude, gh and glab are looked up there. It starts the
+// server again when it ends in failure; foreman stop ends it cleanly, and then it stays stopped.
 export const launchAgent = ({ node, script, home, path: list }) => `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -107,6 +108,7 @@ export const launchAgent = ({ node, script, home, path: list }) => `<?xml versio
   <key>ProgramArguments</key><array><string>${xml(node)}</string><string>${xml(script)}</string></array>
   <key>EnvironmentVariables</key><dict><key>PATH</key><string>${xml(list)}</string></dict>
   <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
   <key>AbandonProcessGroup</key><true/>
   <key>StandardOutPath</key><string>${xml(path.join(home, 'server.out.log'))}</string>
   <key>StandardErrorPath</key><string>${xml(path.join(home, 'server.err.log'))}</string>

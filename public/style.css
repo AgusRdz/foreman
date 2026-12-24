@@ -344,3 +344,9 @@ kbd { padding: 0 5px; border: 1px solid var(--line); border-radius: 4px; font-si
 #toasts { position: fixed; right: 16px; bottom: 16px; z-index: 10; display: flex; flex-direction: column; gap: 8px; width: min(360px, 90vw); }
 .toast { padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 8px; box-shadow: 0 4px 14px var(--shadow); }
 .toast a { display: inline-block; margin-top: 4px; color: var(--accent); }
+
+/* ---- foreman not running ---- */
+.offline { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 24px; background: var(--scrim); }
+.offline-card { max-width: 460px; padding: 22px 24px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px var(--shadow); }
+.offline-card h2 { margin: 0 0 8px; font-size: 17px; }
+.offline-card p { margin: 0 0 8px; line-height: 1.5; }

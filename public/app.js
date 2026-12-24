@@ -476,15 +476,27 @@ function openFromLink() {
 }
 addEventListener('hashchange', openFromLink);
 
+// The server this page loaded from. One with another id is a newer start, after an update or a crash: its page is loaded
+// again, unless Settings holds changes not saved yet. While no server answers, the page says so.
+let boot = null;
+let stopped = null;
+const STOPPED_AFTER_MS = 1500;
+
 function connect() {
   socket = new WebSocket(`ws://${location.host}/ws`);
   socket.onopen = () => {
+    clearTimeout(stopped);
+    stopped = null;
+    $('offline').hidden = true;
     if (view === 'desk') desk.show();
     else if (selectedId) select(selectedId);
   };
   socket.onmessage = (ev) => {
     const msg = JSON.parse(ev.data);
-    if (msg.type === 'sessions') {
+    if (msg.type === 'hello') {
+      if (boot && msg.boot !== boot && !settings.isDirty()) location.reload();
+      boot = msg.boot;
+    } else if (msg.type === 'sessions') {
       const before = sessions;
       sessions = msg.sessions;
       seen.keepOnly(sessions);
@@ -512,8 +524,14 @@ function connect() {
       term.receive(msg);
     }
   };
-  socket.onclose = () => setTimeout(connect, 1000);
+  socket.onclose = () => {
+    stopped ??= setTimeout(() => { $('offline').hidden = false; }, STOPPED_AFTER_MS);
+    setTimeout(connect, 1000);
+  };
 }
+
+// Keeps foreman's own page for when the server does not answer, so the app opens to it instead of the browser's error.
+navigator.serviceWorker?.register('/sw.js').catch(() => {});
 
 connect();
 startUsageMeter($('usage'));

@@ -399,11 +399,11 @@ test('a page attaches several terminals at once, attaching again replays, and a 
 test('broadcastSessions pushes the current list to every connected page', async () => {
   const s = await start();
   const { ws, messages } = await openWs(s.port, `http://localhost:${s.port}`);
-  await until(() => messages.length === 3);
+  await until(() => messages.length === 4);
   s.manager.list = () => [{ id: 'z' }];
   s.app.broadcastSessions();
-  await until(() => messages.length === 4);
-  assert.deepEqual(messages[3], { type: 'sessions', sessions: [{ id: 'z' }] });
+  await until(() => messages.length === 5);
+  assert.deepEqual(messages[4], { type: 'sessions', sessions: [{ id: 'z' }] });
   ws.close();
   s.stop();
 });
@@ -411,11 +411,11 @@ test('broadcastSessions pushes the current list to every connected page', async 
 test('broadcastInbox pushes the current snapshot to every connected page', async () => {
   const s = await start();
   const { ws, messages } = await openWs(s.port, `http://localhost:${s.port}`);
-  await until(() => messages.length === 3);
+  await until(() => messages.length === 4);
   s.inbox.snapshot = () => ({ items: [{ key: '1' }], errors: {}, enabled: ['github'], refreshedAt: 'now', refreshing: false });
   s.app.broadcastInbox();
-  await until(() => messages.length === 4);
-  assert.deepEqual(messages[3], { type: 'inbox', items: [{ key: '1' }], errors: {}, enabled: ['github'], refreshedAt: 'now', refreshing: false });
+  await until(() => messages.length === 5);
+  assert.deepEqual(messages[4], { type: 'inbox', items: [{ key: '1' }], errors: {}, enabled: ['github'], refreshedAt: 'now', refreshing: false });
   ws.close();
   s.stop();
 });
@@ -423,12 +423,12 @@ test('broadcastInbox pushes the current snapshot to every connected page', async
 test('broadcastToast, broadcastAutoReview and broadcastSchedules push their message to every connected page', async () => {
   const s = await start();
   const { ws, messages } = await openWs(s.port, `http://localhost:${s.port}`);
-  await until(() => messages.length === 3);
+  await until(() => messages.length === 4);
   s.app.broadcastToast({ title: 'Auto review started: t', body: 'octo/widgets', url: 'https://github.com/octo/widgets/pull/1' });
   s.app.broadcastAutoReview({ enabled: false, running: 0, maxParallel: 2, paused: null });
   s.app.broadcastSchedules();
-  await until(() => messages.length === 6);
-  assert.deepEqual(messages.slice(3), [
+  await until(() => messages.length === 7);
+  assert.deepEqual(messages.slice(4), [
     { type: 'toast', title: 'Auto review started: t', body: 'octo/widgets', url: 'https://github.com/octo/widgets/pull/1' },
     { type: 'auto-review', enabled: false, running: 0, maxParallel: 2, paused: null },
     { type: 'schedules' },

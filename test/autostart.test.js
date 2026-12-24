@@ -71,6 +71,7 @@ test('on macOS it is one launch agent, with this shell\'s PATH, and uninstall re
   assert.equal(fs.readFileSync(file, 'utf8'), launchAgent(spec));
   assert.match(launchAgent(spec), /<string>\/dev\/a &amp; b\/index\.js<\/string>/);
   assert.match(launchAgent(spec), /<key>PATH<\/key><string>\/opt\/bin:\/usr\/bin<\/string>/);
+  assert.match(launchAgent(spec), /<key>KeepAlive<\/key><dict><key>SuccessfulExit<\/key><false\/><\/dict>/);
   assert.deepEqual(uninstallAgent({ dir }), [file]);
   assert.deepEqual(uninstallAgent({ dir }), []);
 });

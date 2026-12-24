@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>foreman is not running</title>
+  <meta name="theme-color" content="#1b1f24">
+  <!-- Shown by the service worker when the server does not answer, so it carries everything it needs. -->
+  <style>
+    :root { color-scheme: light dark; --bg: light-dark(#f6f7f9, #14171b); --panel: light-dark(#ffffff, #1b1f24); --text: light-dark(#1c2026, #e4e7eb); --muted: light-dark(#5b616b, #9aa1ab); --line: light-dark(#dde1e6, #2b3038); }
+    html, body { height: 100%; margin: 0; }
+    body { display: grid; place-items: center; padding: 24px; box-sizing: border-box; background: var(--bg); color: var(--text); font: 14px/1.5 system-ui, sans-serif; }
+    main { max-width: 460px; padding: 22px 24px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+    h1 { margin: 0 0 8px; font-size: 17px; }
+    p { margin: 0 0 8px; }
+    .muted { color: var(--muted); }
+    code { font-family: "Cascadia Code", Consolas, monospace; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>foreman is not running</h1>
+    <p>This window comes back on its own as soon as it starts. Start it with <code>foreman start</code> (<code>npm start</code> in a checkout), or let autostart do it at logon.</p>
+    <p class="muted">If you changed foreman's port, open the new address and install the app again from there.</p>
+  </main>
+  <script>
+    // Looks for the server every two seconds and loads foreman the moment it answers.
+    setInterval(() => fetch('/api/sessions', { cache: 'no-store' }).then((res) => { if (res.ok) location.replace('/'); }, () => {}), 2000);
+  </script>
+</body>
+</html>

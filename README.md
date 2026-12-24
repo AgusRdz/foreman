@@ -59,8 +59,10 @@ gh attestation verify foreman-darwin-arm64.tar.gz --repo AgusRdz/foreman
 
 To have foreman in a window of its own, with its icon in the Dock or the taskbar and no browser around it, install the
 page as an app: in Chrome, Edge or Brave, **Install foreman** in the address bar or the menu; in Safari, **File, Add to
-Dock**. The app is the page at that address, so it works while the server runs, and changing the port means
-installing it again. In its own window the `Alt` shortcuts no longer meet the browser's.
+Dock**. The app is the page at that address: while the server is stopped it shows that foreman is not running and how
+to start it, and it comes back on its own when the server does, loading again if the server is a newer one, after
+`foreman update` for instance. Changing the port means installing it again from the new address. In its own window
+the `Alt` shortcuts no longer meet the browser's.
 
 Open the address in a browser. The session list is always on the left; the area beside it shows the **Inbox** (your pull
 and merge requests, and what is shown when no session is selected), the selected **session**, or **Settings**. The header
@@ -254,7 +256,8 @@ foreman install-autostart     # starts the server at logon, from the next one on
 foreman uninstall-autostart   # removes it
 ```
 
-- **macOS**: one launch agent, `~/Library/LaunchAgents/foreman.server.plist`.
+- **macOS**: one launch agent, `~/Library/LaunchAgents/foreman.server.plist`. It starts the server again if it
+  stops on a failure; `foreman stop` stops it for good, and a second start while one already runs ends quietly.
 - **Windows**: `foreman.vbs` in your Startup folder, which starts the server hidden, and **foreman** in the Start menu, with
   its icon, which starts the server if it is not running and opens the page. `foreman install-autostart --desktop` adds
   the same shortcut to the desktop; installing again without the flag removes it.
