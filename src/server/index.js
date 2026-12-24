@@ -10,6 +10,7 @@ import { createUpdateWatch } from './updates.js';
 import { createApp } from './app.js';
 import { createAutoReview } from './auto-review.js';
 import { createChanges } from './changes.js';
+import { createClaudeImages } from './claude-images.js';
 import { isAlive, runningFolders, runningSessions } from './claude-processes.js';
 import { createConfigStore } from './config.js';
 import { createDoctor, hooksFacts } from './doctor.js';
@@ -132,7 +133,7 @@ const link = createHostLink({
 });
 const updates = createUpdateWatch({ current: version, binary: isBinary, manager: packageManager, exe: process.execPath, home, enabled: () => currentConfig().updates.check });
 updates.start();
-app = createApp({ manager, changes, worktrees, skills: createSkills({ dir: path.join(os.homedir(), '.claude', 'skills') }), favorites: createFavorites(path.join(home, 'favorite-repos.json')), configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks: () => hooksFacts(settingsFile, hookSignature), installHooks: () => installHooksFile(settingsFile, hookCommand(hookEntry)), openHost: link.open, publicDir, vendor, home, updates, onQuit: () => shutdown() });
+app = createApp({ manager, changes, worktrees, skills: createSkills({ dir: path.join(os.homedir(), '.claude', 'skills') }), images: createClaudeImages({ getSessionIds: () => manager.list().map((s) => s.id) }), favorites: createFavorites(path.join(home, 'favorite-repos.json')), configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks: () => hooksFacts(settingsFile, hookSignature), installHooks: () => installHooksFile(settingsFile, hookCommand(hookEntry)), openHost: link.open, publicDir, vendor, home, updates, onQuit: () => shutdown() });
 
 // A foreman already on the port is not a failure: autostart restarts a server that fails, and would keep trying.
 app.server.on('error', async (err) => {

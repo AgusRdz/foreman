@@ -8,6 +8,10 @@ It reaches the internet itself for three things only: GitHub's latest release, t
 repository at a pinned commit, when you install a [font](Themes-and-fonts.md#terminal-fonts). None of them sends
 anything about you or your work. Everything else goes through your own `gh` and `glab`.
 
+The page shows the images you pasted into a session from the copies Claude keeps in its temp folder. The server hands
+over a file only when it is an image in the images folder of a session foreman knows, inside a temp folder, and not
+larger than 30 MB; a link that leads anywhere else is refused.
+
 `foreman doctor` never prints account names or tokens.
 
 ## The hooks

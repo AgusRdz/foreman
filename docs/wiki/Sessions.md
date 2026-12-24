@@ -52,6 +52,12 @@ Selecting a card shows, over the terminal:
 In the terminal, web links open in a new tab, what Claude copies in its fullscreen mode reaches your clipboard, an image
 you paste goes to Claude, and `Shift+Enter` is a line break instead of sending the prompt.
 
+### Images you paste
+
+The images you paste into a session sit beside its tabs as thumbnails, **Images (3)**, read again each time you send a
+prompt. Point at one, or at an `[Image #N]` Claude prints in the terminal, to see it larger with its size and format;
+click it to open it full size. They are the copies Claude keeps in its temp folder, so they are gone once it clears it.
+
 The system's writing and dictation tools are off in the terminal, so their button does not sit at its cursor.
 Settings, Sessions turns them on, for dictating a prompt.
 

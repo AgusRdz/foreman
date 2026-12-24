@@ -286,6 +286,12 @@ body.sidebar-collapsed .session.selected .rail-pos { color: var(--text); }
 #terminal { position: absolute; inset: 6px; }
 
 #detail-tabs { flex: none; }
+.detail-bar { display: flex; flex: none; align-items: center; gap: 12px; min-width: 0; }
+.image-strip { display: flex; align-items: center; gap: 8px; min-width: 0; margin-left: auto; font-size: 12px; }
+.image-strip .thumbs { display: flex; gap: 6px; min-width: 0; overflow-x: auto; }
+.image-strip .thumb { flex: none; padding: 0; height: 36px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--bg); }
+.image-strip .thumb img { display: block; height: 100%; max-width: 72px; object-fit: cover; }
+.image-strip .thumb:hover { border-color: var(--accent); }
 .changes { flex: 1; min-height: 0; overflow: auto; }
 .changes:focus { outline: none; }
 .changes:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 8px; }
@@ -438,3 +444,12 @@ kbd { padding: 0 5px; border: 1px solid var(--line); border-radius: 4px; font-si
 .comfort-calibrate input[type="range"] { width: min(100%, 520px); }
 .comfort-card { border: 2px dashed var(--accent); border-radius: 10px; background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .comfort-advice { margin: 6px 0; }
+
+/* The picture of a pasted image, beside the pointer, and large in a dialog. */
+.image-peek { position: fixed; z-index: 60; max-width: min(440px, 60vw); padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px var(--shadow); pointer-events: none; }
+.image-peek img { display: block; max-width: 100%; max-height: min(320px, 50vh); border-radius: 6px; }
+.image-peek p { margin: 6px 2px 0; font-size: 12px; }
+dialog.image-view { width: fit-content; min-width: 320px; max-width: calc(100vw - 48px); padding: 12px; }
+dialog.image-view img { display: block; max-width: calc(100vw - 72px); max-height: calc(100vh - 140px); margin: 0 auto; border-radius: 6px; }
+dialog.image-view footer { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+dialog.image-view footer .muted { flex: 1; font-size: 12px; }

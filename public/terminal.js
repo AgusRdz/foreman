@@ -1,3 +1,4 @@
+import { imagePreview, isClaudeImage } from './image-preview.js';
 import { clipboardActionOf } from './keys.js';
 import { readTermTheme } from './themes.js';
 
@@ -7,14 +8,21 @@ function openLink(uri) {
   if (/^https?:\/\//i.test(uri)) window.open(uri, '_blank', 'noopener,noreferrer');
 }
 
+
 // One session terminal: links, the copies Claude's fullscreen mode makes, Ctrl+C and Shift+Enter, and pasted images. It
 // shows one session at a time, and says which in onInput and onResize.
 export function createTerminal(host, { onInput, onResize, onError }) {
   const term = new Terminal({
     cursorBlink: true, fontSize: 14, scrollback: 5000, allowProposedApi: true,
     theme: readTermTheme(),
-    // Links a program marks as such; the ones it only prints are found by the add-on.
-    linkHandler: { activate: (_ev, uri) => openLink(uri) },
+    // Links a program marks as such; the ones it only prints are found by the add-on. Claude marks each [Image #N] with a
+    // link to the file, which is no web address: pointing at it shows the picture, and a click opens it large.
+    linkHandler: {
+      allowNonHttpProtocols: true,
+      activate: (_ev, uri) => (isClaudeImage(uri) ? imagePreview().open(uri) : openLink(uri)),
+      hover: (ev, uri) => { if (isClaudeImage(uri)) imagePreview().show(uri, ev); },
+      leave: (_ev, uri) => { if (isClaudeImage(uri)) imagePreview().hide(); },
+    },
   });
   const defaultFont = term.options.fontFamily;
   const fit = new FitAddon.FitAddon();

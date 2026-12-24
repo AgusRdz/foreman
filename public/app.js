@@ -2,6 +2,7 @@ import { api } from './api.js';
 import { createChanges } from './changes.js';
 import { createDesk } from './desk.js';
 import { createDetail } from './detail.js';
+import { createImageStrip } from './image-preview.js';
 import { el } from './dom.js';
 import { createInbox } from './inbox.js';
 import { icon } from './icons.js';
@@ -162,6 +163,7 @@ function backToWork() {
   else if (view === 'desk' && desk.focused) desk.focus(desk.focused);
 }
 const rename = guard((s, name) => api('POST', `/api/sessions/${s.id}/rename`, { name }));
+const imageStrip = createImageStrip($('image-strip'));
 const detail = createDetail($('detail-card'), {
   onRename: rename,
   onEditEnd: backToWork,
@@ -447,6 +449,7 @@ function renderAll() {
   });
   const session = sessions.find((s) => s.id === selectedId);
   if (view === 'session' && session) detail.render(session, config.actions, tokens, sinceLooked(session, seen.of(session.id)));
+  imageStrip.update(view === 'session' ? session ?? null : null);
   desk.render(sessions, config.actions);
   inbox.update({ snapshot: inboxSnapshot, autoReview: autoReviewStatus, actions: config.actions, sessions });
 }

@@ -622,3 +622,18 @@ test('the skill an action runs is looked up and opened through the server', asyn
   assert.deepEqual(opened, ['deliver']);
   s.stop();
 });
+
+test('a pasted image is served by its link, with its type, and a refused one answers why', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'foreman-img-app-'));
+  const file = path.join(dir, '4.png');
+  fs.writeFileSync(file, 'png bytes');
+  const images = { find: (link) => { if (link !== 'file:///ok/images/4.png') throw Object.assign(new Error('not an image of a session foreman knows'), { status: 404 }); return { file, type: 'image/png', bytes: 9 }; } };
+  const s = await start({ images });
+  const ok = await s.call('GET', `/api/claude-image?url=${encodeURIComponent('file:///ok/images/4.png')}`);
+  assert.equal(ok.status, 200);
+  assert.equal(ok.headers.get('content-type'), 'image/png');
+  assert.equal(await ok.text(), 'png bytes');
+  const no = await s.call('GET', `/api/claude-image?url=${encodeURIComponent('file:///etc/passwd')}`);
+  assert.equal(no.status, 404);
+  s.stop();
+});
