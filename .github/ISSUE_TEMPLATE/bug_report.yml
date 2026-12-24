@@ -1,0 +1,64 @@
+name: Bug report
+description: Something in foreman does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Please leave out tokens, account names, private repository names and the content of your sessions.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to see it
+      placeholder: |
+        1. Open ...
+        2. Click ...
+        3. See ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: foreman version
+      description: The output of `foreman version`.
+      placeholder: "0.9.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options: [macOS, Windows, Linux, WSL]
+    validations:
+      required: true
+  - type: dropdown
+    id: how
+    attributes:
+      label: How you run it
+      options: [Release from the install script, Release downloaded by hand, From a checkout with Node]
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser
+      description: And whether foreman is installed as an app.
+      placeholder: Chrome 131, installed as an app
+  - type: textarea
+    id: doctor
+    attributes:
+      label: foreman doctor
+      description: The output of `foreman doctor`.
+      render: text
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Anything from `~/.foreman/server.err.log` or the browser console that looks related.
