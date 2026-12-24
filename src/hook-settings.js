@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const HOOK_EVENTS = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'Notification', 'Stop', 'SessionEnd'];
+export const HOOK_EVENTS = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'Notification', 'Stop', 'StopFailure', 'Interrupt', 'SessionEnd'];
 
 // Every tool call fires these; Claude would wait for each process start unless the hook runs in the background.
 const BACKGROUND_EVENTS = new Set(['PreToolUse', 'PostToolUse', 'PostToolUseFailure']);

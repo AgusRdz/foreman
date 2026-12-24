@@ -139,3 +139,11 @@ test('a session foreman did not start is marked as such, with its own id and fol
   assert.deepEqual(hookPayload(raw, {}), { session: 'abc', event: 'Stop', external: true, cwd: path.resolve('/w') });
   assert.equal(hookPayload({ ...raw, cwd: 'relative' }, {}), null);
 });
+
+test('StopFailure carries the kind of error and never its text, and Interrupt only that it happened', () => {
+  const env = { FOREMAN_SESSION: SESSION };
+  const raw = { hook_event_name: 'StopFailure', error: 'rate_limit', error_details: 'secret', last_assistant_message: 'secret' };
+  assert.deepEqual(hookPayload(raw, env), { session: SESSION, event: 'StopFailure', error: 'rate_limit' });
+  for (const error of ['API Error: secret', 7]) assert.deepEqual(hookPayload({ ...raw, error }, env), { session: SESSION, event: 'StopFailure' });
+  assert.deepEqual(hookPayload({ hook_event_name: 'Interrupt', source: 'user', reason: 'stop', via: 'terminal' }, env), { session: SESSION, event: 'Interrupt' });
+});

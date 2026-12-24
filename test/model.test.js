@@ -344,3 +344,14 @@ test('a cron reads in words, and one with no short wording gives none', () => {
   };
   for (const [cron, text] of Object.entries(words)) assert.equal(cronWords(cron), text, cron);
 });
+
+test('an idle session says why its last turn stopped short, and an interrupted one makes no sound', () => {
+  const stopped = (why, state = 'idle') => ({ id: 1, state, createdAt: '2026-01-01T00:00:00Z', stopped: { why, at: '2026-01-02T00:00:00Z' } });
+  assert.equal(stateLabel(stopped('interrupted')), 'idle, interrupted');
+  assert.equal(stateLabel(stopped('rate_limit')), 'idle, usage or rate limit reached');
+  assert.equal(stateLabel(stopped('unknown')), 'idle, API error');
+  assert.equal(stateLabel(stopped('interrupted', 'ended')), 'ended');
+  assert.equal(lastActivityAt(stopped('interrupted')), '2026-01-02T00:00:00Z');
+  assert.equal(soundEvent([{ id: 1, state: 'working' }], [stopped('interrupted')]), null);
+  assert.equal(soundEvent([{ id: 1, state: 'working' }], [stopped('rate_limit')]), 'done');
+});
