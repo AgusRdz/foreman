@@ -1,6 +1,6 @@
 {
   "name": "foreman",
-  "version": "0.9.16",
+  "version": "0.9.17",
   "private": true,
   "description": "Local workspace for running and supervising parallel Claude Code sessions",
   "license": "MIT",
