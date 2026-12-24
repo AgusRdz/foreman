@@ -337,6 +337,7 @@ table.grid .end { text-align: right; white-space: nowrap; }
 .checks li { margin-bottom: 6px; }
 .check-ok { color: var(--ok); } .check-fail { color: var(--bad); } .check-warn { color: var(--muted); }
 .check-hint { margin-left: 18px; font-size: 12px; }
+.checks .btn { display: block; margin: 6px 0 2px 18px; }
 
 /* ---- new session ---- */
 dialog { width: 640px; max-width: calc(100vw - 32px); max-height: calc(100vh - 64px); padding: 0; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }

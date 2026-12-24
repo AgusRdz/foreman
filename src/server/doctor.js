@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import { evaluate } from '../doctor.js';
-import { hookStatus } from '../hook-settings.js';
+import { HOOK_EVENTS, hookStatus } from '../hook-settings.js';
 
 const PROBE_TIMEOUT_MS = 2000;
 const VERSION = /\d+\.\d+\.\d+\S*/;
@@ -27,15 +27,17 @@ export const probePort = (port) => new Promise((resolve) => {
   req.on('error', (err) => resolve(err.code === 'ECONNREFUSED' ? 'free' : 'busy'));
 });
 
+// With how many events foreman listens to, so the page can tell hooks that are missing from hooks a release added.
 export function hooksFacts(settingsFile, hookScript) {
+  const facts = (settings) => ({ ...hookStatus(settings, hookScript), events: HOOK_EVENTS.length });
   let text;
   try {
     text = fs.readFileSync(settingsFile, 'utf8');
   } catch (err) {
-    return err.code === 'ENOENT' ? hookStatus({}, hookScript) : { error: 'settings.json cannot be read' };
+    return err.code === 'ENOENT' ? facts({}) : { error: 'settings.json cannot be read' };
   }
   try {
-    return hookStatus(text.trim() ? JSON.parse(text) : {}, hookScript);
+    return facts(text.trim() ? JSON.parse(text) : {});
   } catch {
     return { error: 'settings.json is not valid JSON' };
   }

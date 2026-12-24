@@ -15,9 +15,22 @@ function autostartLine({ supported, installed }, binary) {
 }
 
 // Drawn in place and kept across redraws of the form, so a slow check never loses the page's edits.
-export function createHealthSection() {
+export function createHealthSection({ onHooks = () => {} } = {}) {
   const body = el('div', {}, el('p', { class: 'muted' }, 'Checking\u2026'));
   const node = panel('Health', null, body);
+
+  // The same as foreman install-hooks: foreman's own entries only, every other hook kept, and a .bak copy.
+  async function installHooks(button) {
+    button.disabled = true;
+    button.textContent = 'Installing\u2026';
+    try {
+      await api('POST', '/api/hooks/install');
+      onHooks();
+      await refresh();
+    } catch (err) {
+      body.replaceChildren(el('p', { class: 'status-error', role: 'alert' }, `Installing the hooks failed: ${err.message}`));
+    }
+  }
 
   async function refresh() {
     try {
@@ -25,7 +38,8 @@ export function createHealthSection() {
       body.replaceChildren(
         el('ul', { class: 'checks' }, checks.map((c) => el('li', {},
           mark(c), ' ', c.label, c.detail && el('span', { class: 'muted' }, ` \u2013 ${c.detail}`), !c.ok && !c.required && el('span', { class: 'muted' }, ' (optional)'),
-          c.hint && el('div', { class: 'muted check-hint' }, `Fix: ${c.hint}`)))),
+          c.hint && el('div', { class: 'muted check-hint' }, `Fix: ${c.hint}`),
+          c.id === 'hooks' && !c.ok && el('button', { type: 'button', class: 'btn sm primary', onclick: (ev) => installHooks(ev.currentTarget) }, 'Install hooks')))),
         autostartLine(autostart, binary),
         el('button', { type: 'button', onclick: () => { body.replaceChildren(el('p', { class: 'muted' }, 'Checking\u2026')); refresh(); } }, 'Check again'));
     } catch (err) {

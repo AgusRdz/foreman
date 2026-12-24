@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { hookCommand, installHooks } from '../src/hook-settings.js';
-import { createDoctor, probePort } from '../src/server/doctor.js';
+import { HOOK_EVENTS, hookCommand, installHooks } from '../src/hook-settings.js';
+import { createDoctor, hooksFacts, probePort } from '../src/server/doctor.js';
 
 const SCRIPT = '/opt/foreman/hook/foreman-hook.js';
 
@@ -91,4 +91,15 @@ test('probePort tells foreman, another program and a free port apart', async () 
   foreman.close();
   other.close();
   assert.equal(await probePort(port), 'free');
+});
+
+test('the hook facts say how many events foreman listens to, so the page tells an old install from none', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'foreman-doc-'));
+  const file = path.join(dir, 'settings.json');
+  const old = installHooks({}, hookCommand({ node: '/usr/bin/node', script: SCRIPT }));
+  delete old.hooks.Interrupt;
+  fs.writeFileSync(file, JSON.stringify(old));
+  assert.deepEqual(hooksFacts(file, SCRIPT), { missing: ['Interrupt'], elsewhere: [], events: HOOK_EVENTS.length });
+  assert.equal(hooksFacts(path.join(dir, 'none.json'), SCRIPT).missing.length, HOOK_EVENTS.length);
+  fs.rmSync(dir, { recursive: true });
 });

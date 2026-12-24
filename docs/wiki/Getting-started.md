@@ -134,8 +134,9 @@ with `git pull` and `npm install`. To develop foreman without Node on your machi
 Open `http://127.0.0.1:7430`. A short tour points at each part of the page; run it again from the palette (`Alt+K`,
 **Show the tour**). A later version that adds steps shows only the new ones, once.
 
-1. If the header says **Hooks not installed**, run `foreman install-hooks`. Without the hooks foreman cannot tell what a
-   session does.
+1. If the header says **Hooks not installed**, click it and press **Install hooks**, or run `foreman install-hooks`.
+   Without the hooks foreman cannot tell what a session does. After an update that listens to more events it says
+   **Hooks need an update**, fixed the same way.
 2. In Settings, Repositories (`Alt+,`), add the folder where you keep your clones.
 3. Press **+** (`Alt+N`), pick a repository and **Launch**.
 

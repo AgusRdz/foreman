@@ -58,7 +58,7 @@ function sendFile(res, file) {
   });
 }
 
-export function createApp({ manager, changes, worktrees, favorites, configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks, openHost, publicDir, vendor, home, onQuit = () => {}, updates = null, fonts = { installed: installedFamilies, install: installFont }, bodyLimit = 64 * 1024, imageLimit = 15 * 1024 * 1024 }) {
+export function createApp({ manager, changes, worktrees, favorites, configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks, installHooks, openHost, publicDir, vendor, home, onQuit = () => {}, updates = null, fonts = { installed: installedFamilies, install: installFont }, bodyLimit = 64 * 1024, imageLimit = 15 * 1024 * 1024 }) {
   const server = http.createServer();
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4 * INPUT_MAX });
   const themesDir = path.join(home, 'themes');
@@ -151,6 +151,14 @@ export function createApp({ manager, changes, worktrees, favorites, configStore,
       if (!(await repos.list()).some((r) => r.path === repo)) throw fail(404, 'unknown repository');
       favorites.set(repo, favorite === true);
       return sendJson(res, 200, { ok: true });
+    }
+    if (pathname === '/api/hooks/install') {
+      try {
+        installHooks();
+      } catch (err) {
+        throw fail(500, err.message);
+      }
+      return sendJson(res, 200, hooks());
     }
     if (pathname === '/api/worktrees/remove') {
       await worktrees.remove((await jsonBody(req)).path);

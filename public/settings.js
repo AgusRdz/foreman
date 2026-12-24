@@ -22,7 +22,7 @@ const newAction = () => ({ id: '', label: '', prompt: '', appliesTo: [], isolate
 // A column with no title, the buttons', is named for screen readers.
 const table = (headers, rows) => el('div', { class: 'table-wrap' }, el('table', { class: 'grid' }, el('thead', {}, el('tr', {}, headers.map((h) => el('th', {}, h || el('span', { class: 'sr-only' }, 'Actions'))))), el('tbody', {}, rows)));
 
-export function createSettings(root, { folderDialog, hasSession, onSaved, onSession, onTheme, onThemesChanged, onQuit, onPermission, onUpdate }) {
+export function createSettings(root, { folderDialog, hasSession, onSaved, onSession, onTheme, onThemesChanged, onQuit, onPermission, onUpdate, onHooks }) {
   let draft = null;
   let version = null;
   let status = null;
@@ -127,7 +127,7 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
   }
 
   const schedules = createSchedulesSection({ say, hasSession, onSession });
-  const health = createHealthSection();
+  const health = createHealthSection({ onHooks });
   const worktrees = createWorktreesSection();
 
   function addRoot(path) {

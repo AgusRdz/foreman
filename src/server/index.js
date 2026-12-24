@@ -3,8 +3,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { autostartState } from '../autostart.js';
+import { hookCommand, installHooksFile } from '../hook-settings.js';
 import { ensureToken, foremanHome, hostPipe, serverPort } from '../paths.js';
-import { hookSignature, isBinary, packageManager, publicDir, vendor, version } from '../runtime.js';
+import { hookEntry, hookSignature, isBinary, packageManager, publicDir, vendor, version } from '../runtime.js';
 import { createUpdateWatch } from './updates.js';
 import { createApp } from './app.js';
 import { createAutoReview } from './auto-review.js';
@@ -130,7 +131,7 @@ const link = createHostLink({
 });
 const updates = createUpdateWatch({ current: version, binary: isBinary, manager: packageManager, exe: process.execPath, home, enabled: () => currentConfig().updates.check });
 updates.start();
-app = createApp({ manager, changes, worktrees, favorites: createFavorites(path.join(home, 'favorite-repos.json')), configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks: () => hooksFacts(settingsFile, hookSignature), openHost: link.open, publicDir, vendor, home, updates, onQuit: () => shutdown() });
+app = createApp({ manager, changes, worktrees, favorites: createFavorites(path.join(home, 'favorite-repos.json')), configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks: () => hooksFacts(settingsFile, hookSignature), installHooks: () => installHooksFile(settingsFile, hookCommand(hookEntry)), openHost: link.open, publicDir, vendor, home, updates, onQuit: () => shutdown() });
 
 // A foreman already on the port is not a failure: autostart restarts a server that fails, and would keep trying.
 app.server.on('error', async (err) => {

@@ -598,3 +598,17 @@ test('worktrees are listed and removed by path, and a refusal says why', async (
   assert.deepEqual(removed, ['/r/.claude/worktrees/a']);
   s.stop();
 });
+
+test('Install hooks writes them as the command does and answers with their state, or why it could not', async () => {
+  let installs = 0;
+  const s = await start({ hooks: () => ({ missing: installs ? [] : ['Interrupt'] }), installHooks: () => { installs += 1; } });
+  const done = await s.call('POST', '/api/hooks/install');
+  assert.equal(done.status, 200);
+  assert.deepEqual(await done.json(), { missing: [] });
+  s.stop();
+  const broken = await start({ hooks: () => ({}), installHooks: () => { throw new Error('settings.json is not valid JSON'); } });
+  const refused = await broken.call('POST', '/api/hooks/install');
+  assert.equal(refused.status, 500);
+  assert.equal((await refused.json()).error, 'settings.json is not valid JSON');
+  broken.stop();
+});

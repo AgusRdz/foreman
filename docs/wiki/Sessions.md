@@ -25,7 +25,7 @@ When a turn ends but subagents or shells it started still run, the session shows
 
 A turn that stopped short leaves the session idle and says why: **idle, interrupted**, or the API error that ended it,
 such as **idle, usage or rate limit reached**. It goes away with your next prompt. This needs the hooks of this version:
-when the header warns that hooks are missing, run `foreman install-hooks`. Interruptions need Claude Code 2.1.335 or later.
+when the header says **Hooks need an update**, click it and press **Install hooks**. Interruptions need Claude Code 2.1.335 or later.
 
 ## Groups
 

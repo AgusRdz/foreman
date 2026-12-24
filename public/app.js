@@ -222,6 +222,7 @@ const settings = createSettings($('settings-view'), {
   onQuit: (all) => quitForeman(all),
   onPermission: () => { renderPills(); reportPage(true); },
   onUpdate: (next) => { update = next; renderPills(); offerUpdate(); },
+  onHooks: () => checkHooks(),
 });
 
 function showView(name) {
@@ -453,10 +454,10 @@ const TOUR_KEY = 'foreman.toured';
 let hooksMissing = false;
 
 async function checkHooks() {
-  const { missing = [], elsewhere = [], error } = await api('GET', '/api/hooks');
+  const { missing = [], elsewhere = [], events, error } = await api('GET', '/api/hooks');
   hooksMissing = Boolean(error) || missing.length > 0;
   $('hooks-warning').hidden = !hooksMissing && !elsewhere.length;
-  $('hooks-warning').textContent = hooksMissing ? 'Hooks not installed' : 'Hooks point at another foreman';
+  $('hooks-warning').textContent = !hooksMissing ? 'Hooks point at another foreman' : missing.length < events ? 'Hooks need an update' : 'Hooks not installed';
 }
 $('hooks-warning').onclick = () => { showView('settings'); settings.showTab('integrations'); };
 $('notify-allow').onclick = () => Notification.requestPermission().then(() => { renderPills(); reportPage(true); });
@@ -471,7 +472,7 @@ function showTour(onlyNew = false) {
   const since = onlyNew ? tourSeen() : 0;
   localStorage.setItem(TOUR_KEY, String(TOUR_VERSION));
   const steps = [
-    ...(hooksMissing ? [{ target: '#hooks-warning', title: 'First, the hooks', text: 'Foreman learns what each session does from Claude Code hooks. Run "foreman install-hooks" ("npm run install-hooks" in a checkout); this warning goes away when they are in place.' }] : []),
+    ...(hooksMissing ? [{ target: '#hooks-warning', title: 'First, the hooks', text: 'Foreman learns what each session does from Claude Code hooks. Click here, then Install hooks under Health, or run "foreman install-hooks" ("npm run install-hooks" in a checkout); this warning goes away when they are in place.' }] : []),
     ...(config.roots.length ? [] : [{ target: '#open-settings', title: 'Your repositories', text: 'In Settings, Repositories, add the folder where you keep your clones. New session and the Inbox use it.' }]),
     { target: '#notify-allow', version: 2, title: 'Notifications', text: 'Allow them once: this window then tells you when a session waits for you, as foreman, a click opens it, and the app icon counts them.' },
     { target: '#install-app', version: 3, title: 'Install app', text: 'foreman in a window of its own, with its icon in the Dock or the taskbar: one click, and the browser asks.' },
