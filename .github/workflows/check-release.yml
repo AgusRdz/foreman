@@ -96,8 +96,10 @@ jobs:
           scoop install foreman/foreman
           $version = foreman version
           if ($version -ne $env:TAG.TrimStart('v')) { throw "scoop installed $version, not $env:TAG" }
-          foreman update
-          if ($LASTEXITCODE -ne 1) { throw 'foreman update should leave a Scoop install to Scoop' }
+          $check = foreman update --check | Out-String
+          if ($check -notmatch 'latest version|scoop update foreman') { throw "unexpected: $check" }
+          foreman update --force | Out-String | Tee-Object -Variable forced
+          if ($forced -notmatch 'installed with Scoop') { throw 'foreman update should leave a Scoop install to Scoop' }
 
   install-linux:
     if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && startsWith(github.event.workflow_run.head_branch, 'v'))
@@ -142,6 +144,8 @@ jobs:
           [ "$(foreman version)" = "${TAG#v}" ]
           mkdir -p "$RUNNER_TEMP/h/.claude"
           HOME="$RUNNER_TEMP/h" foreman install-hooks "$RUNNER_TEMP/h/.claude/settings.json"
+          readlink -f "$(command -v foreman)"
+          grep -o '"command": "[^"]*"' "$RUNNER_TEMP/h/.claude/settings.json" | head -2
           grep -q '/opt/foreman/libexec/foreman' "$RUNNER_TEMP/h/.claude/settings.json"
-          out=$(foreman update || true)
+          out=$(foreman update --force || true)
           echo "$out" | grep -q 'installed with Homebrew'
