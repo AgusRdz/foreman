@@ -40,6 +40,7 @@ export const defaultConfig = () => ({
   desktopSessions: 4,
   dismissEnded: null,
   cleanup: { sessionTemp: false, worktreeBranches: false, serverLogs: false },
+  shortcuts: { controlOption: false },
   updates: { check: true },
 });
 
@@ -217,6 +218,11 @@ function validateTerminal(raw = {}) {
   };
 }
 
+function validateShortcuts(raw = {}) {
+  if (!isObject(raw)) throw fail('shortcuts must be an object');
+  return { controlOption: flag(raw.controlOption, 'shortcuts.controlOption', false) };
+}
+
 function validateCleanup(raw = {}) {
   if (!isObject(raw)) throw fail('cleanup must be an object');
   return {
@@ -256,6 +262,7 @@ export function validateConfig(input) {
     desktopSessions: whole(input.desktopSessions, 'desktopSessions', 4, 1, 16),
     dismissEnded: input.dismissEnded === null ? null : whole(input.dismissEnded, 'dismissEnded', null, 0, 1440),
     cleanup: validateCleanup(input.cleanup),
+    shortcuts: validateShortcuts(input.shortcuts),
     updates: validateUpdates(input.updates),
     theme: validateTheme(input.theme),
   };

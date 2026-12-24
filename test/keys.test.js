@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clipboardActionOf, shortcutOf } from '../public/keys.js';
+import { clipboardActionOf, isMac, setShortcutStyle, shortcutOf, withKeys } from '../public/keys.js';
 
 const key = (code, mods = {}) => ({ type: 'keydown', code, ctrlKey: false, shiftKey: false, altKey: false, metaKey: false, ...mods });
 
@@ -73,4 +73,29 @@ test('a shortcut needs Alt alone: without it, or with Ctrl, Shift or Meta, the k
   assert.equal(shortcutOf(key('KeyS', { altKey: true, shiftKey: true })), null);
   assert.equal(shortcutOf(key('KeyS', { altKey: true, metaKey: true })), null);
   assert.equal(shortcutOf({ ...key('KeyS', { altKey: true }), type: 'keyup' }), null);
+});
+
+test('with Control+Option chosen, Option alone types, Control+Option does what Alt did, and Shift picks a desktop', () => {
+  setShortcutStyle(true);
+  try {
+    const press = (code, mods) => shortcutOf(key(code, mods));
+    assert.equal(press('KeyN', { altKey: true }), null, 'Option+N is left to type the tilde of ñ');
+    assert.equal(press('Digit1', { altKey: true }), null, 'Option+1 types ¡');
+    assert.deepEqual(press('KeyN', { ctrlKey: true, altKey: true }), { action: 'new' });
+    assert.deepEqual(press('Digit3', { ctrlKey: true, altKey: true }), { action: 'session', index: 2 });
+    assert.deepEqual(press('Digit2', { ctrlKey: true, altKey: true, shiftKey: true }), { action: 'desktop', index: 1 });
+    assert.equal(press('KeyN', { ctrlKey: true, altKey: true, metaKey: true }), null);
+    assert.equal(withKeys('New session (Alt+N), desktops Ctrl+Alt+1 to 9, Alt+1 to Alt+9'), 'New session (\u2303\u2325N), desktops \u2303\u2325\u21e71 to 9, \u2303\u23251 to \u2303\u23259');
+  } finally {
+    setShortcutStyle(false);
+  }
+  assert.equal(withKeys('Alt+N'), 'Alt+N', 'unchanged otherwise');
+  assert.deepEqual(shortcutOf(key('KeyN', { altKey: true })), { action: 'new' });
+});
+
+test('a Mac is told apart by its platform', () => {
+  assert.equal(isMac({ platform: 'MacIntel' }), true);
+  assert.equal(isMac({ userAgentData: { platform: 'macOS' } }), true);
+  assert.equal(isMac({ platform: 'Win32' }), false);
+  assert.equal(isMac(undefined), false);
 });

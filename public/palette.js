@@ -1,4 +1,5 @@
 import { el } from './dom.js';
+import { withKeys } from './keys.js';
 import { rankItems } from './model.js';
 
 // Items are { group, label, detail, hint, typedOnly, run }, in the order an empty palette lists them.
@@ -38,7 +39,7 @@ export function openPalette(dialog, items) {
     list.replaceChildren(...(shown.length
       ? shown.map((item, i) => el('button', {
         type: 'button', role: 'option', id: `palette-${i}`, tabIndex: -1, class: `palette-row${i === cursor ? ' chosen' : ''}`, 'aria-selected': String(i === cursor), onclick: () => pick(item),
-      }, el('span', { class: 'name' }, item.label), el('span', { class: 'path' }, item.detail ?? ''), item.hint && el('kbd', {}, item.hint), el('span', { class: 'muted' }, item.group)))
+      }, el('span', { class: 'name' }, item.label), el('span', { class: 'path' }, item.detail ?? ''), item.hint && el('kbd', {}, withKeys(item.hint)), el('span', { class: 'muted' }, item.group)))
       : [el('p', { class: 'note' }, 'Nothing matches.')]));
     input.setAttribute('aria-activedescendant', shown.length ? `palette-${cursor}` : '');
     list.querySelector('.chosen')?.scrollIntoView({ block: 'nearest' });

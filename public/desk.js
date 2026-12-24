@@ -1,5 +1,6 @@
 import { el } from './dom.js';
 import { cardTitle, repoName, shownState, stateLabel } from './model.js';
+import { withKeys } from './keys.js';
 import { createTerminal } from './terminal.js';
 
 // How many sessions one desktop may hold is a setting; this is only the most a browser's kept desktops are read with.
@@ -67,7 +68,7 @@ export function createDesk(root, { send, onOpen, onFocus, onError, limit }) {
   const tabBar = el('div', { class: 'desk-tabs', role: 'toolbar', 'aria-label': 'Desktops' });
   const addTab = el('button', { type: 'button', class: 'btn ghost sm', title: 'New desktop', 'aria-label': 'New desktop', onclick: () => create() }, '+');
   const grid = el('div', { class: 'desk-grid' });
-  const empty = el('p', { class: 'desk-empty' }, 'Nothing on this desktop yet. Open a session and choose Add to desktop, or find it in the palette (Alt+K).');
+  const empty = el('p', { class: 'desk-empty' });
   root.replaceChildren(tabBar, grid, empty);
 
   const save = () => localStorage.setItem(DESKS_KEY, JSON.stringify(state));
@@ -211,7 +212,7 @@ export function createDesk(root, { send, onOpen, onFocus, onError, limit }) {
       tab.node.classList.toggle('on', here);
       if (here) tab.name.setAttribute('aria-current', 'true');
       else tab.name.removeAttribute('aria-current');
-      tab.name.title = `${i < 9 ? `Ctrl+Alt+${i + 1}; ` : ''}F2 to rename`;
+      tab.name.title = `${i < 9 ? `${withKeys(`Ctrl+Alt+${i + 1}`)}; ` : ''}F2 to rename`;
       tab.label.textContent = desk.name;
       tab.news.hidden = here || !desk.ids.some((id) => byId.get(id)?.state === 'waiting' && !byId.get(id)?.parked);
       tab.closer.hidden = state.desks.length < 2;
@@ -245,6 +246,7 @@ export function createDesk(root, { send, onOpen, onFocus, onError, limit }) {
     });
     if (nodes.some((node, i) => grid.children[i] !== node) || grid.children.length !== nodes.length) grid.replaceChildren(...nodes);
     empty.hidden = on.length > 0;
+    empty.textContent = withKeys('Nothing on this desktop yet. Open a session and choose Add to desktop, or find it in the palette (Alt+K).');
     mark();
     for (const tile of tiles.values()) {
       if (tile.term) continue;

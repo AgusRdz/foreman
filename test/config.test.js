@@ -24,7 +24,7 @@ test('a full config round trips and unknown fields are dropped from the output',
   assert.deepEqual(validateConfig(input), {
     port: 7500, roots: [abs], actions: [action()],
     inbox: { github: { enabled: true }, gitlab: { enabled: true, host: 'git.example.org' }, pollMinutes: 10, activeHours: null },
-    schedules: [], autoReview: defaultConfig().autoReview, notifications: defaultConfig().notifications, terminal: { fontFamily: '', fontSize: 14, lineHeight: 1, letterSpacing: 0, fontWeight: 400, ligatures: true, writingTools: false, screenReader: false }, showExternalSessions: true, desktopSessions: 4, dismissEnded: null, cleanup: { sessionTemp: false, worktreeBranches: false, serverLogs: false }, updates: { check: true }, theme: { mode: 'system', light: 'light', dark: 'dark' },
+    schedules: [], autoReview: defaultConfig().autoReview, notifications: defaultConfig().notifications, terminal: { fontFamily: '', fontSize: 14, lineHeight: 1, letterSpacing: 0, fontWeight: 400, ligatures: true, writingTools: false, screenReader: false }, showExternalSessions: true, desktopSessions: 4, dismissEnded: null, cleanup: { sessionTemp: false, worktreeBranches: false, serverLogs: false }, shortcuts: { controlOption: false }, updates: { check: true }, theme: { mode: 'system', light: 'light', dark: 'dark' },
   });
 });
 

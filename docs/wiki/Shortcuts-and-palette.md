@@ -19,6 +19,12 @@ In a browser tab some `Alt` shortcuts can meet the browser's own. In [the app](T
 
 The [Inbox](Inbox.md#keys) and the [Changes tab](Sessions.md#the-changes-tab) have keys of their own.
 
+### On a Mac
+
+Alt is Option, which also types characters: Option+N then n is `ñ`, Option+1 is `¡`. Settings, Sessions, Keyboard moves
+foreman's shortcuts to Control+Option, so Option types again in the terminal: `⌃⌥N`, `⌃⌥J`, `⌃⌥1` to `⌃⌥9`, and the
+desktops to Control+Option+Shift with their number. Every hint in the page then shows the keys in use.
+
 ## Keyboard and screen readers
 
 Everything in foreman can be reached from the keyboard: `Tab` moves through the page with a visible outline, the

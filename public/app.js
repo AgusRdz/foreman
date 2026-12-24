@@ -6,7 +6,7 @@ import { createImageStrip } from './image-preview.js';
 import { el } from './dom.js';
 import { createInbox } from './inbox.js';
 import { icon } from './icons.js';
-import { shortcutOf } from './keys.js';
+import { isMac, setShortcutStyle, shortcutOf, withKeys } from './keys.js';
 import { cardTitle, hasNews, isDone, isLive, itemKey, keyOnlyActions, kindOf, needsKey, nextWaiting, sinceLooked, soundEvent, stateCounts } from './model.js';
 import { busyButtons, openNewSession } from './new-session.js';
 import { openPalette } from './palette.js';
@@ -162,6 +162,13 @@ function setOwnThemes(themes) {
   setTheme(theme);
 }
 
+// The shortcuts Settings chose, and every title that names one.
+const KEY_TITLES = { 'sidebar-toggle': 'Toggle sidebar (Alt+S)', 'open-desk': 'Desktop (Alt+M)', 'open-inbox': 'Inbox (Alt+I)', 'open-settings': 'Settings (Alt+,)', 'new-session': 'New session (Alt+N)' };
+function applyShortcuts(shortcuts) {
+  setShortcutStyle(isMac() && shortcuts?.controlOption === true);
+  for (const [id, title] of Object.entries(KEY_TITLES)) $(id).title = withKeys(title);
+}
+
 function applyTerminal(font) {
   term.setOptions(font);
   desk.setOptions(font);
@@ -242,7 +249,7 @@ const inbox = createInbox($('inbox-view'), {
 
 const settings = createSettings($('settings-view'), {
   folderDialog: $('folder-dialog'),
-  onSaved: (saved) => { config = saved; setTheme(saved.theme); applyTerminal(saved.terminal); renderAll(); },
+  onSaved: (saved) => { config = saved; setTheme(saved.theme); applyTerminal(saved.terminal); applyShortcuts(saved.shortcuts); renderAll(); },
   onTheme: setTheme,
   onThemesChanged: setOwnThemes,
   hasSession: (id) => sessions.some((s) => s.id === id),
@@ -557,7 +564,7 @@ function showTour(onlyNew = false) {
     { target: '#open-settings', version: 3, title: 'Settings', text: 'Actions, schedules, notifications and sounds of your own, themes and terminal fonts, Find your size for text that suits your eyes and screen, updates, the health checklist, and Quit foreman (Alt+,).' },
     { target: '#brand', version: 2, title: 'Everything else', text: 'Alt+K finds any session, item or command from a few letters, this tour included. Install foreman as an app from the browser to have it in a window of its own.' },
   ];
-  startTour($('tour-dialog'), steps.filter((s) => (s.version ?? 1) > since));
+  startTour($('tour-dialog'), steps.filter((s) => (s.version ?? 1) > since).map((s) => ({ ...s, text: withKeys(s.text) })));
 }
 
 // ---- palette -----------------------------------------------------------------------------------------------------
@@ -607,7 +614,7 @@ function paletteItems() {
     ...(here ? [...(isOutside(selectedId) ? [] : [{ label: `Show ${other[0]}`, run: () => showTab(other[0]) }]), ...detail.commands()].map((c) => ({ group: 'This session', ...c })) : []),
     ...[...listed, ...sessions.filter((s) => !listed.includes(s))].filter((s) => !here || s.id !== selectedId).map((s) => {
       const at = listed.indexOf(s);
-      return { group: 'Session', label: cardTitle(s, config.actions), detail: `${s.parked ? `parked: ${s.parked.reason}` : s.state}, ${s.actualCwd ?? s.cwd}`, hint: at >= 0 && at < 9 && `Alt+${at + 1}`, run: () => pick(s.id) };
+      return { group: 'Session', label: cardTitle(s, config.actions), detail: `${s.parked ? `parked: ${s.parked.reason}` : s.state}, ${s.actualCwd ?? s.cwd}`, hint: at >= 0 && at < 9 && withKeys(`Alt+${at + 1}`), run: () => pick(s.id) };
     }),
     ...(inboxSnapshot?.items ?? []).map((item) => ({
       group: 'Inbox', typedOnly: true, label: `${itemKey(item)} ${item.title}`, detail: `${item.repo}, ${{ mine: 'mine', issue: 'assigned issue' }[item.kind] ?? 'review requested'}`,
@@ -619,7 +626,7 @@ function paletteItems() {
       ['Open settings', 'Alt+,', () => showView('settings')], ['Show the tour', null, showTour], ...(installed() ? [] : [['Install foreman as an app', null, installApp]]), ['Check for updates', null, () => api('POST', '/api/update/check').then((next) => { update = next; renderPills(); settings.setUpdate(update); if (update.available) offerUpdate(); else if (update.problem) showError(update.problem); else toaster.show({ title: `foreman ${update.current} is the latest version` }); })], ['Collapse or expand the sidebar', 'Alt+S', () => $('sidebar-toggle').click()],
       ['Quit foreman (sessions keep running)', null, () => quitForeman(false)], ['Quit foreman and end every session', null, () => quitForeman(true)],
     ].map(([label, hint, run]) => ({ group: 'Command', label, hint, run })),
-    ...desk.list().filter((d) => !(view === 'desk' && d.current)).map((d) => ({ group: 'Desktop', label: `Go to desktop: ${d.name}`, hint: d.index < 9 && `Ctrl+Alt+${d.index + 1}`, run: () => goToDesk(d.index) })),
+    ...desk.list().filter((d) => !(view === 'desk' && d.current)).map((d) => ({ group: 'Desktop', label: `Go to desktop: ${d.name}`, hint: d.index < 9 && withKeys(`Ctrl+Alt+${d.index + 1}`), run: () => goToDesk(d.index) })),
     ...deskCommands().map(([label, run]) => ({ group: 'Desktop', label, run })),
     ...config.schedules.map((s) => ({
       group: 'Command', label: `Run schedule: ${s.label}`, detail: s.enabled ? '' : 'disabled', run: guard(() => api('POST', `/api/schedules/${s.id}/run`, {})),
@@ -770,7 +777,7 @@ startTokenMeter({
   isVisible: () => document.visibilityState === 'visible',
 }).refresh();
 const linked = location.hash.startsWith('#session=');
-Promise.all([settings.load(), checkHooks().catch(() => {})]).then(([loaded]) => { config = loaded; setTheme(loaded.theme); applyTerminal(loaded.terminal); renderAll(); readUpdate();
+Promise.all([settings.load(), checkHooks().catch(() => {})]).then(([loaded]) => { config = loaded; setTheme(loaded.theme); applyTerminal(loaded.terminal); applyShortcuts(loaded.shortcuts); renderAll(); readUpdate();
   if (!linked && tourSeen() < TOUR_VERSION) showTour(tourSeen() > 0);
 }).catch((err) => showError(err.message));
 renderAll();

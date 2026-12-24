@@ -1,5 +1,5 @@
 import { deferWhilePressed, el } from './dom.js';
-import { ageLabel } from './keys.js';
+import { ageLabel, withKeys } from './keys.js';
 import { cardTitle, contextPercent, contextTone, filterSessions, groupByWorkspace, groupState, isStale, lastActivityAt, launchKinds, repoName, shownState, splitSessions, stateLabel, tokenDetail } from './model.js';
 
 const SHORTCUTS = 9;
@@ -109,7 +109,7 @@ function card(s, { position, actions, tokens, selected, news, onSelect, extra })
   },
   el('span', { class: `dot ${shownState(s)}`, title: shownState(s) }),
   el('div', { class: 'body' },
-    el('div', { class: 'title' }, editing === s.id ? nameInput(s, title) : el('span', { class: 'name' }, title, news && el('span', { class: 'news', title: 'Something new since you last looked', role: 'img', 'aria-label': 'new activity' })), position < SHORTCUTS && el('span', { class: 'pos' }, `Alt+${position + 1}`)),
+    el('div', { class: 'title' }, editing === s.id ? nameInput(s, title) : el('span', { class: 'name' }, title, news && el('span', { class: 'news', title: 'Something new since you last looked', role: 'img', 'aria-label': 'new activity' })), position < SHORTCUTS && el('span', { class: 'pos' }, withKeys(`Alt+${position + 1}`))),
     el('div', { class: 'sub' },
       ...(s.parked
         ? [el('span', { class: 'repo', title: s.parked.reason }, s.parked.reason), el('span', {}, `parked ${ageLabel(s.parked.at)}`), isStale(s.parked.at) && el('span', { class: 'tag' }, 'stale')]

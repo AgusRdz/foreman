@@ -9,6 +9,7 @@ import { clonesUnder } from './model.js';
 import { createSchedulesSection } from './schedules-settings.js';
 import { DEFAULT_SOUNDS, OWN_PREFIX, SOUND_OPTIONS, playSound } from './sounds.js';
 import { DARK, LIGHT } from './themes.js';
+import { isMac } from './keys.js';
 import { createWorktreesSection } from './worktrees-settings.js';
 
 const TABS = [['repositories', 'Repositories'], ['actions', 'Actions'], ['schedules', 'Schedules'], ['auto-review', 'Auto-review'], ['sessions', 'Sessions'], ['appearance', 'Appearance'], ['notifications', 'Notifications'], ['integrations', 'Integrations']];
@@ -278,6 +279,9 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
       check('Show sessions started outside foreman', () => draft.showExternalSessions, (on) => { draft.showExternalSessions = on; }),
       field('When a session ends cleanly, with exit or Kill', select(dismissChoices(draft.dismissEnded), draft.dismissEnded === null ? '' : String(draft.dismissEnded), (v) => { draft.dismissEnded = v === '' ? null : Number(v); }),
         'An exit code of 0 or a Kill counts; a session that fails by itself stays, so you can read why.')),
+    isMac() && panel('Keyboard', null,
+      check('Shortcuts with Control+Option, so Option types characters', () => draft.shortcuts.controlOption, (on) => { draft.shortcuts.controlOption = on; }),
+      el('p', { class: 'muted' }, 'Option+N then n types \u00f1 and Option+1 types \u00a1 in the terminal. foreman\u2019s shortcuts move to Control+Option (\u2303\u2325N, \u2303\u2325J, \u2303\u23251\u20269), and desktops to Control+Option+Shift with their number.')),
     panel('Cleanup', 'What sessions and worktrees leave behind. Each is off until you turn it on.',
       check('Remove Claude\u2019s temp files of a session when it is dismissed', () => draft.cleanup.sessionTemp, (on) => { draft.cleanup.sessionTemp = on; }),
       el('p', { class: 'muted' }, 'Its pasted images and the output of its tasks, in Claude\u2019s temp folder, which Windows never clears. The conversation can still be resumed with claude --resume.'),
