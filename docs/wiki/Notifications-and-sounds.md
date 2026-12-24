@@ -12,8 +12,12 @@ When a session waits for you, you get one notification, never two:
 The system's own notifications:
 
 - **Windows**: a click opens the session.
-- **macOS**: they come from Script Editor, and a click does not open foreman. Allow notifications for Script Editor in
-  System Settings, Notifications.
+- **macOS**: they come from foreman, with its icon, and a click opens the session: in the foreman app when you
+  installed it from Chrome, Edge or Brave (its window comes forward, without opening another), in the browser
+  otherwise. For this foreman builds a small notifier app on your Mac the first time, in `~/.foreman/notifier`, with the
+  Command Line Tools (`xcode-select --install` if you do not have them); macOS then asks once whether foreman may send
+  notifications. Without the Command Line Tools they come from Script Editor and a click opens nothing: allow
+  notifications for Script Editor in System Settings, Notifications.
 - **Linux**: they need `notify-send`.
 - **WSL**: they are Windows ones, sent through `powershell.exe`.
 

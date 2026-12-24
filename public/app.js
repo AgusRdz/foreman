@@ -580,6 +580,15 @@ function openFromLink() {
   select(id);
 }
 addEventListener('hashchange', openFromLink);
+// Installed as an app, a link to foreman opened from elsewhere, a notification's for one, brings this window forward
+// instead of opening another (launch_handler in the manifest), and arrives here.
+window.launchQueue?.setConsumer((params) => {
+  const hash = params.targetURL && new URL(params.targetURL).hash;
+  if (hash?.startsWith('#session=')) {
+    history.replaceState(null, '', hash);
+    openFromLink();
+  }
+});
 
 // The server asks one page, the one used last among those allowed to, to tell that a session waits: shown by this window
 // it reads as foreman, and a click opens the session. A window in front of you shows nothing, since you see it already.

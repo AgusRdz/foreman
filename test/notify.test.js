@@ -42,3 +42,18 @@ test('under WSL the notification is a Windows one, and its variables are named s
   assert.equal(name, 'powershell.exe');
   assert.match(env.WSLENV, /FOREMAN_TOAST_TITLE:FOREMAN_TOAST_BODY:FOREMAN_TOAST_URL$/);
 });
+
+test('on macOS a notification goes through foreman notifier, and through osascript when it cannot', async () => {
+  const sent = [];
+  const ran = [];
+  const session = { id: 's1', title: 'web-app', asks: 'Allow?' };
+  const ok = createNotifier({ port: 7430, isOn: () => true, platform: 'darwin', resolve: (n) => `/usr/bin/${n}`, run: (file) => ran.push(file), mac: { notify: async (m) => { sent.push(m); } } });
+  ok.waiting(session);
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(sent, [{ title: 'web-app needs you', body: 'Allow?', url: 'http://127.0.0.1:7430/#session=s1' }]);
+  assert.deepEqual(ran, []);
+  const broken = createNotifier({ port: 7430, isOn: () => true, platform: 'darwin', resolve: (n) => `/usr/bin/${n}`, run: (file) => ran.push(file), mac: { notify: async () => { throw new Error('no swiftc'); } } });
+  broken.waiting(session);
+  await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(ran, ['/usr/bin/osascript']);
+});

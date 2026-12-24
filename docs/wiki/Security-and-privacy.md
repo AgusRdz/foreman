@@ -40,6 +40,8 @@ and not at all when they are turned off.
   folder in `.git/info/exclude`
 - with autostart, its launch agent, Startup file or shortcut
 - a font you install, in your own fonts folder
+- on macOS, its notifier app in `~/.foreman/notifier`, compiled on your Mac from source in foreman, signed ad hoc and
+  registered with macOS so it can ask for notification permission
 
 ## Releases
 

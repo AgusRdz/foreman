@@ -67,6 +67,7 @@ Everything is under `~/.foreman`, or `FOREMAN_HOME`:
 | `host.token` | the secret the server uses to talk to the pty-host |
 | `server.pid` | the running server |
 | `server.out.log`, `server.err.log` | output of an autostarted server |
+| `notifier/` | foreman's notifier app for macOS, built on this Mac |
 | `update.log` | output of an update started from the page |
 | `bin/` | the installed release; replaced by `foreman update` |
 

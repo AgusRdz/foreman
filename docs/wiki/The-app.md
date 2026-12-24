@@ -14,6 +14,9 @@ app** in its header installs it.
 
 Once installed, or turned down, the button goes away; the palette (`Alt+K`) still offers **Install foreman as an app**.
 
+A link to foreman opened from elsewhere, such as a notification's, brings the app's window forward and opens what it
+points at, instead of opening a second window.
+
 The app is the page at that address. Changing the port means installing it again from the new address.
 
 ## Its icon

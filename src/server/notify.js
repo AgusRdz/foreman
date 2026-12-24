@@ -33,15 +33,25 @@ export function notifyCommand({ title, body, url }, platform, wsl = false) {
 
 // The server raises these, not the page, so one shows with no page open. A system that cannot show one is left quiet:
 // the session list still says who waits.
-export function createNotifier({ port, isOn, platform = process.platform, wsl = isWsl(), resolve = resolveExecutable, run = execFile }) {
+// On macOS it goes through foreman's own notifier applet when it can be built, so it says foreman and a click opens the
+// session, and through osascript otherwise.
+export function createNotifier({ port, isOn, platform = process.platform, wsl = isWsl(), resolve = resolveExecutable, run = execFile, mac = null }) {
   return {
     waiting(session) {
       if (!isOn()) return;
-      const { name, args, env } = notifyCommand({
+      const message = {
         title: `${session.title.slice(0, TITLE_MAX)} needs you`,
         body: (session.asks ?? 'It waits for your answer in the terminal.').slice(0, BODY_MAX),
         url: `http://127.0.0.1:${port}/#session=${session.id}`,
-      }, platform, wsl);
+      };
+      if (platform === 'darwin' && mac) {
+        mac.notify(message).catch(() => this.plain(message));
+        return;
+      }
+      this.plain(message);
+    },
+    plain(message) {
+      const { name, args, env } = notifyCommand(message, platform, wsl);
       const file = resolve(name);
       if (file) run(file, args, { windowsHide: true, timeout: 15_000, env: { ...process.env, ...env } }, () => {});
     },

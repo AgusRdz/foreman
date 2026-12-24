@@ -19,6 +19,7 @@ import { createInbox } from './inbox/index.js';
 import { createProviderSet } from './inbox/providers.js';
 import { createRenamed } from './inbox/renamed.js';
 import { createSnoozed } from './inbox/snoozed.js';
+import { createMacNotifier } from './mac-notifier.js';
 import { createNotifier } from './notify.js';
 import { createRegistry } from './registry.js';
 import { createRepoIndex } from './repos.js';
@@ -61,7 +62,10 @@ configStore.subscribe(() => {
   inbox.refresh();
   app?.broadcastSessions();
 });
-const notifier = createNotifier({ port, isOn: () => currentConfig().notifications.system });
+const notifier = createNotifier({
+  port, isOn: () => currentConfig().notifications.system,
+  mac: process.platform === 'darwin' ? createMacNotifier({ home, icon: path.join(publicDir, 'icon-512.png'), origin: `http://127.0.0.1:${port}/` }) : null,
+});
 const manager = createSessionManager({
   registry: createRegistry(path.join(home, 'sessions.json')),
   getHost: () => link.get(),
