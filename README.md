@@ -89,6 +89,16 @@ its own.
 irm https://raw.githubusercontent.com/AgusRdz/foreman/main/scripts/install.ps1 | iex
 ```
 
+**With a package manager**, which then updates it:
+
+```sh
+brew tap agusrdz/foreman https://github.com/AgusRdz/foreman && brew install agusrdz/foreman/foreman   # macOS, Linux
+scoop bucket add foreman https://github.com/AgusRdz/foreman; scoop install foreman/foreman           # Windows
+foreman install-hooks && foreman install-autostart
+```
+
+The full name `agusrdz/foreman/foreman` matters: Homebrew's own `foreman` is another tool.
+
 **WSL**: see [Getting started](https://github.com/AgusRdz/foreman/wiki/Getting-started).
 
 foreman is free and not signed by Apple or Microsoft: with the script there is nothing to do, but an archive

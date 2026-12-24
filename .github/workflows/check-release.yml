@@ -84,6 +84,20 @@ jobs:
           & $exe update --check
           ./scripts/install.ps1
           & $exe stop
+      - name: Scoop installs it from this repository's bucket, and leaves updates to Scoop
+        shell: pwsh
+        env:
+          TAG: ${{ github.event.workflow_run.head_branch || inputs.tag }}
+        run: |
+          Invoke-RestMethod -Uri https://get.scoop.sh -OutFile install-scoop.ps1
+          ./install-scoop.ps1 -RunAsAdmin
+          $env:Path = "$env:USERPROFILE\scoop\shims;$env:Path"
+          scoop bucket add foreman "https://github.com/$env:GITHUB_REPOSITORY"
+          scoop install foreman/foreman
+          $version = foreman version
+          if ($version -ne $env:TAG.TrimStart('v')) { throw "scoop installed $version, not $env:TAG" }
+          foreman update
+          if ($LASTEXITCODE -ne 1) { throw 'foreman update should leave a Scoop install to Scoop' }
 
   install-linux:
     if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && startsWith(github.event.workflow_run.head_branch, 'v'))
@@ -117,3 +131,17 @@ jobs:
           ~/.foreman/bin/foreman stop
           sleep 2
           [ "$(systemctl --user is-active foreman.service || true)" != active ]
+      - name: Homebrew installs it from this repository's tap, with hooks on the path that outlives an upgrade
+        env:
+          TAG: ${{ github.event.workflow_run.head_branch || inputs.tag }}
+        run: |
+          set -euo pipefail
+          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          brew tap agusrdz/foreman "https://github.com/$GITHUB_REPOSITORY"
+          brew install agusrdz/foreman/foreman
+          [ "$(foreman version)" = "${TAG#v}" ]
+          mkdir -p "$RUNNER_TEMP/h/.claude"
+          HOME="$RUNNER_TEMP/h" foreman install-hooks "$RUNNER_TEMP/h/.claude/settings.json"
+          grep -q '/opt/foreman/libexec/foreman' "$RUNNER_TEMP/h/.claude/settings.json"
+          out=$(foreman update || true)
+          echo "$out" | grep -q 'installed with Homebrew'

@@ -10,9 +10,11 @@ const FIRST_MS = 60 * 1000;
 // The request is a plain read of the public release, with no account and nothing about this machine. Installing is
 // foreman update itself, started on its own: it stops this server, swaps the release and starts the new one.
 export function createUpdateWatch({
-  current, binary, exe, home, enabled = () => true, fetchImpl = fetch, run = spawn, now = Date.now, every = EVERY_MS, first = FIRST_MS,
+  current, binary, exe, home, manager = null, enabled = () => true, fetchImpl = fetch, run = spawn, now = Date.now, every = EVERY_MS, first = FIRST_MS,
 }) {
-  let state = { current, latest: null, available: false, url: null, checkedAt: null, problem: null, canInstall: binary, installing: false };
+  let state = {
+    current, latest: null, available: false, url: null, checkedAt: null, problem: null, canInstall: binary && !manager, manager, installing: false,
+  };
   let timer = null;
 
   async function check() {
@@ -48,6 +50,7 @@ export function createUpdateWatch({
     stop: () => clearTimeout(timer),
     install() {
       if (!binary) throw Object.assign(new Error('this foreman runs from a checkout: update it with git pull and npm install'), { status: 409 });
+      if (manager) throw Object.assign(new Error(`foreman was installed with ${manager.name}: ${manager.command}`), { status: 409 });
       if (!state.available) throw Object.assign(new Error('foreman is up to date'), { status: 409 });
       if (state.installing) return state;
       const log = fs.openSync(path.join(home, 'update.log'), 'a');

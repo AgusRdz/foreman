@@ -30,14 +30,28 @@ export const vendor = {
   '/vendor/addon-unicode11.js': vendorFile('addon-unicode11.js', '@xterm/addon-unicode11/lib/addon-unicode11.js'),
 };
 
+// Homebrew and Scoop keep each version in a folder named after it, which the next upgrade removes; what outlives an
+// upgrade is Homebrew's opt/foreman and Scoop's current. Hooks, autostart and the pty-host are written with that path,
+// and foreman update leaves such an install to its package manager.
+export const stablePath = (exe) => exe
+  .replace(/^(.*)[\\/]Cellar[\\/]foreman[\\/][^\\/]+[\\/](.*)$/, '$1/opt/foreman/$2')
+  .replace(/([\\/]scoop[\\/]apps[\\/]foreman[\\/])[^\\/]+([\\/])/i, '$1current$2');
+export const managerOf = (exe) => {
+  if (/[\\/](Cellar|opt)[\\/]foreman[\\/]/.test(exe)) return { name: 'Homebrew', command: 'brew upgrade agusrdz/foreman/foreman' };
+  if (/[\\/]scoop[\\/]apps[\\/]foreman[\\/]/i.test(exe)) return { name: 'Scoop', command: 'scoop update foreman' };
+  return null;
+};
+const exe = isBinary ? stablePath(process.execPath) : process.execPath;
+export const packageManager = isBinary ? managerOf(process.execPath) : null;
+
 // A command as an executable and its first argument, the shape hooks, autostart and the pty-host are written in.
-const own = (subcommand, file) => ({ node: process.execPath, script: isBinary ? subcommand : script(file) });
+const own = (subcommand, file) => ({ node: exe, script: isBinary ? subcommand : script(file) });
 
 export const hookEntry = own('hook', 'hook/foreman-hook.js');
 export const serverEntry = own('start', 'src/cli.js');
 export const ptyHostEntry = own('pty-host', 'src/pty-host/index.js');
 // What a foreman hook command holds when it is this copy's: the executable, or the hook script of this checkout.
-export const hookSignature = isBinary ? process.execPath : hookEntry.script;
+export const hookSignature = isBinary ? exe : hookEntry.script;
 
 // node-pty is a native addon. The executable cannot load one from inside itself, so it ships beside it.
 export const loadPty = () => createRequire(path.join(modules, 'loader.js'))('node-pty');

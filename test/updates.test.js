@@ -67,3 +67,12 @@ test('it checks after the first delay and again every interval, only while turne
   watch.stop();
   assert.equal(calls, seen);
 });
+
+test('an install by a package manager is not updated from the page, which names its command instead', async () => {
+  const manager = { name: 'Scoop', command: 'scoop update foreman' };
+  const watch = createUpdateWatch({ current: '0.9.1', binary: true, manager, home: home(), fetchImpl: release('v0.9.2') });
+  const state = await watch.check();
+  assert.equal(state.canInstall, false);
+  assert.deepEqual(state.manager, manager);
+  assert.throws(() => watch.install(), { status: 409, message: /installed with Scoop: scoop update foreman/ });
+});

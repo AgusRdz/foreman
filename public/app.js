@@ -288,7 +288,8 @@ function offerUpdate() {
     el('h3', { id: 'leave-title' }, `Update foreman to ${update.latest}?`),
     el('p', {}, update.canInstall
       ? `This is ${update.current}. foreman downloads the new release, checks it against its signature, and starts again with it, which takes a few seconds. Your sessions keep running.`
-      : `This is ${update.current}, run from a checkout: update it with git pull and npm install.`),
+      : update.manager ? `This is ${update.current}, installed with ${update.manager.name}, which updates it: ${update.manager.command}`
+        : `This is ${update.current}, run from a checkout: update it with git pull and npm install.`),
     el('footer', {},
       update.url && el('a', { class: 'btn', href: update.url, target: '_blank', rel: 'noopener' }, 'What is new'),
       el('button', { type: 'button', class: 'btn', autofocus: true, onclick: () => dialog.close() }, 'Later'),

@@ -59,6 +59,28 @@ tar -xzf foreman-win32-x64.tar.gz -C "$env:USERPROFILE\.foreman\bin" --strip-com
 & "$env:USERPROFILE\.foreman\bin\foreman.exe" start
 ```
 
+### With Homebrew or Scoop
+
+This repository is also a Homebrew tap and a Scoop bucket, updated with each release.
+
+```sh
+# macOS and Linux
+brew tap agusrdz/foreman https://github.com/AgusRdz/foreman
+brew install agusrdz/foreman/foreman
+```
+
+```powershell
+# Windows
+scoop bucket add foreman https://github.com/AgusRdz/foreman
+scoop install foreman/foreman
+```
+
+Then `foreman install-hooks` and `foreman install-autostart`. Use the full name `agusrdz/foreman/foreman` with
+Homebrew: its own `foreman` is a different tool, which also installs a `foreman` command, so the two cannot be linked at
+once. The package manager updates foreman (`brew upgrade agusrdz/foreman/foreman`, `scoop update foreman`): `foreman
+update` and the page's **Update now** say so instead of replacing its files. Hooks and autostart point at the path that
+outlives an upgrade, Homebrew's `opt/foreman` and Scoop's `current`.
+
 ### If your system blocks foreman
 
 foreman is not signed by Apple or Microsoft ([why](Security-and-privacy.md#unsigned-by-apple-and-microsoft)). With the
@@ -148,6 +170,8 @@ and they are not rotated. Autostart holds the path of the foreman executable, th
 shell's `PATH`: install it again after changing any of them.
 
 ## Updating
+
+Installed with Homebrew or Scoop, foreman is updated by them; what follows is for the install scripts.
 
 foreman tells you when a new release is out, in its header, and **Update now** installs it ([The app](The-app.md#updates)).
 From a terminal:

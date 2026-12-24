@@ -177,3 +177,13 @@ test('on macOS the server comes back through launchd when the agent takes it, an
   await startServer('/nowhere/foreman', '/nowhere', { platform: 'darwin', viaAgent: async () => { asked += 1; return true; } });
   assert.equal(asked, 1);
 });
+
+test('an install by a package manager is left to it: update says how, and check names its command', async () => {
+  const { update } = await import('../src/commands/update.js');
+  const logs = [];
+  const manager = { name: 'Homebrew', command: 'brew upgrade agusrdz/foreman/foreman' };
+  const fetchImpl = async () => new Response(JSON.stringify({ tag_name: 'v9.9.9', assets: [] }));
+  assert.equal(await update([], { binary: true, manager, current: '0.9.6', fetchImpl, log: (m) => logs.push(m) }), 1);
+  assert.equal(await update(['--check'], { binary: true, manager, current: '0.9.6', fetchImpl, log: (m) => logs.push(m) }), 0);
+  assert.deepEqual(logs, ['foreman was installed with Homebrew, which updates it: brew upgrade agusrdz/foreman/foreman', 'foreman v9.9.9 is available (this is 0.9.6). Run brew upgrade agusrdz/foreman/foreman to install it.']);
+});

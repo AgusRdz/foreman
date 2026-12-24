@@ -8,7 +8,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { startAgent, startUnit } from '../autostart.js';
 import { foremanHome } from '../paths.js';
-import { installDir, isBinary, version } from '../runtime.js';
+import { installDir, isBinary, packageManager, version } from '../runtime.js';
 import { stopServer } from './stop.js';
 
 export const LATEST = 'https://api.github.com/repos/AgusRdz/foreman/releases/latest';
@@ -96,7 +96,7 @@ async function startServer(exe, home, { platform = process.platform, viaAgent = 
 }
 
 export async function update(args, {
-  binary = isBinary, current = version, dir = installDir, latest = LATEST, fetchImpl = fetch, platform = process.platform, arch = process.arch,
+  binary = isBinary, manager = packageManager, current = version, dir = installDir, latest = LATEST, fetchImpl = fetch, platform = process.platform, arch = process.arch,
   stop = stopServer, start = startServer, home = foremanHome(), log = console.log, keys = RELEASE_KEYS,
 } = {}) {
   if (!binary) {
@@ -113,8 +113,12 @@ export async function update(args, {
     return 0;
   }
   if (args.includes('--check')) {
-    log(`foreman ${tag} is available (this is ${current}). Run foreman update to install it.`);
+    log(`foreman ${tag} is available (this is ${current}). Run ${manager ? manager.command : 'foreman update'} to install it.`);
     return 0;
+  }
+  if (manager) {
+    log(`foreman was installed with ${manager.name}, which updates it: ${manager.command}`);
+    return 1;
   }
   const name = assetName(platform, arch);
   const url = (file) => release.assets?.find((a) => a.name === file)?.browser_download_url;
