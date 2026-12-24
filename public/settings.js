@@ -18,6 +18,20 @@ const KINDS = [
 ];
 const PLACEHOLDER_HELP = '{key} PR, MR or issue number, {url} its link, {repo} owner/name or group/project, {title} its title.';
 
+// "GitHub: review requested, mine; GitLab: mine", from the kinds an action applies to.
+function appliesLabel(appliesTo) {
+  const bySource = new Map();
+  for (const [kind, label] of KINDS) {
+    if (!appliesTo.includes(kind)) continue;
+    const [source, what] = label.split(': ');
+    bySource.set(source, [...(bySource.get(source) ?? []), what]);
+  }
+  return [...bySource].map(([source, whats]) => `${source}: ${whats.join(', ')}`).join('; ');
+}
+
+// A prompt box as tall as its text, up to the most the stylesheet allows.
+const fitHeight = (box) => { box.style.height = 'auto'; box.style.height = `${box.scrollHeight + 2}px`; };
+
 const newAction = () => ({ id: '', label: '', prompt: '', appliesTo: [], isolated: true });
 // A column with no title, the buttons', is named for screen readers.
 const table = (headers, rows) => el('div', { class: 'table-wrap' }, el('table', { class: 'grid' }, el('thead', {}, el('tr', {}, headers.map((h) => el('th', {}, h || el('span', { class: 'sr-only' }, 'Actions'))))), el('tbody', {}, rows)));
@@ -157,7 +171,11 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
     el('div', { class: 'row' },
       field('Id', text(() => a.id, (v) => { a.id = v; }, { placeholder: 'review' }), 'a-z, 0-9 and "-"'),
       field('Label', text(() => a.label, (v) => { a.label = v; }, { placeholder: 'Review' }))),
-    field('Prompt', el('textarea', { rows: 3, spellcheck: false, value: a.prompt, oninput: (ev) => { a.prompt = ev.target.value; } }), PLACEHOLDER_HELP),
+    field('Prompt', (() => {
+      const box = el('textarea', { class: 'prompt', rows: 3, spellcheck: false, value: a.prompt, oninput: (ev) => { a.prompt = ev.target.value; fitHeight(ev.target); } });
+      requestAnimationFrame(() => fitHeight(box));
+      return box;
+    })(), PLACEHOLDER_HELP),
     el('fieldset', {},
       el('legend', {}, 'Applies to'),
       KINDS.map(([kind, label]) => check(label, () => a.appliesTo.includes(kind), (on) => {
@@ -179,8 +197,8 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
         el('tr', {},
           el('td', {}, a.label || el('span', { class: 'muted' }, 'no label')),
           el('td', { class: 'mono' }, a.id),
-          el('td', { class: 'muted' }, KINDS.filter(([kind]) => a.appliesTo.includes(kind)).map(([, label]) => label).join(', ') || 'inbox: none'),
-          el('td', {}, a.isolated ? 'own worktree' : 'in the clone'),
+          el('td', { class: 'muted' }, appliesLabel(a.appliesTo) || 'inbox: none'),
+          el('td', { class: 'nowrap' }, a.isolated ? 'own worktree' : 'in the clone'),
           el('td', { class: 'end' },
             el('button', { type: 'button', class: 'btn ghost sm', disabled: i === 0, title: 'Move up', 'aria-label': `Move up: ${a.label}`, onclick: () => moveAction(i, -1) }, '\u2191'),
             el('button', { type: 'button', class: 'btn ghost sm', disabled: i === draft.actions.length - 1, title: 'Move down', 'aria-label': `Move down: ${a.label}`, onclick: () => moveAction(i, 1) }, '\u2193'),
