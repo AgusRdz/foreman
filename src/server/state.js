@@ -74,7 +74,9 @@ function transition(session, { event, notificationType, cwd, transcriptPath, pro
   }
 }
 
+// Claude's SessionEnd hook often arrives before its process exits, and ends the session without a code: the exit then
+// adds it, since Settings removes only a session that ended with 0.
 export function applyExit(session, exitCode, now) {
-  if (session.state === 'ended') return null;
+  if (session.state === 'ended') return session.exitCode == null && exitCode != null ? { exitCode } : null;
   return { state: 'ended', waitingSince: null, endedAt: new Date(now).toISOString(), exitCode: exitCode ?? null };
 }

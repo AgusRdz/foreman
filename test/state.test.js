@@ -92,9 +92,11 @@ test('unknown events change nothing', () => {
   assert.equal(apply(s('working'), 'PreCompact'), null);
 });
 
-test('a pty exit ends a live session with its exit code and is a no-op on an ended one', () => {
+test('a pty exit ends a live session with its exit code, adds the code to one SessionEnd already ended, and keeps a known one', () => {
   assert.deepEqual(applyExit(s('working'), 3, T0), { state: 'ended', waitingSince: null, endedAt: iso(T0), exitCode: 3 });
-  assert.equal(applyExit(s('ended'), 0, T0), null);
+  assert.deepEqual(applyExit(s('ended'), 0, T0), { exitCode: 0 });
+  assert.equal(applyExit(s('ended', { exitCode: 1 }), 0, T0), null);
+  assert.equal(applyExit(s('ended'), null, T0), null);
 });
 
 test('a Stop that leaves background work running keeps working, with how many', () => {

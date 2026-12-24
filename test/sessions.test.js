@@ -137,6 +137,14 @@ test('a session that ends cleanly is removed when Settings says, and one that fa
   await later.manager.sweepEnded();
   assert.deepEqual(later.manager.list().map((s) => s.id), [failed]);
 
+  const hookFirst = setup({ dismissEnded: 0 });
+  const { id: viaHook } = await hookFirst.manager.create({ cwd: hookFirst.dir });
+  hookFirst.manager.hook({ session: viaHook, event: 'SessionEnd' });
+  assert.equal(hookFirst.manager.list().length, 1);
+  hookFirst.manager.exited(viaHook, 0);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(hookFirst.manager.list(), [], 'SessionEnd before the exit still counts the 0');
+
   const atOnce = setup({ dismissEnded: 0 });
   const { id } = await atOnce.manager.create({ cwd: atOnce.dir });
   atOnce.manager.exited(id, 0);
