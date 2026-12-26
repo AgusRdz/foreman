@@ -267,6 +267,14 @@ export const modelChoice = (model) => {
   return !name || MODELS.includes(name) ? name : OTHER_MODEL;
 };
 
+// Every half hour of the day as a list of [value, label], the label as this computer writes the time. A saved time
+// between them stays in its place.
+export function clockChoices(saved, locale = []) {
+  const times = Array.from({ length: 48 }, (_, i) => `${String(i >> 1).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
+  const label = (time) => new Date(2000, 0, 1, ...time.split(':').map(Number)).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+  return [...new Set([...times, saved])].sort().map((time) => [time, label(time)]);
+}
+
 // Why the box under Other cannot be left as it is, or '' when it can: with no name the launch would quietly use the default.
 export const otherModelProblem = (choice, name) => (choice === OTHER_MODEL && !name.trim() ? 'Enter the model name, or choose Default' : '');
 

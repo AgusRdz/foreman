@@ -5,7 +5,7 @@ import {
   actionsFor, autoReviewLine, cardTitle, isDone, shownState, clonesUnder, commandPreview, contextLine, contextPercent, filterRepos, filterSessions, inboxView, itemKey,
   keyOnlyActions, kindOf, lastActivityAt, launchBlocker, launchKinds, needsKey, nextWaiting, plainActions, branchLine, diffLineKind, rankItems, reviewTags, soundEvent, contextTone, hasNews, isStale, sinceLooked, stateLabel, cronWords, repoName, reviewActions, sessionFor, splitSessions,
   stateCounts, syncLabel, tokenDetail, usageLabel, groupByWorkspace, groupState, sessionsHere, holdsCheckout, worktreeLoss,
-  EFFORTS, MODELS, OTHER_MODEL, PERMISSION_MODES, launchOptions, modelChoice, otherModelProblem,
+  EFFORTS, MODELS, OTHER_MODEL, PERMISSION_MODES, clockChoices, launchOptions, modelChoice, otherModelProblem,
 } from '../public/model.js';
 import { EFFORTS as SERVER_EFFORTS, PERMISSION_MODES as SERVER_MODES, cleanLaunchOptions, newSessionArgs } from '../src/server/launch.js';
 
@@ -430,4 +430,12 @@ test('Alt+J goes to the next one waiting, and with none waiting, to the next one
   assert.equal(nextWaiting(list, 'a')?.id, 'b');
   assert.equal(nextWaiting([...list, { id: 'd', state: 'waiting', createdAt: '4' }], 'a')?.id, 'd');
   assert.equal(nextWaiting(list.filter((s) => !s.done), 'a'), null);
+});
+
+test('the hours to choose from are every half hour, and a saved time between them stays in its place', () => {
+  const all = clockChoices('18:00', 'en-GB');
+  assert.equal(all.length, 48);
+  assert.deepEqual([all[0], all[1], all.at(-1)], [['00:00', '00:00'], ['00:30', '00:30'], ['23:30', '23:30']]);
+  assert.deepEqual(clockChoices('18:10', 'en-GB').slice(36, 39).map(([time]) => time), ['18:00', '18:10', '18:30']);
+  assert.match(clockChoices('18:00', 'en-US')[36][1], /^06:00\sPM$/);
 });

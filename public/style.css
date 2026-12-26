@@ -135,7 +135,7 @@ select {
   select, ::picker(select) { appearance: base-select; }
   select::picker-icon { display: none; }
   ::picker(select) {
-    box-sizing: border-box; min-width: anchor-size(width); margin: 4px 0; padding: 4px;
+    box-sizing: border-box; min-width: anchor-size(width); max-height: min(320px, 100% - 8px); margin: 4px 0; padding: 4px;
     color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
   }
   option { padding: 4px 8px; border-radius: 4px; }

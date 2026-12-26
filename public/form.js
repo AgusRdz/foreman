@@ -1,5 +1,5 @@
 import { el } from './dom.js';
-import { EFFORTS, MODELS, OTHER_MODEL, PERMISSION_MODES, modelChoice, otherModelProblem } from './model.js';
+import { EFFORTS, MODELS, OTHER_MODEL, PERMISSION_MODES, clockChoices, modelChoice, otherModelProblem } from './model.js';
 
 // A titled block of a settings page.
 export const panel = (title, hint, ...children) => el('section', { class: 'panel' }, el('h2', {}, title), hint && el('p', { class: 'muted' }, hint), children);
@@ -21,7 +21,7 @@ const WORKWEEK = { days: [1, 2, 3, 4, 5], start: '08:00', end: '18:00' };
 // A checkbox that turns holder.activeHours on, and the days and times under it.
 export function activeHours(label, holder, render) {
   const hours = holder.activeHours;
-  const time = (name) => text(() => hours[name], (v) => { hours[name] = v; }, { type: 'time' });
+  const time = (name) => select(clockChoices(hours[name]), hours[name], (v) => { hours[name] = v; });
   return [
     check(label, () => Boolean(hours), (on) => { holder.activeHours = on ? structuredClone(WORKWEEK) : null; render(); }),
     hours && el('div', {},
