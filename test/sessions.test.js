@@ -965,6 +965,21 @@ test('foreman started from a session of another account still runs the default o
   assert.equal('CLAUDE_CONFIG_DIR' in calls.at(-1)[1].env, false);
 });
 
+test('a session launched in the folder foreman was started with resumes there once Settings has an account', async () => {
+  const accounts = [];
+  const own = path.resolve('/h/.claude-own');
+  const { dir, manager, calls } = setup({ accounts, env: { PATH: 'x', CLAUDE_CONFIG_DIR: own } });
+  const { id, account } = await manager.create({ cwd: dir });
+  assert.equal(account, undefined, 'with no accounts nothing new shows');
+  manager.exited(id, 0);
+  accounts.push({ name: 'Work', folder: path.resolve('/h/.claude-work') });
+  const resumed = await manager.resume(id);
+  assert.equal(calls.at(-1)[1].env.CLAUDE_CONFIG_DIR, own);
+  assert.equal(resumed.account, '.claude-own', 'it is not Default');
+  accounts.push({ name: 'Own', folder: own });
+  assert.equal(manager.list()[0].account, 'Own');
+});
+
 test('what is open is asked while a dismissed session is still listed, since its account may be in no other place', async () => {
   const seen = [];
   const made = setup({ accounts: [{ name: 'Work', folder: '/h/.claude-work' }], running: async () => { seen.push(made.manager.list().map((s) => s.claudeDir)); return new Set(); } });

@@ -110,8 +110,12 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
     if (s.aiTitle) return s.aiTitle;
     return s.prompt ? `${path.basename(s.cwd)}: ${s.prompt.slice(0, TITLE_PROMPT_MAX)}` : path.basename(s.cwd);
   }
-  // A session keeps the folder of its account, so it goes on there whatever Settings says since; its name is today's.
-  const accountOf = (s) => (getConfig().accounts ?? []).find((a) => samePath(a.folder, s.claudeDir))?.name ?? s.account;
+  // A session keeps the folder of its account, so it goes on there whatever Settings says since; its name is today's. One
+  // that kept the folder foreman was started with has no name: with accounts to tell apart, it says the folder's.
+  function accountOf(s) {
+    const accounts = getConfig().accounts ?? [];
+    return accounts.find((a) => samePath(a.folder, s.claudeDir))?.name ?? s.account ?? (accounts.length ? path.basename(s.claudeDir) : undefined);
+  }
   const view = (s) => ({ ...s, title: titleOf(s), workspace: workspaceOf(s), ...(s.claudeDir && { account: accountOf(s) }) });
 
   function withFolder(options) {
@@ -119,6 +123,13 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
     const account = (getConfig().accounts ?? []).find((a) => a.name === options.account);
     if (!account) throw fail(400, `unknown account: ${options.account}`);
     return { ...options, claudeDir: account.folder };
+  }
+
+  // With no accounts in Settings a session runs in the folder foreman was started with, if any. It is kept too: once there
+  // is an account that folder is no longer passed on, and Resume would look for the conversation in ~/.claude.
+  function inheritedFolder() {
+    const dir = env.CLAUDE_CONFIG_DIR;
+    return !getConfig().accounts?.length && dir && path.isAbsolute(dir) ? { claudeDir: dir } : {};
   }
 
   function patch(id, fields) {
@@ -183,7 +194,7 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
     }
     if (extra?.worktree) excludeWorktrees(resolved);
     const text = typeof prompt === 'string' ? prompt.trim().slice(0, PROMPT_MAX) : '';
-    const session = { id, cwd: resolved, ...(text && { prompt: text }), ...extra, state: 'starting', createdAt: new Date(now()).toISOString() };
+    const session = { id, cwd: resolved, ...(text && { prompt: text }), ...inheritedFolder(), ...extra, state: 'starting', createdAt: new Date(now()).toISOString() };
     // Registered before the spawn: claude's first hook can arrive before the spawn is acknowledged.
     registry.put(session);
     try {
