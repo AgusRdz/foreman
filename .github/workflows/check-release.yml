@@ -2,6 +2,7 @@
 # start a session in a pty; the install scripts install it on Windows and on Linux, and foreman answers. It is its own
 # workflow so the release never waits for these runners, which can sit long in the queue; it starts when the release
 # workflow finishes for a tag, or by hand for any published tag.
+# A pull request from a fork can bring a workflow named release too, so only a push to this repository counts.
 name: check-release
 run-name: check-release ${{ github.event.workflow_run.head_branch || inputs.tag }}
 
@@ -20,7 +21,7 @@ permissions:
 
 jobs:
   check-macos:
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && startsWith(github.event.workflow_run.head_branch, 'v'))
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository && startsWith(github.event.workflow_run.head_branch, 'v'))
     runs-on: macos-15
     timeout-minutes: 30
     steps:
@@ -63,7 +64,7 @@ jobs:
 
 
   install-windows:
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && startsWith(github.event.workflow_run.head_branch, 'v'))
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository && startsWith(github.event.workflow_run.head_branch, 'v'))
     runs-on: windows-2022
     timeout-minutes: 20
     steps:
@@ -103,7 +104,7 @@ jobs:
           exit 0
 
   install-linux:
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && startsWith(github.event.workflow_run.head_branch, 'v'))
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository && startsWith(github.event.workflow_run.head_branch, 'v'))
     runs-on: ubuntu-22.04
     timeout-minutes: 15
     steps:
