@@ -12,24 +12,50 @@ test('processes are looked for in the default account, those in Settings, and th
   assert.deepEqual(processDirs({}, home), [path.join(home, '.claude', 'sessions')]);
 });
 
-test('the actions that use an account follow its new name, unless another account has that name', () => {
-  const work = { name: 'Job', folder: '/w' };
-  const draft = { accounts: [work, { name: 'Home', folder: '/p' }], actions: [{ id: 'a', account: 'Work' }, { id: 'b' }, { id: 'c', account: 'Home' }] };
-  assert.equal(renameAccount(draft, work, 'Work'), true);
-  assert.deepEqual(draft.actions.map((a) => a.account), ['Job', undefined, 'Home']);
-  work.name = 'Home';
-  assert.equal(renameAccount(draft, work, 'Job'), false);
-  assert.equal(draft.actions[0].account, 'Job');
+// Settings, as it is used: each step types a name in the field of an account and leaves it.
+function settings(accounts, actions) {
+  const draft = { accounts: accounts.map((name) => ({ name, folder: `/${name}` })), actions: actions.map((account, i) => ({ id: `a${i}`, account })) };
+  const last = new Map(draft.accounts.map((a) => [a, a.name]));
+  const type = (i, name) => {
+    const account = draft.accounts[i];
+    account.name = name;
+    last.set(account, renameAccount(draft, account, last.get(account)));
+  };
+  // The folder each action runs in.
+  return { type, names: () => draft.accounts.map((a) => a.name), runIn: () => draft.actions.map((x) => draft.accounts.find((a) => a.name === x.account)?.folder) };
+}
+
+test('the actions that use an account follow its new name', () => {
+  const { type, names, runIn } = settings(['Work', 'Home'], ['Work', undefined, 'Home']);
+  type(0, ' Job ');
+  assert.deepEqual(names(), [' Job ', 'Home']);
+  type(0, 'Job');
+  assert.deepEqual(runIn(), ['/Work', undefined, '/Home']);
 });
 
-test('an account whose name is emptied before the new one is typed keeps its actions', () => {
-  const work = { name: '', folder: '/w' };
-  const draft = { accounts: [work], actions: [{ id: 'a', account: 'Work' }] };
-  assert.equal(renameAccount(draft, work, 'Work'), false);
-  assert.equal(draft.actions[0].account, 'Work');
-  work.name = 'Job';
-  assert.equal(renameAccount(draft, work, 'Work'), true);
-  assert.equal(draft.actions[0].account, 'Job');
+test('a name left empty goes back to the last one, and the actions follow the next', () => {
+  const { type, names, runIn } = settings(['Work'], ['Work']);
+  type(0, ' ');
+  assert.deepEqual([names(), runIn()], [['Work'], ['/Work']]);
+  type(0, 'Job');
+  assert.deepEqual([names(), runIn()], [['Job'], ['/Work']]);
+});
+
+test('two accounts swap names through a third one, and each action stays in its folder', () => {
+  const { type, names, runIn } = settings(['Work', 'Home'], ['Work', 'Home']);
+  type(0, 'Home');
+  type(1, 'work');
+  assert.deepEqual(names(), ['Work', 'Home'], 'the name of another account is not taken, in any case');
+  for (const [i, name] of [[0, 'Other'], [1, 'Work'], [0, 'Home']]) type(i, name);
+  assert.deepEqual([names(), runIn()], [['Home', 'Work'], ['/Work', '/Home']]);
+});
+
+test('an account just added cannot take the name of another one, nor its actions with the next name', () => {
+  const { type, names, runIn } = settings(['Work', ''], ['Work']);
+  type(1, 'Work');
+  assert.deepEqual(names(), ['Work', '']);
+  type(1, 'Home');
+  assert.deepEqual([names(), runIn()], [['Work', 'Home'], ['/Work']]);
 });
 
 test('with accounts in Settings, the default one drops the folder foreman inherited from a session of another account', () => {

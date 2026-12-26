@@ -1,24 +1,39 @@
 import { el } from './dom.js';
 import { panel, text } from './form.js';
 
-// A renamed account is followed by the actions that use it, unless the new name is already another one's. One left empty
-// on the way to the next is not a name yet, so from stays the last real one.
+const sameName = (a, b) => a.toLowerCase() === b.toLowerCase();
+export const nameTaken = (draft, account, name) => draft.accounts.some((a) => a !== account && sameName(a.name.trim(), name));
+
+// The actions follow the new name of an account; from is its last one. A name left empty, or that is another account's,
+// goes back to from: once two accounts share a name, nothing says which of them an action meant. Returns the name it has now.
 export function renameAccount(draft, account, from) {
   const to = account.name.trim();
-  if (!from || !to || to === from || draft.accounts.some((a) => a !== account && a.name.trim() === to)) return false;
-  for (const action of draft.actions) if (action.account === from) action.account = to;
-  return true;
+  if (!to || nameTaken(draft, account, to)) {
+    account.name = from;
+    return from;
+  }
+  if (from) for (const action of draft.actions) if (action.account === from) action.account = to;
+  return to;
 }
+
+// The last name each account had. Kept out of the row, since the panel can be drawn again with a name half typed.
+const lastNames = new WeakMap();
 
 export function accountsPanel(draft, render) {
   const row = (account, i) => {
-    let from = account.name.trim();
+    if (!lastNames.has(account)) lastNames.set(account, account.name.trim());
+    const problem = el('small', { class: 'status-error', role: 'alert' });
+    const rename = (ev) => {
+      const typed = account.name.trim();
+      problem.textContent = nameTaken(draft, account, typed) ? `${typed} is the name of another account` : '';
+      lastNames.set(account, renameAccount(draft, account, lastNames.get(account)));
+      ev.target.value = account.name;
+    };
     return el('div', { class: 'row account' },
-      text(() => account.name, (v) => { account.name = v; }, {
-        placeholder: 'Work', maxLength: 40, required: true, 'aria-label': 'Account name', onchange: () => { if (renameAccount(draft, account, from)) from = account.name.trim(); },
-      }),
+      text(() => account.name, (v) => { account.name = v; }, { placeholder: 'Work', maxLength: 40, required: true, 'aria-label': 'Account name', onchange: rename }),
       text(() => account.folder, (v) => { account.folder = v; }, { class: 'mono', placeholder: '~/.claude-work', required: true, 'aria-label': 'Account folder' }),
-      el('button', { type: 'button', class: 'btn ghost sm', 'aria-label': `Remove: ${account.name}`, onclick: () => { draft.accounts.splice(i, 1); render(); } }, 'Remove'));
+      el('button', { type: 'button', class: 'btn ghost sm', 'aria-label': `Remove: ${account.name}`, onclick: () => { draft.accounts.splice(i, 1); render(); } }, 'Remove'),
+      problem);
   };
   const add = () => { draft.accounts.push({ name: '', folder: '' }); render(); };
   return panel('Claude accounts', 'To keep work and personal apart: each account has a folder of its own, which Claude Code makes the first time. The one in ~/.claude is always there, as Default.',
