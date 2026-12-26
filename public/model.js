@@ -283,11 +283,18 @@ export function clockChoices(saved, locale = []) {
 export const otherModelProblem = (choice, name) => (choice === OTHER_MODEL && !name.trim() ? 'Enter the model name, or choose Default' : '');
 
 // What a launch starts from: the options of its action, or the defaults, which are empty.
-export const launchOptions = (action) => ({ model: action?.model ?? '', effort: action?.effort ?? '', permissionMode: action?.permissionMode ?? '' });
+export const launchOptions = (action) => ({ model: action?.model ?? '', effort: action?.effort ?? '', permissionMode: action?.permissionMode ?? '', account: action?.account ?? '' });
+
+// The accounts to choose from; one an action still names after it left Settings stays in sight.
+export const accountChoices = (accounts, chosen) => {
+  const names = accounts.map((a) => a.name.trim()).filter(Boolean);
+  return [['', 'Default'], ...names.map((n) => [n, n]), ...(chosen && !names.includes(chosen) ? [[chosen, `${chosen} (not in Settings)`]] : [])];
+};
 
 // An action that needs no number takes the time of the launch where a number would have named its worktree.
-export function commandPreview(action, key, worktree = false, options = launchOptions(action)) {
-  const parts = ['claude', '--session-id', '<id>'];
+export function commandPreview(action, key, worktree = false, options = launchOptions(action), accounts = []) {
+  const folder = accounts.find((a) => a.name === options.account)?.folder;
+  const parts = [...(folder ? [`CLAUDE_CONFIG_DIR=${folder}`] : []), 'claude', '--session-id', '<id>'];
   const flags = [['--model', options.model.trim()], ['--effort', options.effort], ['--permission-mode', options.permissionMode]]
     .filter(([, value]) => value).map(([name, value]) => `${name}=${value}`);
   if (action) {

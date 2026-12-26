@@ -1,3 +1,4 @@
+import { accountsPanel } from './accounts-settings.js';
 import { api } from './api.js';
 import { autoReviewSection } from './auto-review-settings.js';
 import { comfortPanel } from './comfort-settings.js';
@@ -142,6 +143,7 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
       version = v;
       say('Saved.');
       onSaved(config);
+      health.refresh();
       schedules.refresh().catch((err) => say(err.message, 'error'));
       refreshRepos().catch((err) => say(err.message, 'error'));
     } catch (err) {
@@ -214,7 +216,7 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
         a.appliesTo = on ? [...a.appliesTo, kind] : a.appliesTo.filter((k) => k !== kind);
       }))),
     field('Folder (empty to choose a repository at launch)', text(() => a.cwd, (v) => { a.cwd = v; }, { placeholder: '~/projects/notes' }), 'The action always opens here, also from the inbox and from schedules.'),
-    launchOptionFields(a),
+    launchOptionFields(a, undefined, draft.accounts),
     el('p', { class: 'muted' }, 'Default leaves each to Claude Code. dontAsk denies what is not already allowed instead of asking, which suits schedules and auto-review.'),
     check('Isolated: run in its own git worktree', () => a.isolated, (on) => { a.isolated = on; }),
     el('button', { type: 'button', class: 'btn sm', onclick: (ev) => editAction(ev, null) }, 'Done editing'));
@@ -367,6 +369,7 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
         title: 'Refresh the Inbox by itself', always: 'Always', during: 'Only during these hours, and not while the screen is locked',
         hint: 'Auto-review has its own hours: while it is on, the Inbox also refreshes during them.',
       }, draft.inbox, render)),
+    accountsPanel(draft, render),
     health.node,
     panel('Updates', null,
       check('Check for new releases of foreman, a minute after it starts and every 12 hours', () => draft.updates.check, (on) => { draft.updates.check = on; }),

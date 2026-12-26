@@ -267,7 +267,7 @@ async function launchMany(action, items) {
 
 const settings = createSettings($('settings-view'), {
   folderDialog: $('folder-dialog'),
-  onSaved: (saved) => { config = saved; setTheme(saved.theme); applyTerminal(saved.terminal); applyShortcuts(saved.shortcuts); renderAll(); },
+  onSaved: (saved) => { config = saved; setTheme(saved.theme); applyTerminal(saved.terminal); applyShortcuts(saved.shortcuts); renderAll(); checkHooks().catch(() => {}); },
   onTheme: setTheme,
   onThemesChanged: setOwnThemes,
   hasSession: (id) => sessions.some((s) => s.id === id),
@@ -529,7 +529,7 @@ async function launchItem(body) {
 const openNew = guard(async (action) => {
   const repos = await api('GET', '/api/repos?refresh=1');
   openNewSession($('new-dialog'), {
-    repos, roots: config.roots, actions: config.actions, sessions, action,
+    repos, roots: config.roots, actions: config.actions, accounts: config.accounts, sessions, action,
     onShow: select,
     onResume: guard(async (id) => {
       await api('POST', `/api/sessions/${id}/resume`, terminalSize());

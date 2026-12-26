@@ -17,7 +17,7 @@ larger than 30 MB; a link that leads anywhere else is refused.
 ## The hooks
 
 `foreman install-hooks` adds one foreman entry for each of ten events (session start and end, prompt submit, tool use,
-notification, and a turn that stops, fails or is interrupted) to `~/.claude/settings.json`. It leaves every other hook and setting as it was, keeps a `.bak` copy,
+notification, and a turn that stops, fails or is interrupted) to `~/.claude/settings.json`, and to the `settings.json` of each account you added in Settings. It leaves every other hook and setting as it was, keeps a `.bak` copy,
 and running it again, from a moved checkout or from a release after a checkout, replaces only foreman's own entries.
 Tool-use hooks run in the background, so they never slow a tool call.
 
@@ -40,7 +40,7 @@ and not at all when they are turned off.
 ## What foreman writes
 
 - `~/.foreman`, its own state ([files](Configuration-reference.md#files))
-- `~/.claude/settings.json`, its hooks, with a `.bak` copy
+- `~/.claude/settings.json`, its hooks, with a `.bak` copy, and the same file of each account you added in Settings
 - in a repository, only `.claude/worktrees/` for a session in a [worktree](Launching-sessions.md#worktrees), and that
   folder in `.git/info/exclude`, and `.worktreeinclude` only when you press **Copy into worktrees**; a worktree is
   removed only when you press its button, and its branch with it only when

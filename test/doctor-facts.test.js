@@ -5,11 +5,11 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { HOOK_EVENTS, hookCommand, installHooks } from '../src/hook-settings.js';
-import { createDoctor, hooksFacts, probePort } from '../src/server/doctor.js';
+import { allHooksFacts, createDoctor, hooksFacts, probePort } from '../src/server/doctor.js';
 
 const SCRIPT = '/opt/foreman/hook/foreman-hook.js';
 
-function setup({ run, found = ['claude', 'gh', 'glab'], inbox = { github: { enabled: true }, gitlab: { enabled: true } }, settings, probe = async () => 'free', self = false, autostart } = {}) {
+function setup({ run, found = ['claude', 'gh', 'glab'], inbox = { github: { enabled: true }, gitlab: { enabled: true } }, settings, probe = async () => 'free', self = false, autostart, accounts } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'foreman-doc-'));
   const settingsFile = path.join(dir, 'settings.json');
   if (settings !== undefined) fs.writeFileSync(settingsFile, typeof settings === 'string' ? settings : JSON.stringify(settings));
@@ -17,7 +17,7 @@ function setup({ run, found = ['claude', 'gh', 'glab'], inbox = { github: { enab
   const doctor = createDoctor({
     run: run ?? (async (name, args) => { calls.push([name, ...args]); return name === 'claude' ? '2.1.77 (Claude Code)\n' : 'Logged in to example.org account octocat (keyring)\n'; }),
     resolve: (name) => (found.includes(name) ? `/bin/${name}` : null),
-    nodeVersion: '22.4.1', port: 7431, settingsFile, hookScript: SCRIPT, getConfig: () => ({ inbox }),
+    nodeVersion: '22.4.1', port: 7431, settingsFile, hookScript: SCRIPT, getConfig: () => ({ inbox, accounts }),
     probePort: (port) => { calls.push(['probe', port]); return probe(port); }, self, autostart,
   });
   return { dir, calls, doctor };
@@ -102,4 +102,20 @@ test('the hook facts say how many events foreman listens to, so the page tells a
   assert.deepEqual(hooksFacts(file, SCRIPT), { missing: ['Interrupt'], elsewhere: [], events: HOOK_EVENTS.length });
   assert.equal(hooksFacts(path.join(dir, 'none.json'), SCRIPT).missing.length, HOOK_EVENTS.length);
   fs.rmSync(dir, { recursive: true });
+});
+
+test('the hooks of every account are looked at, each named in the checklist and all in one answer for the header', async () => {
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'foreman-acc-'));
+  const { doctor, dir } = setup({ settings: ours, accounts: [{ name: 'Work', folder: work }] });
+  const files = [path.join(dir, 'settings.json'), path.join(work, 'settings.json')];
+  const missing = byId(await doctor.check());
+  assert.equal(missing.hooks.ok, true);
+  assert.deepEqual([missing['hooks:Work'].ok, missing['hooks:Work'].required], [false, true]);
+  assert.equal(missing['hooks:Work'].label, `foreman hooks of the account Work, in ${files[1]}`);
+  assert.equal(allHooksFacts(files, SCRIPT).missing.length, HOOK_EVENTS.length);
+  fs.writeFileSync(files[1], JSON.stringify(ours));
+  assert.equal(byId(await doctor.check())['hooks:Work'].ok, true);
+  assert.deepEqual(allHooksFacts(files, SCRIPT), { missing: [], elsewhere: [], events: HOOK_EVENTS.length });
+  fs.writeFileSync(files[1], '{nope');
+  assert.match(allHooksFacts(files, SCRIPT).error, /not valid JSON/);
 });

@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { defaultClaudeDir } from '../accounts.js';
 import { expandHome } from '../paths.js';
 import { isReviewAction, placeholdersOf } from './actions.js';
-import { cleanLaunchOptions } from './launch.js';
+import { ACCOUNT_MAX, cleanLaunchOptions } from './launch.js';
 import { cronProblem } from './schedules.js';
 import { OWN_SOUND } from './sounds.js';
 import { DARK_THEMES, LIGHT_THEMES, THEME_NAME } from './themes.js';
@@ -27,6 +28,7 @@ const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 
 export const defaultConfig = () => ({
   roots: [],
+  accounts: [],
   actions: [],
   inbox: { github: { enabled: false }, gitlab: { enabled: false }, pollMinutes: 5, activeHours: null },
   schedules: [],
@@ -77,7 +79,29 @@ function validateRoots(input) {
   return [...new Set(roots)];
 }
 
-function validateAction(raw, i, seen) {
+// Other Claude accounts, each in the folder CLAUDE_CONFIG_DIR gives it. The default one is not among them: it is used by
+// not naming any.
+function validateAccounts(input) {
+  const names = new Set(['default']);
+  const folders = new Set([defaultClaudeDir()]);
+  return list(input.accounts, 'accounts').map((raw, i) => {
+    const at = `accounts[${i}]`;
+    if (!isObject(raw)) throw fail(`${at} must be an object`);
+    const name = typeof raw.name === 'string' ? raw.name.trim() : '';
+    if (!name || name.length > ACCOUNT_MAX) throw fail(`${at}.name is required, up to ${ACCOUNT_MAX} characters`);
+    if (names.has(name.toLowerCase())) throw fail(name.toLowerCase() === 'default' ? `${at}.name cannot be Default, the account in ~/.claude` : `${at}.name is a duplicate: ${name}`);
+    names.add(name.toLowerCase());
+    const given = typeof raw.folder === 'string' ? expandHome(raw.folder.trim()) : '';
+    if (!path.isAbsolute(given)) throw fail(`${at}.folder must be an absolute path or start with ~`);
+    const folder = path.resolve(given);
+    if (folder === defaultClaudeDir()) throw fail(`${at}.folder is that of the default account, which needs no entry`);
+    if (folders.has(folder)) throw fail(`${at}.folder is a duplicate: ${folder}`);
+    folders.add(folder);
+    return { name, folder };
+  });
+}
+
+function validateAction(raw, i, seen, accounts) {
   const at = `actions[${i}]`;
   if (!isObject(raw)) throw fail(`${at} must be an object`);
   const { id, label, prompt, appliesTo, isolated, cwd = '' } = raw;
@@ -92,7 +116,9 @@ function validateAction(raw, i, seen) {
   if (!Array.isArray(appliesTo) || appliesTo.some((k) => !KINDS.includes(k))) throw fail(`${at}.appliesTo must be a list of ${KINDS.join(', ')}`);
   if (typeof isolated !== 'boolean') throw fail(`${at}.isolated must be true or false`);
   const folder = typeof cwd === 'string' ? expandHome(cwd.trim()) : cwd;
-  return { id, label: label.trim(), prompt, appliesTo: [...new Set(appliesTo)], isolated, ...(folder !== '' && { cwd: absolute(folder, `${at}.cwd`) }), ...cleanLaunchOptions(raw, `${at}.`) };
+  const options = cleanLaunchOptions(raw, `${at}.`);
+  if (options.account && !accounts.some((a) => a.name === options.account)) throw fail(`${at}.account is not one of the accounts: ${options.account}`);
+  return { id, label: label.trim(), prompt, appliesTo: [...new Set(appliesTo)], isolated, ...(folder !== '' && { cwd: absolute(folder, `${at}.cwd`) }), ...options };
 }
 
 function validateActiveHours(raw, at) {
@@ -169,13 +195,18 @@ function validateAutoReview(raw = {}, actions) {
     throw fail('autoReview.action is required to turn auto-review on');
   }
   const limit = (value, name) => (value === undefined || value === null ? null : whole(value, name, null, 1, 100));
+  const usageMax5h = limit(raw.usageMax5h, 'autoReview.usageMax5h');
+  const usageMax7d = limit(raw.usageMax7d, 'autoReview.usageMax7d');
+  // The usage foreman reads is that of the default account, so it says nothing about the one this action would use.
+  const account = actions.find((a) => a.id === id)?.account;
+  if (enabled && account && (usageMax5h !== null || usageMax7d !== null)) throw fail(`autoReview.action ${id} runs with the account ${account}, and the usage limits only know the default one: clear the limits, or choose another action`);
   return {
     enabled, action: id,
     maxParallel: whole(raw.maxParallel, 'autoReview.maxParallel', 2, 1, 10),
     maxRoundsPerPr: whole(raw.maxRoundsPerPr, 'autoReview.maxRoundsPerPr', 3, 1, 20),
     rereviewOnPush: flag(raw.rereviewOnPush, 'autoReview.rereviewOnPush', false),
-    usageMax5h: limit(raw.usageMax5h, 'autoReview.usageMax5h'),
-    usageMax7d: limit(raw.usageMax7d, 'autoReview.usageMax7d'),
+    usageMax5h,
+    usageMax7d,
     activeHours: validateActiveHours(raw.activeHours, 'autoReview.activeHours'),
   };
 }
@@ -247,11 +278,13 @@ export function validateConfig(input) {
   const { port } = input;
   if (port !== undefined && (!Number.isInteger(port) || port < 1024 || port > 65535)) throw fail('port must be a whole number from 1024 to 65535');
   const seen = new Set();
-  const actions = list(input.actions, 'actions').map((a, i) => validateAction(a, i, seen));
+  const accounts = validateAccounts(input);
+  const actions = list(input.actions, 'actions').map((a, i) => validateAction(a, i, seen, accounts));
   const scheduleIds = new Set();
   return {
     ...(port !== undefined && { port }),
     roots: validateRoots(input.roots),
+    accounts,
     actions,
     inbox: validateInbox(input.inbox),
     schedules: list(input.schedules, 'schedules').map((s, i) => validateSchedule(s, i, scheduleIds, actions)),

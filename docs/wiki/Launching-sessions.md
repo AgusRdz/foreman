@@ -11,7 +11,8 @@
 2. Pick **Plain session**, or an [action](Actions.md) that needs no inbox item. An action whose prompt uses only `{key}`
    asks for the number.
 3. Optionally, give the session a name.
-4. Optionally, open **Options** to choose the model, effort and permission mode of this launch. They start from those of
+4. Optionally, open **Options** to choose the model, effort and permission mode of this launch, and its
+   [Claude account](#another-claude-account) when Settings has any. They start from those of
    the [action](Actions.md#options), or from Claude Code's defaults, and choosing another action starts them again.
 
 The box under it shows the command that will start. The star on a repository adds it to **Favorites**, the tab the dialog
@@ -68,8 +69,29 @@ folder it was started from. The list needs git 2.36 or later.
 Resuming an ended session starts `claude --resume` in the directory the session really ran in, which for an isolated
 action is a worktree, and falls back to the folder it was started from if that is gone.
 After a `/clear` or a `/resume` in the session, it goes back to the conversation you were in last.
+It stays in the Claude account it was launched with, also when that one was renamed or removed in Settings.
 It passes the model, effort and permission mode the session was launched with again, so one changed later in the
 terminal, with `/model` for example, goes back to what it was.
+
+## Another Claude account
+
+To keep work and personal apart, Claude Code can have [several accounts](https://code.claude.com/docs/en/authentication#log-in-with-multiple-accounts),
+each in a folder of its own. To use them in foreman:
+
+1. In Settings, Integrations, **Claude accounts**, add a name and a folder, such as *Work* and `~/.claude-work`, and save.
+2. Press **Install hooks** under Health, or run `foreman install-hooks`: each account has its own Claude Code settings.
+3. Choose the account in New session, under **Options**, or in an [action](Actions.md#options), which then uses it from
+   the Inbox, schedules and auto-review too. The first session of an account asks you to log in.
+
+**Default** is the account you already use, in `~/.claude`. Sessions of different accounts can be open at the same time,
+and the card of each says its account. A session never changes account. foreman passes only the folder, as
+`CLAUDE_CONFIG_DIR`, and never reads a login.
+
+Settings, skills and `CLAUDE.md` in `~/.claude` are those of Default: another account has its own, in its folder.
+
+For now the usage in the header, the usage limits of auto-review and **Open skill** only know Default, so auto-review
+refuses an action of another account while a usage limit is set. Separate folders do not keep two Claude Console logins
+without an API key apart.
 
 ## The plan, not the API
 

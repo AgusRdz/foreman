@@ -81,6 +81,7 @@ export function createDetail(root, { onRename, onRestart, onKill, onDismiss, onP
           : buttons),
       ...[
         el('p', { class: 'sub mono' }, s.actualCwd ?? s.cwd),
+        s.account && el('p', { class: 'sub plain' }, `Claude account: ${s.account}`),
         s.external && el('p', { class: 'sub plain' }, 'Started outside foreman: its terminal is the one where you opened it.'),
         t && el('p', { class: `sub ${contextTone(t)}`, title: tokenDetail(t) }, contextLine(t)),
         el('p', { class: 'sub plain', title: since.title }, since.text),

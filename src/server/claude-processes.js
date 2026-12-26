@@ -10,13 +10,14 @@ export function isAlive(pid) {
   }
 }
 
-// What Claude Code's file per process says of each claude that still runs; null when the files cannot be read.
+// What Claude Code's file per process says of each claude of one account that still runs. missing: it has no such folder;
+// unreadable: there is no telling.
 async function running(dir) {
   let names;
   try {
     names = await fs.readdir(dir);
-  } catch {
-    return null;
+  } catch (err) {
+    return { [err.code === 'ENOENT' ? 'missing' : 'unreadable']: true, entries: [] };
   }
   const found = await Promise.all(names.filter((n) => /^\d+\.json$/.test(n)).map(async (name) => {
     try {
@@ -26,17 +27,19 @@ async function running(dir) {
       return null;
     }
   }));
-  return found.filter(Boolean);
+  return { entries: found.filter(Boolean) };
 }
 
-// The ids of the sessions whose claude process still runs.
-export async function runningSessions(dir) {
-  const entries = await running(dir);
-  return entries && new Set(entries.map((e) => e.sessionId).filter(Boolean));
+// The ids of the sessions whose claude process still runs, in the folders of every account; null when that cannot be told.
+// An account nobody has used yet has no folder, and runs nothing; with none in any, this claude does not write the files.
+export async function runningSessions(dirs) {
+  const all = await Promise.all(dirs.map(running));
+  if (all.some((r) => r.unreadable) || all.every((r) => r.missing)) return null;
+  return new Set(all.flatMap((r) => r.entries).map((e) => e.sessionId).filter(Boolean));
 }
 
-// The folders they run in.
-export async function runningFolders(dir) {
-  const entries = await running(dir);
-  return entries && entries.map((e) => e.cwd).filter((cwd) => typeof cwd === 'string' && path.isAbsolute(cwd));
+// The folders they run in, as far as they can be read.
+export async function runningFolders(dirs) {
+  const all = await Promise.all(dirs.map(running));
+  return all.flatMap((r) => r.entries).map((e) => e.cwd).filter((cwd) => typeof cwd === 'string' && path.isAbsolute(cwd));
 }

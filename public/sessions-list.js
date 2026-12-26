@@ -129,6 +129,7 @@ function card(s, { position, actions, tokens, selected, news, onSelect, extra })
       ...(s.parked
         ? [el('span', { class: 'repo', title: s.parked.reason }, s.parked.reason), el('span', {}, `parked ${ageLabel(s.parked.at)}`), isStale(s.parked.at) && el('span', { class: 'tag' }, 'stale')]
         : [el('span', { class: 'repo' }, repoName(s)), el('span', {}, stateLabel(s)), el('span', {}, ageLabel(lastActivityAt(s)))]),
+      s.account && el('span', { class: 'account', title: 'Claude account' }, s.account),
       percent && el('span', { class: `ctx ${contextTone(tokens[s.id])}`, title: tokenDetail(tokens[s.id]) }, percent))),
   position < SHORTCUTS && el('span', { class: 'rail-pos' }, String(position + 1)));
 }

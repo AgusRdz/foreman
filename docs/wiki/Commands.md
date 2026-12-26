@@ -9,7 +9,7 @@
 | `foreman stop` | Stops the server. Sessions keep running in the pty-host. |
 | `foreman stop --all` | Also stops the pty-host, ending every session in it. Each conversation can be resumed later. |
 | `foreman doctor` | A checklist of what foreman needs; exits 1 when a required check fails. |
-| `foreman install-hooks [settings file]` | Adds foreman's hooks to Claude Code's settings, `~/.claude/settings.json` by default, keeping a `.bak` copy. |
+| `foreman install-hooks [settings file]` | Adds foreman's hooks to Claude Code's settings, by default `~/.claude/settings.json` and those of each account in Settings, keeping a `.bak` copy. |
 | `foreman install-autostart [--desktop]` | Starts the server at logon, and on macOS right away ([Getting started](Getting-started.md#autostart)). |
 | `foreman uninstall-autostart` | Removes it. |
 | `foreman update [--check] [--force]` | Installs the latest release after checking its signature and hash; `--check` only tells, `--force` installs even when it is not newer. |
@@ -26,7 +26,7 @@ the process that holds the sessions' terminals.
 - `claude` on `PATH`, with its version
 - `gh` and `glab` installed and logged in; required only for an inbox you turned on, and it never prints account names or
   tokens
-- foreman's hooks in `~/.claude/settings.json`, and that they run this copy of foreman
+- foreman's hooks in `~/.claude/settings.json` and in the settings of each account, and that they run this copy of foreman
 - the port free, or answered by foreman
 
 The same checklist is in Settings, Integrations, with whether autostart is installed.

@@ -42,11 +42,13 @@ export function createHealthSection({ onHooks = () => {} } = {}) {
   async function refresh() {
     try {
       const { checks, autostart, binary } = await api('GET', '/api/doctor');
+      // One press installs those of every account, so one button is enough.
+      const broken = checks.find((c) => c.id.startsWith('hooks') && !c.ok);
       body.replaceChildren(
         el('ul', { class: 'checks' }, checks.map((c) => el('li', {},
           mark(c), ' ', c.label, c.detail && el('span', { class: 'muted' }, ` \u2013 ${c.detail}`), !c.ok && !c.required && el('span', { class: 'muted' }, ' (optional)'),
           c.hint && el('div', { class: 'muted check-hint' }, `Fix: ${c.hint}`),
-          c.id === 'hooks' && !c.ok && el('button', { type: 'button', class: 'btn sm primary', onclick: (ev) => installHooks(ev.currentTarget) }, 'Install hooks')))),
+          c === broken && el('button', { type: 'button', class: 'btn sm primary', onclick: (ev) => installHooks(ev.currentTarget) }, 'Install hooks')))),
         autostartLine(autostart, binary),
         el('button', { type: 'button', onclick: checkAgain }, 'Check again'));
     } catch (err) {

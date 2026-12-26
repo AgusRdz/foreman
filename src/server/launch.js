@@ -1,6 +1,7 @@
 export const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 // bypassPermissions is left out on purpose: schedules and auto-review start sessions with nobody watching.
 export const PERMISSION_MODES = ['manual', 'acceptEdits', 'plan', 'auto', 'dontAsk'];
+export const ACCOUNT_MAX = 40;
 // Any model name, so a new one needs no release; the characters are those of aliases, full names, Bedrock ids and ARNs.
 const MODEL = /^[A-Za-z0-9][A-Za-z0-9._:/[\]-]{0,127}$/;
 
@@ -8,11 +9,12 @@ const MODEL = /^[A-Za-z0-9][A-Za-z0-9._:/[\]-]{0,127}$/;
 export function cleanLaunchOptions(raw, at = '') {
   const refuse = (message) => { throw Object.assign(new Error(message), { status: 400 }); };
   const given = (value) => (typeof value === 'string' ? value.trim() : value ?? '');
-  const [model, effort, permissionMode] = [raw.model, raw.effort, raw.permissionMode].map(given);
+  const [model, effort, permissionMode, account] = [raw.model, raw.effort, raw.permissionMode, raw.account].map(given);
   if (model !== '' && (typeof model !== 'string' || !MODEL.test(model))) refuse(`${at}model must be a model name such as opus, up to 128 characters`);
   if (effort !== '' && !EFFORTS.includes(effort)) refuse(`${at}effort must be one of ${EFFORTS.join(', ')}`);
   if (permissionMode !== '' && !PERMISSION_MODES.includes(permissionMode)) refuse(`${at}permissionMode must be one of ${PERMISSION_MODES.join(', ')}`);
-  return { ...(model && { model }), ...(effort && { effort }), ...(permissionMode && { permissionMode }) };
+  if (account !== '' && (typeof account !== 'string' || account.length > ACCOUNT_MAX)) refuse(`${at}account must be the name of an account, up to ${ACCOUNT_MAX} characters`);
+  return { ...(model && { model }), ...(effort && { effort }), ...(permissionMode && { permissionMode }), ...(account && { account }) };
 }
 
 const optionFlags = ({ model, effort, permissionMode }) => [
@@ -43,4 +45,7 @@ function withoutTerminal(base) {
 }
 
 // Claude is not told to draw images: forced, it picks kitty's unicode placeholders, which the page's terminal cannot draw.
-export const sessionEnv = (base, id, port) => ({ ...withoutTerminal(withoutApiKeys(base)), FOREMAN_SESSION: id, FOREMAN_PORT: String(port) });
+// claudeDir is the folder of an account; without one the variable is left as it was, which is the default account.
+export const sessionEnv = (base, id, port, claudeDir) => ({
+  ...withoutTerminal(withoutApiKeys(base)), FOREMAN_SESSION: id, FOREMAN_PORT: String(port), ...(claudeDir && { CLAUDE_CONFIG_DIR: claudeDir }),
+});

@@ -22,7 +22,7 @@ test('a full config round trips and unknown fields are dropped from the output',
     inbox: { github: { enabled: true, extra: 1 }, gitlab: { enabled: true, host: 'git.example.org' }, pollMinutes: 10 }, stray: true,
   };
   assert.deepEqual(validateConfig(input), {
-    port: 7500, roots: [abs], actions: [action()],
+    port: 7500, roots: [abs], accounts: [], actions: [action()],
     inbox: { github: { enabled: true }, gitlab: { enabled: true, host: 'git.example.org' }, pollMinutes: 10, activeHours: null },
     schedules: [], autoReview: defaultConfig().autoReview, notifications: defaultConfig().notifications, terminal: { fontFamily: '', fontSize: 14, lineHeight: 1, letterSpacing: 0, fontWeight: 400, ligatures: true, writingTools: false, screenReader: false }, showExternalSessions: true, desktopSessions: 4, dismissEnded: null, cleanup: { sessionTemp: false, worktreeBranches: false, serverLogs: false }, shortcuts: { controlOption: false }, updates: { check: true }, theme: { mode: 'system', light: 'light', dark: 'dark' },
   });
@@ -306,4 +306,29 @@ test('each cleanup is off until turned on, and only true or false', () => {
   assert.deepEqual(validateConfig({ cleanup: { sessionTemp: true } }).cleanup, { sessionTemp: true, worktreeBranches: false, serverLogs: false });
   bad({ cleanup: { serverLogs: 'yes' } }, /cleanup\.serverLogs/);
   bad({ cleanup: [] }, /cleanup must be an object/);
+});
+
+test('an account has a name of its own and a folder of its own, which is never the default one', () => {
+  const home = os.homedir();
+  assert.deepEqual(validateConfig({ accounts: [{ name: ' Work ', folder: '~/.claude-work/', stray: 1 }] }).accounts, [{ name: 'Work', folder: path.join(home, '.claude-work') }]);
+  const work = { name: 'Work', folder: '~/.claude-work' };
+  bad({ accounts: [{ ...work, name: ' ' }] }, /accounts\[0\]\.name is required/);
+  bad({ accounts: [{ ...work, folder: 'work' }] }, /accounts\[0\]\.folder must be an absolute path/);
+  bad({ accounts: [work, { name: 'work', folder: '~/.other' }] }, /accounts\[1\]\.name is a duplicate/);
+  bad({ accounts: [work, { name: 'Other', folder: path.join(home, '.claude-work') }] }, /accounts\[1\]\.folder is a duplicate/);
+  bad({ accounts: [{ name: 'Mine', folder: '~/.claude/' }] }, /default account/);
+  bad({ accounts: [{ ...work, name: 'default' }] }, /cannot be Default/);
+});
+
+test('an action names one of the accounts, and auto-review refuses one of another account with a usage limit', () => {
+  const accounts = [{ name: 'Work', folder: '~/.claude-work' }];
+  const actions = [action({ account: 'Work' })];
+  assert.equal(validateConfig({ accounts, actions }).actions[0].account, 'Work');
+  bad({ actions }, /actions\[0\]\.account is not one of the accounts: Work/);
+  const autoReview = { enabled: true, action: 'review' };
+  assert.equal(validateConfig({ accounts, actions, autoReview }).autoReview.enabled, true);
+  for (const limit of [{ usageMax5h: 80 }, { usageMax7d: 80 }]) {
+    bad({ accounts, actions, autoReview: { ...autoReview, ...limit } }, /account Work.*usage limits/);
+    assert.equal(validateConfig({ accounts, actions: [action()], autoReview: { ...autoReview, ...limit } }).autoReview.enabled, true);
+  }
 });

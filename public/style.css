@@ -222,6 +222,7 @@ body.sidebar-collapsed .work { grid-template-columns: 56px minmax(0, 1fr); }
 .session .pos { flex: none; color: var(--muted); font-size: 11px; font-weight: 400; }
 .session .sub { display: flex; gap: 8px; margin-top: 3px; color: var(--muted); font-size: 12px; }
 .session .repo { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.session .account { flex: 0 1 auto; min-width: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--accent); }
 .session .ctx { margin-left: auto; font-variant-numeric: tabular-nums; }
 .session.ended .name { color: var(--muted); font-weight: 400; }
 .session .rail-pos { display: none; }
