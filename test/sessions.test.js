@@ -345,6 +345,50 @@ test('/clear and /resume move a session to another conversation without ending i
   assert.equal(state(), 'ended', 'the exit ends it between two conversations too');
 });
 
+test('resume, Restart and Resume them go back to the conversation a /clear moved to, or to the first one when claude has no other', async () => {
+  const { dir, calls, manager } = setup();
+  const { id } = await manager.create({ cwd: dir });
+  const hook = (event, conversation, more) => manager.hook({ session: id, event, conversation, ...more });
+  const file = (conversation) => path.join(dir, `${conversation}.jsonl`);
+  const start = (conversation, source) => hook('SessionStart', conversation, { source, transcriptPath: file(conversation) });
+  const resumed = () => calls.at(-1)[1].args;
+  start(id, 'startup');
+  hook('SessionEnd', id, { reason: 'clear' });
+  start('c2', 'clear');
+  manager.exited(id, 0);
+  await manager.resume(id);
+  assert.deepEqual(resumed(), ['--resume', id], 'claude kept nothing of c2');
+
+  start(id, 'resume');
+  hook('SessionEnd', id, { reason: 'clear' });
+  start('c2', 'clear');
+  fs.writeFileSync(file('c2'), '');
+  manager.lost(id);
+  assert.deepEqual((await manager.resumeCut()).map((r) => r.resumed), [true]);
+  assert.deepEqual(resumed(), ['--resume', 'c2']);
+  assert.equal(calls.at(-1)[1].env.FOREMAN_SESSION, id, 'still the same session');
+  start('c2', 'resume');
+  hook('UserPromptSubmit', 'c2', { prompt: 'go on' });
+  assert.equal(manager.list()[0].state, 'working');
+  manager.exited(id, 0);
+  await manager.resume(id);
+  assert.deepEqual(resumed(), ['--resume', 'c2'], 'and again the next time');
+});
+
+test('when the start of the next conversation was lost, my next prompt names it', async () => {
+  const { dir, manager } = setup();
+  const { id } = await manager.create({ cwd: dir });
+  const hook = (event, conversation, more) => manager.hook({ session: id, event, conversation, ...more });
+  hook('SessionStart', id, { source: 'startup', transcriptPath: path.join(dir, `${id}.jsonl`) });
+  hook('SessionEnd', id, { reason: 'clear' });
+  hook('PostToolUse', 'c2');
+  assert.equal(manager.list()[0].conversation, null, 'only a prompt is taken for it');
+  hook('UserPromptSubmit', 'c2', { prompt: 'go on' });
+  assert.deepEqual([manager.list()[0].state, manager.list()[0].transcript], ['working', path.join(dir, 'c2.jsonl')]);
+  hook('Notification', 'c2', { notificationType: 'permission_prompt', message: 'May I?' });
+  assert.equal(manager.list()[0].state, 'waiting');
+});
+
 test('a session takes the conversation it starts with, whatever its id, and a hook that names none is heard as before', async () => {
   const { dir, manager } = setup();
   const { id } = await manager.create({ cwd: dir });
@@ -353,8 +397,6 @@ test('a session takes the conversation it starts with, whatever its id, and a ho
   assert.equal(manager.list()[0].state, 'working');
   manager.hook({ session: id, event: 'SessionEnd' });
   assert.equal(manager.list()[0].state, 'ended');
-  manager.exited(id, 0);
-  assert.equal((await manager.resume(id)).conversation, undefined, 'a resume starts from the session\'s own again');
 });
 
 test('a resume right after SessionEnd waits for the old process to exit, and says so when it does not', async () => {

@@ -67,6 +67,7 @@ folder it was started from. The list needs git 2.36 or later.
 
 Resuming an ended session starts `claude --resume` in the directory the session really ran in, which for an isolated
 action is a worktree, and falls back to the folder it was started from if that is gone.
+After a `/clear` or a `/resume` in the session, it goes back to the conversation you were in last.
 It passes the model, effort and permission mode the session was launched with again, so one changed later in the
 terminal, with `/model` for example, goes back to what it was.
 

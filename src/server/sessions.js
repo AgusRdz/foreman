@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { applyActivity, isMyPrompt } from './activity.js';
-import { applyExit, applyHookEvent, followConversation } from './state.js';
+import { applyExit, applyHookEvent, followConversation, transcriptOf } from './state.js';
 import { stamp } from '../stamp.js';
 import { launchPlan } from './actions.js';
 import { cleanLaunchOptions, newSessionArgs, resumeArgs, sessionEnv } from './launch.js';
@@ -88,6 +88,13 @@ function workspaceOf(s) {
 
 const isLive = (s) => s.state !== 'ended';
 const samePath = (a, b) => (process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b);
+
+// The conversation a resume goes back to: the one the session was in, after a /clear or a /resume, while claude still has
+// it, and the one it was started with otherwise.
+function lastConversation(s) {
+  if (!s.conversation || !s.transcript) return s.id;
+  return fs.existsSync(transcriptOf(s, s.conversation)) ? s.conversation : s.id;
+}
 
 const withoutEnd = ({ endedAt, exitCode, waitingSince, parked, background, stopped, killed, cutShort, conversation, ...rest }) => rest;
 
@@ -228,7 +235,8 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
       if (!session) throw fail(404, 'unknown session');
       if (session.state !== 'ended') throw fail(409, 'session is still running');
       const cwd = existingDirectory(session.cwd);
-      const next = { ...withoutEnd(session), cwd, state: 'starting' };
+      const conversation = lastConversation(session);
+      const next = { ...withoutEnd(session), ...(conversation !== id && { conversation }), cwd, state: 'starting' };
       // claude finds a conversation by the directory it ran in, so a worktree session resumes there while it still exists.
       let runIn = cwd;
       if (session.actualCwd) {
@@ -242,7 +250,7 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
       // Stored before the spawn for the same reason as in create.
       registry.put(next);
       try {
-        await launch(next, resumeArgs(id, session), size, runIn);
+        await launch(next, resumeArgs(conversation, session), size, runIn);
       } catch (err) {
         registry.put(session);
         throw err;

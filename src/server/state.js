@@ -25,18 +25,25 @@ function locationOf(session, { cwd, transcriptPath }) {
   return fields;
 }
 
+// Claude keeps the conversations of one folder side by side, each in a file named after its id.
+export const transcriptOf = (session, conversation) => path.join(path.dirname(session.transcript), `${conversation}.jsonl`);
+
 // /clear and /resume end a conversation and start another one in the same session.
 const SWITCHES = new Set(['clear', 'resume']);
 
 // Tells the events of a session's own conversation from those of a claude run inside it, such as `claude -p` in a script,
 // which inherits the session's environment and would end it with its own SessionEnd. Returns null for an event of another
 // conversation, or the fields that follow a switch: conversation is null from the end of one to the start of the next.
-// It is the session's id until claude says otherwise. A hook of an earlier version names none, and is taken as before.
+// It is the session's id until claude says otherwise. The start of the next is lost when the server was down, so my next
+// prompt names it too. A hook of an earlier version names none, and is taken as before.
 export function followConversation(session, { event, conversation, source, reason }) {
   if (typeof conversation !== 'string') return {};
   const current = session.conversation === undefined ? session.id : session.conversation;
   if (event === 'SessionStart' && (session.state === 'starting' || current === null || source === 'clear')) {
     return conversation === current ? {} : { conversation };
+  }
+  if (event === 'UserPromptSubmit' && current === null) {
+    return { conversation, ...(session.transcript && { transcript: transcriptOf(session, conversation) }) };
   }
   if (conversation !== current) return null;
   return event === 'SessionEnd' && SWITCHES.has(reason) ? { conversation: null, state: 'idle', waitingSince: null, background: 0 } : {};
