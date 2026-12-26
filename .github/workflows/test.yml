@@ -1,0 +1,28 @@
+# Runs the tests of a pull request on GitHub's machines, so nobody has to run a stranger's code on theirs to know whether
+# it works. It must stay on pull_request, never pull_request_target: from a fork, that gives it a read-only token and no
+# secrets. Actions are pinned to the commit of their release.
+name: test
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm test
