@@ -11,6 +11,12 @@ mkdir -p /tmp/fh /tmp/bin
 cp /ui/gh-fake.sh /tmp/bin/gh && chmod +x /tmp/bin/gh
 cat > /tmp/bin/claude <<'EOS'
 #!/bin/sh
+# What the usage meter asks for.
+if [ "$1" = -p ]; then
+  printf '%s\n' 'Current session: 38% used · 1h 54m of 5h · resets 6pm (America/New_York)' \
+    'Current week (all models): 57% used · day 4 of 7 · resets Mon at 9am (America/New_York)'
+  exit 0
+fi
 repo=$(basename "$(pwd)")
 e=$(printf '\033')
 dim="$e[2m"; b="$e[1m"; r="$e[0m"; g="$e[32m"; red="$e[31m"; c="$e[36m"; m="$e[35m"; gr="$e[90m"

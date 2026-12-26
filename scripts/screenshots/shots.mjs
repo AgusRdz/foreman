@@ -106,11 +106,12 @@ await page.waitForTimeout(1000);
 await page.keyboard.press('Alt+Comma');
 await page.click('button:text-is("Appearance")');
 await page.waitForTimeout(500);
-await page.locator('.panel:has-text("Find your size")').scrollIntoViewIfNeeded();
+// Scrolls Settings until the top of what is found is that far down the window.
+const scrollTo = (locator, y) => locator.evaluate((node, at) => { document.querySelector('#settings-view').scrollTop += node.getBoundingClientRect().top - at; }, y);
 await page.click('.comfort-line:has-text("14px")');
-await page.waitForTimeout(500);
-await page.locator('.panel:has-text("Find your size")').screenshot({ path: '/shots/find-your-size.png' });
-console.log('shot find-your-size');
-await page.locator('.panel:has-text("Appearance")').first().screenshot({ path: '/shots/themes.png' });
-console.log('shot themes');
+await scrollTo(page.locator('.comfort-line:has-text("14px")'), 168);
+await page.mouse.move(1430, 890);
+await shot('find-your-size');
+await scrollTo(page.locator('.panel h2:text-is("Terminal")'), 320);
+await shot('themes');
 await browser.close();
