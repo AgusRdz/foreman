@@ -1,4 +1,5 @@
 import { deferWhilePressed, el } from './dom.js';
+import { icon } from './icons.js';
 import { ageLabel, withKeys } from './keys.js';
 import { cardTitle, contextPercent, contextTone, filterSessions, groupByWorkspace, groupState, isStale, lastActivityAt, launchKinds, repoName, shownState, splitSessions, stateLabel, tokenDetail } from './model.js';
 
@@ -41,12 +42,12 @@ function headFor(folder) {
     saveFolded();
     draw();
   };
-  const parts = { caret: el('span', { class: 'caret', 'aria-hidden': 'true' }), dot: el('span', { class: 'dot' }), label: el('span'), news: el('span', { class: 'news', title: 'Something new since you last looked' }), count: el('span', { class: 'count' }) };
+  const parts = { dot: el('span', { class: 'dot' }), label: el('span'), news: el('span', { class: 'news', title: 'Something new since you last looked' }), count: el('span', { class: 'count' }) };
   const node = el('button', {
     type: 'button', class: 'group-head', title: folder,
     onpointerdown: (ev) => { if (ev.button === 0) toggle(); },
     onclick: (ev) => { if (ev.detail === 0) toggle(); },
-  }, parts.caret, parts.dot, el('span', { class: 'name' }, parts.label, parts.news), parts.count);
+  }, icon('chevron', 16), parts.dot, el('span', { class: 'name' }, parts.label, parts.news), parts.count);
   const head = { node, ...parts };
   heads.set(folder, head);
   return head;
@@ -140,7 +141,6 @@ function draw() {
     const open = !foldedGroups().has(folder) || group.some((s) => s.id === selectedId);
     const head = headFor(folder);
     head.node.setAttribute('aria-expanded', String(open));
-    head.caret.textContent = open ? '\u25be' : '\u25b8';
     const state = groupState(group);
     head.dot.className = `dot ${state}`;
     head.dot.title = state;

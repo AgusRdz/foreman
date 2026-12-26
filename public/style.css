@@ -197,7 +197,7 @@ body.sidebar-collapsed .work { grid-template-columns: 56px minmax(0, 1fr); }
   display: flex; align-items: center; gap: 8px; width: 100%; margin: 4px 0 6px; padding: 4px 6px;
   background: transparent; border-color: transparent; color: var(--muted); font-size: 12px; text-align: left;
 }
-.group-head .caret { width: 10px; }
+.group-head[aria-expanded="true"] .icon { transform: rotate(90deg); }
 .group-head .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 700; color: var(--text); }
 .group-head .count { font-variant-numeric: tabular-nums; }
 .session.in-group { margin-left: 12px; }

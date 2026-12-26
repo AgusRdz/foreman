@@ -3,8 +3,6 @@ import { icon } from './icons.js';
 import { ageLabel } from './keys.js';
 import { actionsFor, autoReviewLine, inboxView, itemKey, reviewTags, sessionFor, syncLabel } from './model.js';
 
-const SOURCE_ICONS = { github: 'pull-request', gitlab: 'merge' };
-
 // The filter box lives across redraws so a snapshot arriving while you type never takes the focus or the text away.
 export function createInbox(root, { onRefresh, onLaunch, onLaunchMany = () => {}, onShow, onSnooze }) {
   const ui = { source: null, query: '', showSnoozed: false, at: null };
@@ -118,9 +116,9 @@ export function createInbox(root, { onRefresh, onLaunch, onLaunchMany = () => {}
     const view = inboxView(snapshot, ui);
     if (ui.source && !view.chips.some((c) => c.source === ui.source)) ui.source = null;
     chips.replaceChildren(...view.chips.map((c) => el('button', {
-      type: 'button', class: `pill${c.source === ui.source ? ' on' : ''}`, 'aria-pressed': String(c.source === ui.source),
+      type: 'button', class: `pill${c.source === ui.source ? ' on' : ''}`, 'aria-pressed': String(c.source === ui.source), title: c.label, 'aria-label': `${c.label} ${c.count}`,
       onclick: () => { ui.source = ui.source === c.source ? null : c.source; draw(); },
-    }, icon(SOURCE_ICONS[c.source], 15), `${c.label} ${c.count}`)));
+    }, icon(c.source, 18), String(c.count))));
     synced.textContent = syncLabel(snapshot, Date.now());
     refresh.disabled = snapshot.refreshing;
     auto.textContent = autoReview?.enabled ? autoReviewLine(autoReview) : '';

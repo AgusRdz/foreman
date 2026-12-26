@@ -5,6 +5,7 @@ import { el } from './dom.js';
 import { openFolderChooser } from './folder-chooser.js';
 import { activeHours, check, field, launchOptionFields, number, panel, select, text } from './form.js';
 import { createHealthSection } from './health-settings.js';
+import { icon } from './icons.js';
 import { clonesUnder } from './model.js';
 import { createSchedulesSection } from './schedules-settings.js';
 import { DEFAULT_SOUNDS, OWN_PREFIX, SOUND_OPTIONS, playSound } from './sounds.js';
@@ -173,7 +174,7 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
         oninput: (ev) => { newRoot = ev.target.value; },
         onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); addRoot(newRoot); } },
       }),
-      el('button', { type: 'button', class: 'btn', onclick: () => openFolderChooser(folderDialog, { start: newRoot, onChoose: addRoot }) }, 'Browse…'),
+      el('button', { type: 'button', class: 'btn icon', title: 'Browse folders', 'aria-label': 'Browse folders', onclick: () => openFolderChooser(folderDialog, { start: newRoot, onChoose: addRoot }) }, icon('search')),
       el('button', { type: 'button', class: 'btn', onclick: () => addRoot(newRoot) }, 'Add folder'))), worktrees.node));
 
   // Closing an editor drops its boxes, so one that still needs something is pointed at first.
