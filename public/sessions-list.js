@@ -1,7 +1,7 @@
 import { deferWhilePressed, el } from './dom.js';
 import { icon } from './icons.js';
 import { ageLabel, withKeys } from './keys.js';
-import { cardTitle, contextPercent, contextTone, filterSessions, groupByWorkspace, groupState, isStale, lastActivityAt, launchKinds, repoName, shownState, splitSessions, stateLabel, tokenDetail } from './model.js';
+import { cardTitle, contextPercent, contextTone, filterSessions, groupByWorkspace, groupState, isStale, lastActivityAt, launchKinds, repoName, shownState, splitSessions, stateLabel, tokenDetail, workspaceOf } from './model.js';
 
 const SHORTCUTS = 9;
 
@@ -30,6 +30,19 @@ function foldedGroups() {
 }
 const saveFolded = () => localStorage.setItem(FOLDED_KEY, JSON.stringify([...foldedGroups()]));
 
+// The folded group opened for the session selected in it, until another is selected or its heading folds it again.
+let peeked = null;
+let lastSelected = null;
+function peekAtSelected(sessions, selectedId) {
+  if (selectedId === lastSelected) return;
+  const selected = sessions.find((s) => s.id === selectedId);
+  // One just started may be selected before it is listed.
+  if (selectedId && !selected) return;
+  lastSelected = selectedId;
+  peeked = selected ? workspaceOf(selected) : null;
+}
+const isOpen = (folder) => !foldedGroups().has(folder) || peeked === folder;
+
 // A group's heading is made once and only its parts change. Every hook redraws the list, and a heading replaced under
 // the pointer would lose its click. It folds on the press, which a redraw cannot get between; Enter and Space, which
 // click with no press, still work.
@@ -37,8 +50,9 @@ const heads = new Map();
 function headFor(folder) {
   if (heads.has(folder)) return heads.get(folder);
   const toggle = () => {
-    const folded = foldedGroups();
-    if (!folded.delete(folder)) folded.add(folder);
+    if (isOpen(folder)) foldedGroups().add(folder);
+    else foldedGroups().delete(folder);
+    if (peeked === folder) peeked = null;
     saveFolded();
     draw();
   };
@@ -132,13 +146,14 @@ function draw() {
   const kinds = launchKinds(sessions, actions);
   // With one kind of session, All and that kind are the same list: no chips.
   patch(kindsRoot, kinds.length > 2 ? kinds.map((k) => el('button', { type: 'button', class: `pill${k.id === kind ? ' on' : ''}`, onclick: () => onKind(k.id) }, `${k.label} ${k.count}`)) : []);
+  peekAtSelected(sessions, selectedId);
   const { live, parked, ended, all } = listedSessions(sessions, kind);
   const news = (s) => s.id !== selectedId && hasNews(s);
   const drawCard = (s, extra = '') => card(s, { position: all.indexOf(s), actions, tokens, selected: s.id === selectedId, news: news(s), onSelect, extra });
-  // A repository with one live session needs no heading. A folded one still opens for the session selected in it.
+  // A repository with one live session needs no heading. A folded one opens when a session in it is selected.
   const drawGroup = ([folder, group]) => {
     if (group.length < 2) return group.map((s) => drawCard(s));
-    const open = !foldedGroups().has(folder) || group.some((s) => s.id === selectedId);
+    const open = isOpen(folder);
     const head = headFor(folder);
     head.node.setAttribute('aria-expanded', String(open));
     const state = groupState(group);

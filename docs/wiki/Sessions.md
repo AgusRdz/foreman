@@ -41,8 +41,8 @@ Live sessions in one repository sit together, where the oldest of them is, under
 how many there are, and the dot of the one that most needs you (waiting, then working). Its worktrees count as the
 repository, and so does a folder inside it.
 
-Click a heading to fold the group. The browser remembers it, and a folded group still opens for the session selected in
-it. A repository with one live session has no heading. `Alt+1` to `Alt+9` and `Alt+J` follow this order, folded or not; `Alt+J` goes to the next session waiting for you, or with
+Click a heading to fold or unfold the group, also with one of its sessions selected. The browser remembers it, and a
+folded group opens when you select a session in it, until you select one elsewhere. A repository with one live session has no heading. `Alt+1` to `Alt+9` and `Alt+J` follow this order, folded or not; `Alt+J` goes to the next session waiting for you, or with
 none waiting, to the next one done.
 
 ## A session open
