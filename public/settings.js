@@ -183,6 +183,20 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
     render();
   }
 
+  function addAction(ev) {
+    if (!ev.target.form.reportValidity()) return;
+    editingAction = draft.actions.push(newAction()) - 1;
+    render();
+  }
+
+  // The action being edited can go whatever its boxes still need.
+  function deleteAction(ev, i) {
+    if (editingAction !== i && !ev.target.form.reportValidity()) return;
+    draft.actions.splice(i, 1);
+    editingAction = null;
+    render();
+  }
+
   const actionEditor = (a) => el('div', { class: 'editor' },
     el('div', { class: 'row' },
       field('Id', text(() => a.id, (v) => { a.id = v; }, { placeholder: 'review' }), 'a-z, 0-9 and "-"'),
@@ -216,7 +230,8 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
     return el('div', { class: 'row skill-line' }, where);
   }
 
-  function moveAction(i, step) {
+  function moveAction(ev, i, step) {
+    if (!ev.target.form.reportValidity()) return;
     draft.actions.splice(i + step, 0, ...draft.actions.splice(i, 1));
     editingAction = null;
     render();
@@ -231,15 +246,15 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
           el('td', { class: 'muted' }, appliesLabel(a.appliesTo) || 'inbox: none'),
           el('td', { class: 'nowrap' }, a.isolated ? 'own worktree' : 'in the clone'),
           el('td', { class: 'end' },
-            el('button', { type: 'button', class: 'btn ghost sm', disabled: i === 0, title: 'Move up', 'aria-label': `Move up: ${a.label}`, onclick: () => moveAction(i, -1) }, '\u2191'),
-            el('button', { type: 'button', class: 'btn ghost sm', disabled: i === draft.actions.length - 1, title: 'Move down', 'aria-label': `Move down: ${a.label}`, onclick: () => moveAction(i, 1) }, '\u2193'),
+            el('button', { type: 'button', class: 'btn ghost sm', disabled: i === 0, title: 'Move up', 'aria-label': `Move up: ${a.label}`, onclick: (ev) => moveAction(ev, i, -1) }, '\u2191'),
+            el('button', { type: 'button', class: 'btn ghost sm', disabled: i === draft.actions.length - 1, title: 'Move down', 'aria-label': `Move down: ${a.label}`, onclick: (ev) => moveAction(ev, i, 1) }, '\u2193'),
             skillOf(a.prompt) && el('button', { type: 'button', class: 'btn ghost sm', title: `Open the skill /${skillOf(a.prompt)} in your editor`, onclick: () => openSkill(skillOf(a.prompt)) }, 'Open skill'),
             el('button', { type: 'button', class: 'btn ghost sm', onclick: (ev) => editAction(ev, editingAction === i ? null : i) }, editingAction === i ? 'Close' : 'Edit'),
-            el('button', { type: 'button', class: 'btn ghost sm', onclick: () => { draft.actions.splice(i, 1); editingAction = null; render(); } }, 'Delete'))),
+            el('button', { type: 'button', class: 'btn ghost sm', onclick: (ev) => deleteAction(ev, i) }, 'Delete'))),
         ...(editingAction === i ? [el('tr', {}, el('td', { colSpan: 5 }, actionEditor(a)))] : []),
       ])
       : [el('tr', {}, el('td', { colSpan: 5, class: 'muted' }, 'No action yet.'))]),
-    el('button', { type: 'button', class: 'btn', onclick: () => { draft.actions.push(newAction()); editingAction = draft.actions.length - 1; render(); } }, 'Add action'));
+    el('button', { type: 'button', class: 'btn', onclick: addAction }, 'Add action'));
 
   function appearanceTab() {
     const set = (name) => (v) => { draft.theme[name] = v; onTheme(draft.theme); };
