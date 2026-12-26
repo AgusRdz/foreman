@@ -39,6 +39,15 @@ export function nextDeskName(desks) {
   return `Desktop ${n}`;
 }
 
+// What closing a desktop asks first, given how many sessions it shows; null when it is empty and there is no layout to lose.
+export function closeQuestion(name, count) {
+  if (!count) return null;
+  return {
+    title: `Close ${name}?`,
+    text: count === 1 ? 'Its session goes on, in the list. Only this layout is lost.' : `Its ${count} sessions go on, in the list. Only this layout is lost.`,
+  };
+}
+
 // Columns and rows for n tiles: one fills the desktop, two sit side by side, then as square a grid as fits.
 export function gridOf(n) {
   const columns = n <= 1 ? 1 : n <= 4 ? 2 : Math.ceil(Math.sqrt(n));
@@ -56,7 +65,7 @@ function load() {
 // Desktops: each shows sessions side by side, each in its own terminal, up to the number limit() gives. Its terminals
 // stay attached only while it is shown, and only the focused one takes the keyboard. Which desktops there are is kept in
 // this browser.
-export function createDesk(root, { send, onOpen, onFocus, onError, limit }) {
+export function createDesk(root, { send, onOpen, onFocus, onError, onConfirm, limit }) {
   let state = load();
   let focused = null;
   let shown = false;
@@ -159,6 +168,15 @@ export function createDesk(root, { send, onOpen, onFocus, onError, limit }) {
     draw();
   }
 
+  function askClose(id) {
+    const desk = state.desks.find((d) => d.id === id);
+    if (!desk || state.desks.length < 2) return;
+    const known = new Set(last.sessions.map((s) => s.id));
+    const question = closeQuestion(desk.name, desk.ids.filter((x) => known.has(x)).length);
+    if (question) onConfirm(question, () => close(id));
+    else close(id);
+  }
+
   function startRename(id) {
     editing = id;
     const tab = tabs.get(id);
@@ -198,7 +216,7 @@ export function createDesk(root, { send, onOpen, onFocus, onError, limit }) {
       ondblclick: () => startRename(desk.id),
       onkeydown: (ev) => { if (ev.key === 'F2') { ev.preventDefault(); startRename(desk.id); } },
     }, label, news);
-    const closer = el('button', { type: 'button', class: 'tab-close', title: 'Close this desktop', 'aria-label': 'Close this desktop', onclick: () => close(desk.id) }, '×');
+    const closer = el('button', { type: 'button', class: 'tab-close', title: 'Close this desktop', 'aria-label': 'Close this desktop', onclick: () => askClose(desk.id) }, '×');
     const tab = { node: el('div', { class: 'desk-tab' }, name, closer), name, label, news, closer };
     tabs.set(desk.id, tab);
     return tab;
@@ -277,7 +295,7 @@ export function createDesk(root, { send, onOpen, onFocus, onError, limit }) {
     remove,
     switchTo,
     create,
-    close,
+    close: askClose,
     rename: () => { if (shown) startRename(state.current); },
     // Sessions that were dismissed leave every desktop, and a desktop they leave empty closes.
     keepOnly(sessions) {

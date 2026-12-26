@@ -23,8 +23,8 @@ holds four sessions by default; Settings, Sessions sets it from 1 to 16.
 
 There can be up to nine desktops, as tabs above the tiles:
 
-- **+** adds one. Double-click a tab, or `F2` on it, to rename it. Its × closes it: its sessions go on, and the last
-  desktop stays.
+- **+** adds one. Double-click a tab, or `F2` on it, to rename it. Its × closes it, after asking when it holds
+  sessions: they go on, and the last desktop stays.
 - `Ctrl+Alt+1` to `Ctrl+Alt+9` (not with AltGr), or the palette, go to one.
 - A tab shows how many sessions it holds, and an amber dot when one of them waits for you.
 - On a desktop, `Alt+J` and a click on a card go to the desktop the session is on, the current one first. A session can

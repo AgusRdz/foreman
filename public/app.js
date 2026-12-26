@@ -140,7 +140,7 @@ function refit() {
   term.refit();
 }
 const deskLimit = () => config.desktopSessions ?? 4;
-const desk = createDesk($('desk-view'), { send, onOpen: (id) => select(id), onFocus: () => renderAll(), onError: showError, limit: deskLimit });
+const desk = createDesk($('desk-view'), { send, onOpen: (id) => select(id), onFocus: () => renderAll(), onError: showError, onConfirm: confirmDeskClose, limit: deskLimit });
 
 const prefersDark = matchMedia('(prefers-color-scheme: dark)');
 let theme = { mode: 'system', light: 'light', dark: 'dark' };
@@ -600,6 +600,17 @@ function pick(id) {
   if (!where) return select(id);
   desk.switchTo(where);
   desk.focus(id);
+}
+
+function confirmDeskClose({ title, text }, close) {
+  const dialog = $('leave-dialog');
+  dialog.replaceChildren(el('div', { class: 'modal' },
+    el('h3', { id: 'leave-title' }, title),
+    el('p', {}, text),
+    el('footer', {},
+      el('button', { type: 'button', class: 'btn', autofocus: true, onclick: () => dialog.close() }, 'Cancel'),
+      el('button', { type: 'button', class: 'btn primary', onclick: () => { dialog.close(); close(); } }, 'Close desktop'))));
+  dialog.showModal();
 }
 
 // Renaming and closing act on the desktop on screen; the last one cannot be closed.
