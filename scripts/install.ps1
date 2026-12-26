@@ -66,8 +66,10 @@ for ($i = 0; $i -lt 40; $i++) {
 
 # The page opens in the browser, where Install app puts foreman in a window of its own.
 if (-not $env:FOREMAN_NO_OPEN) {
-  & $Exe open 2> $null
-  if ($LASTEXITCODE -ne 0) { Start-Process $Url }
+  # Windows PowerShell 5.1 takes what a program writes to stderr as an error, which here would end the script.
+  $opened = $false
+  try { & $Exe open 2> $null; $opened = $LASTEXITCODE -eq 0 } catch { $opened = $false }
+  if (-not $opened) { Start-Process $Url }
 }
 Write-Host ''
 Write-Host "foreman is running at $Url. Press Install app in its header to have it in a window of its own."
