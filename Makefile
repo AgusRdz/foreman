@@ -4,7 +4,7 @@
 # starts claude and gets its hooks: the npm scripts that run it are refused here instead of starting it in the container.
 COMPOSE := docker compose
 IN := $(COMPOSE) exec dev
-HOST_ONLY := start stop install-hooks doctor install-autostart uninstall-autostart
+HOST_ONLY := start stop open install-hooks doctor install-autostart uninstall-autostart
 
 # The container, and the dependencies in its node_modules volume.
 install:

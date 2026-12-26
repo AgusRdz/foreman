@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { HostClient } from '../pty-host/client.js';
-import { ensureToken, foremanHome, hostPipe, serverPort } from '../paths.js';
+import { ensureToken, foremanHome, hostPipe, keyHeader, serverPort } from '../paths.js';
 
 // A pid file can outlive its server and the pid be reused, so the port must answer as foreman before anything is killed.
 // True when a server was stopped.
@@ -15,7 +15,7 @@ export async function stopServer(home = foremanHome()) {
     console.log('foreman server: not running');
     return false;
   }
-  const answers = await fetch(`http://127.0.0.1:${serverPort()}/api/sessions`).then((r) => r.ok, () => false);
+  const answers = await fetch(`http://127.0.0.1:${serverPort()}/api/sessions`, { headers: keyHeader(home) }).then((r) => r.ok, () => false);
   fs.rmSync(pidFile, { force: true });
   if (!answers) {
     console.log('foreman server: not running');

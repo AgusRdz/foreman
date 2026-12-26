@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 const { chromium } = createRequire('/pw/')('playwright');
 const base = 'http://127.0.0.1:7430';
-const post = (path, body = {}) => fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json());
+const key = fs.readFileSync('/tmp/fh/page.key', 'utf8');
+const post = (path, body = {}) => fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json', 'x-foreman-key': key }, body: JSON.stringify(body) }).then((r) => r.json());
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const browser = await chromium.launch();
 
@@ -58,13 +59,13 @@ for (const [repo, name, state, prompt] of plan) {
   if (state === 'idle') await post('/api/hook', { session: id, event: 'Stop' });
 }
 // The clones were indexed before the config named their folder.
-await fetch(`${base}/api/repos?refresh`);
+await fetch(`${base}/api/repos?refresh`, { headers: { 'x-foreman-key': key } });
 await post('/api/inbox/refresh');
 await wait(1500);
 
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, colorScheme: 'dark' });
 page.on('pageerror', (e) => console.log('pageerror', e.message));
-await page.addInitScript(() => { localStorage.setItem('foreman.toured', '4'); });
+await page.addInitScript((k) => { localStorage.setItem('foreman.toured', '4'); localStorage.setItem('foreman.key', k); }, key);
 await page.goto(base);
 await page.waitForTimeout(1500);
 const shot = async (name) => { await page.waitForTimeout(700); await page.screenshot({ path: `/shots/${name}.png` }); console.log('shot', name); };

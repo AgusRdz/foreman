@@ -12,7 +12,7 @@ import { checkRequest, readBody } from './security.js';
 import { nextRuns } from './schedules.js';
 
 const PUBLIC_FILES = new Set([
-  'index.html', 'favicon.svg', 'manifest.webmanifest', 'sw.js', 'offline.html', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'style.css', 'app.js', 'api.js', 'dom.js', 'form.js', 'icons.js', 'keys.js', 'model.js', 'themes.js', 'toast.js', 'tour.js', 'theme-template.css', 'tokens.js', 'usage.js',
+  'index.html', 'favicon.svg', 'manifest.webmanifest', 'sw.js', 'offline.html', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'style.css', 'start.js', 'key.js', 'app.js', 'api.js', 'dom.js', 'form.js', 'icons.js', 'keys.js', 'model.js', 'themes.js', 'toast.js', 'tour.js', 'theme-template.css', 'tokens.js', 'usage.js',
   'sessions-list.js', 'terminal.js', 'desk.js', 'detail.js', 'changes.js', 'seen.js', 'palette.js', 'sounds.js', 'inbox.js', 'new-session.js', 'folder-chooser.js', 'settings.js', 'schedules-settings.js', 'auto-review-settings.js', 'health-settings.js', 'worktrees-settings.js', 'image-preview.js', 'comfort.js', 'comfort-settings.js',
 ]);
 const TYPES = {
@@ -31,6 +31,10 @@ const PREVIEW_COUNT = 5;
 const PASTE_NAME = /^\d{8}-\d{6}-\d{3}\.\w+$/;
 const PASTE_KEPT_MS = 24 * 3600_000;
 const INPUT_MAX = 1024 * 1024;
+// What a browser without the key may ask for: to be let in.
+const OPEN_PATHS = new Set(['/api/unlock', '/api/open']);
+// The code a WebSocket closes with when its key is wrong; 4000 and up are an application's own.
+const LOCKED = 4401;
 
 const fail = (status, message) => Object.assign(new Error(message), { status });
 const isDim = (n) => Number.isInteger(n) && n > 0 && n <= 1000;
@@ -58,7 +62,7 @@ function sendFile(res, file) {
   });
 }
 
-export function createApp({ manager, changes, worktrees, worktreeInclude, skills, images, favorites, configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks, installHooks, openHost, publicDir, vendor, home, onQuit = () => {}, updates = null, fonts = { installed: installedFamilies, install: installFont }, bodyLimit = 64 * 1024, imageLimit = 15 * 1024 * 1024 }) {
+export function createApp({ access, manager, changes, worktrees, worktreeInclude, skills, images, favorites, configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks, installHooks, openHost, publicDir, vendor, home, onQuit = () => {}, updates = null, fonts = { installed: installedFamilies, install: installFont }, bodyLimit = 64 * 1024, imageLimit = 15 * 1024 * 1024 }) {
   const server = http.createServer();
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4 * INPUT_MAX });
   const themesDir = path.join(home, 'themes');
@@ -98,7 +102,7 @@ export function createApp({ manager, changes, worktrees, worktreeInclude, skills
   }
 
   function sendRuns(res, id, file) {
-    if (!file) return sendJson(res, 200, scheduler.logs(id));
+    if (!file) return sendJson(res, 200, scheduler.logs(id).map((log) => ({ ...log, href: access.sign(`/api/schedules/${id}/runs/${log.file}`) })));
     const text = scheduler.readLog(id, file);
     res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
     return res.end(text);
@@ -114,7 +118,7 @@ export function createApp({ manager, changes, worktrees, worktreeInclude, skills
       if (pathname === '/api/worktrees') return sendJson(res, 200, await worktrees.list());
       if (pathname === '/api/worktree-include') return sendJson(res, 200, await worktreeInclude.check(url.searchParams.get('repo')));
       if (pathname === '/api/skill') return sendJson(res, 200, skills.find(url.searchParams.get('name')));
-      if (pathname === '/api/claude-images') return sendJson(res, 200, images.list(url.searchParams.get('session')));
+      if (pathname === '/api/claude-images') return sendJson(res, 200, images.list(url.searchParams.get('session')).map((image) => ({ ...image, src: access.sign(`/api/claude-image?url=${encodeURIComponent(image.url)}`) })));
       if (pathname === '/api/claude-image') {
         const { file, type, bytes } = images.find(url.searchParams.get('url'));
         res.writeHead(200, { 'content-type': type, 'content-length': bytes, 'cache-control': 'private, max-age=3600' });
@@ -152,6 +156,12 @@ export function createApp({ manager, changes, worktrees, worktreeInclude, skills
     }
     if (req.method === 'PUT' && pathname === '/api/config') return sendJson(res, 200, configView(configStore.write(await jsonBody(req))));
     if (req.method !== 'POST') throw fail(405, 'method not allowed');
+    if (pathname === '/api/unlock') return sendJson(res, 200, { key: access.redeem((await jsonBody(req)).code) });
+    if (pathname === '/api/open') {
+      await access.open(req.headers.host);
+      return sendJson(res, 200, { ok: true });
+    }
+    if (pathname === '/api/code') return sendJson(res, 200, { code: access.newCode() });
     if (pathname === '/api/paste-image') return pasteImage(req, res);
     if (pathname === '/api/sessions') return sendJson(res, 201, await manager.create(await jsonBody(req)));
     if (pathname === '/api/sessions/resume-cut') return sendJson(res, 200, await manager.resumeCut(await jsonBody(req)));
@@ -233,10 +243,17 @@ export function createApp({ manager, changes, worktrees, worktreeInclude, skills
     throw fail(404, 'not found');
   }
 
+  const isAllowed = (req, pathname) => !pathname.startsWith('/api/') || OPEN_PATHS.has(pathname)
+    || access.isKey(req.headers['x-foreman-key']) || (req.method === 'GET' && access.isSigned(req.url));
+
   server.on('request', async (req, res) => {
+    // Shown inside another site's page, foreman could be clicked by someone who thinks they click that page.
+    res.setHeader('x-frame-options', 'DENY');
+    res.setHeader('content-security-policy', "frame-ancestors 'none'");
     const { pathname } = new URL(req.url, 'http://x');
     const verdict = checkRequest({ method: req.method, headers: req.headers, port: portOf(), bodyType: pathname === '/api/paste-image' ? 'image' : 'json' });
     if (!verdict.ok) return sendJson(res, verdict.status, { error: verdict.reason });
+    if (!isAllowed(req, pathname)) return sendJson(res, 401, { error: 'this browser is not unlocked; run foreman open' });
     try {
       return await route(req, res);
     } catch (err) {
@@ -258,8 +275,11 @@ export function createApp({ manager, changes, worktrees, worktreeInclude, skills
   const inboxMessage = () => JSON.stringify({ type: 'inbox', ...inbox.snapshot() });
   const autoReviewMessage = (status) => JSON.stringify({ type: 'auto-review', ...status });
 
+  // The pages that showed the key.
+  const unlocked = new Set();
+
   function sendAll(text) {
-    for (const ws of wss.clients) if (ws.readyState === ws.OPEN) ws.send(text);
+    for (const ws of unlocked) if (ws.readyState === ws.OPEN) ws.send(text);
   }
 
   // One pty-host connection per page: the host replays scrollback per attach, so a second page needs its own. A page
@@ -269,9 +289,15 @@ export function createApp({ manager, changes, worktrees, worktreeInclude, skills
     const attached = new Set();
     const out = (msg) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(msg));
     ws.send(JSON.stringify({ type: 'hello', boot }));
-    ws.send(sessionsMessage());
-    ws.send(inboxMessage());
-    ws.send(autoReviewMessage(autoReview.status()));
+
+    // A browser cannot put the key in a WebSocket's request, so it comes first, and until then only hello was said.
+    function unlock({ type, key }) {
+      if (type !== 'key' || !access.isKey(key)) return ws.close(LOCKED, 'locked');
+      unlocked.add(ws);
+      ws.send(sessionsMessage());
+      ws.send(inboxMessage());
+      return ws.send(autoReviewMessage(autoReview.status()));
+    }
 
     async function attach(id) {
       if (!manager.list().some((s) => s.id === id)) return out({ type: 'problem', id, message: 'unknown session' });
@@ -302,7 +328,8 @@ export function createApp({ manager, changes, worktrees, worktreeInclude, skills
       } catch {
         return;
       }
-      if (msg.type === 'page') page(ws, msg);
+      if (!unlocked.has(ws)) unlock(msg ?? {});
+      else if (msg.type === 'page') page(ws, msg);
       else if (msg.type === 'attach' && typeof msg.id === 'string') attach(msg.id);
       else if (!attached.has(msg.id) || !host) return;
       else if (msg.type === 'detach') detach(msg.id);
@@ -310,6 +337,7 @@ export function createApp({ manager, changes, worktrees, worktreeInclude, skills
       else if (msg.type === 'resize' && isDim(msg.cols) && isDim(msg.rows)) host.resize(msg.id, msg.cols, msg.rows);
     });
     ws.on('close', () => {
+      unlocked.delete(ws);
       pages.delete(ws);
       host?.close();
     });

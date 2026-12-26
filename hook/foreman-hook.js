@@ -3,7 +3,7 @@
 import http from 'node:http';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { serverPort } from '../src/paths.js';
+import { keyHeader, serverPort } from '../src/paths.js';
 
 const POST_TIMEOUT_MS = 2000;
 const PROMPT_MAX = 300;
@@ -78,7 +78,7 @@ function post(port, payload) {
   return new Promise((resolve) => {
     const body = JSON.stringify(payload);
     const req = http.request(
-      { host: '127.0.0.1', port, path: '/api/hook', method: 'POST', timeout: POST_TIMEOUT_MS, headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) } },
+      { host: '127.0.0.1', port, path: '/api/hook', method: 'POST', timeout: POST_TIMEOUT_MS, headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body), ...keyHeader() } },
       (res) => { res.resume(); res.on('end', resolve); },
     );
     req.on('timeout', () => req.destroy());

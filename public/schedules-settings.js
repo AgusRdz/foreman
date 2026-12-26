@@ -37,7 +37,7 @@ export function createSchedulesSection({ say, hasSession, onSession }) {
     if (node.children.length) return node.replaceChildren();
     const logs = await api('GET', `/api/schedules/${s.id}/runs`);
     return node.replaceChildren(logs.length
-      ? el('ul', { class: 'logs' }, logs.map(({ file, size }) => el('li', {}, el('a', { href: `/api/schedules/${s.id}/runs/${file}`, target: '_blank', rel: 'noopener noreferrer' }, file), ` ${size} bytes`)))
+      ? el('ul', { class: 'logs' }, logs.map(({ file, size, href }) => el('li', {}, el('a', { href, target: '_blank', rel: 'noopener noreferrer' }, file), ` ${size} bytes`)))
       : el('span', { class: 'muted' }, 'No logs yet.'));
   }
 

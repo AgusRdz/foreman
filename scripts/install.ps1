@@ -61,11 +61,14 @@ Write-Host "foreman $(& $Exe version) is installed in $Dir."
 & $Exe install-autostart
 Start-Process -FilePath $Exe -ArgumentList 'start' -WindowStyle Hidden
 for ($i = 0; $i -lt 40; $i++) {
-  try { Invoke-WebRequest -UseBasicParsing -Uri "$Url/api/sessions" -TimeoutSec 2 | Out-Null; break } catch { Start-Sleep -Milliseconds 250 }
+  try { Invoke-WebRequest -UseBasicParsing -Uri "$Url/" -TimeoutSec 2 | Out-Null; break } catch { Start-Sleep -Milliseconds 250 }
 }
 
 # The page opens in the browser, where Install app puts foreman in a window of its own.
-if (-not $env:FOREMAN_NO_OPEN) { Start-Process $Url }
+if (-not $env:FOREMAN_NO_OPEN) {
+  & $Exe open 2> $null
+  if ($LASTEXITCODE -ne 0) { Start-Process $Url }
+}
 Write-Host ''
 Write-Host "foreman is running at $Url. Press Install app in its header to have it in a window of its own."
 $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')

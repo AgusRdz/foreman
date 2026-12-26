@@ -8,6 +8,15 @@ It reaches the internet itself for three things only: GitHub's latest release, t
 repository at a pinned commit, when you install a [font](Themes-and-fonts.md#terminal-fonts). None of them sends
 anything about you or your work. Everything else goes through your own `gh` and `glab`.
 
+Listening on `127.0.0.1` does not keep everyone out: a container of Docker Desktop, and the other users of the computer,
+reach it too, and whoever talks to foreman can run commands as you. So the server answers only to who shows its key,
+`~/.foreman/page.key`, which only your user can read. The hooks and foreman's commands read it there. A browser gets it
+once, from a link with a one-time code that foreman opens in your default browser: press **Unlock** in the page, or run
+[`foreman open`](Commands.md). It keeps the key in its own storage for foreman's address, not in a cookie, which every
+other port of `127.0.0.1` would see. A program that already runs as your user can read the key, as it can read your files.
+
+No other site can show foreman inside its own page.
+
 The page shows the images you pasted into a session from the copies Claude keeps in its temp folder. The server hands
 over a file only when it is an image in the images folder of a session foreman knows, inside a temp folder, and not
 larger than 30 MB; a link that leads anywhere else is refused.
@@ -22,7 +31,7 @@ and running it again, from a moved checkout or from a release after a checkout, 
 Tool-use hooks run in the background, so they never slow a tool call.
 
 The hook runs for every `claude` on the computer. It exits 0 and prints nothing whatever happens, and a stopped server is
-the normal case. It talks only to `127.0.0.1`, and sends:
+the normal case. It talks only to `127.0.0.1`, shows the server foreman's key, and sends:
 
 - the session id, Claude's own id of the conversation, the event name, the notification type and the tool name
 - when a conversation starts or ends, why, such as `startup` or `clear`
@@ -114,4 +123,5 @@ tool to their hashes.
 ## Secrets
 
 `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` are left out of every session and scheduled command. The server and the
-pty-host share a secret, `~/.foreman/host.token`, readable by your user only.
+pty-host share a secret, `~/.foreman/host.token`, readable by your user only. On macOS and Linux the whole of
+`~/.foreman`, with its logs and pasted images, is closed to other users.

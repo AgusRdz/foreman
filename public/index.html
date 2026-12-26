@@ -60,6 +60,16 @@
       <p class="muted">Your sessions keep running unless foreman was stopped with <code>--all</code>.</p>
     </div>
   </div>
+  <div id="locked" class="offline" hidden>
+    <div class="offline-card">
+      <h2>Unlock foreman in this browser</h2>
+      <p>foreman answers only browsers that you let in, so no container or other user of this computer can start sessions as you. Each browser needs it once.</p>
+      <p><button type="button" id="unlock" class="btn primary">Unlock</button></p>
+      <p class="muted">It opens foreman in your default browser, and unlocks it there. In another browser, or a Safari web app, run <code>foreman open --code</code> (<code>npm run open -- --code</code> in a checkout) and paste the code:</p>
+      <form id="unlock-code" class="row"><input name="code" autocomplete="off" spellcheck="false" aria-label="Code"><button class="btn">Use code</button></form>
+      <p id="locked-problem" class="bad" role="alert"></p>
+    </div>
+  </div>
   <div id="toasts" aria-live="polite"></div>
   <dialog id="new-dialog" aria-labelledby="new-title"></dialog>
   <dialog id="leave-dialog" aria-labelledby="leave-title"></dialog>
@@ -72,6 +82,6 @@
   <script src="/vendor/addon-web-links.js"></script>
   <script src="/vendor/addon-unicode11.js"></script>
   <script src="/vendor/addon-image.js"></script>
-  <script type="module" src="/app.js"></script>
+  <script type="module" src="/start.js"></script>
 </body>
 </html>

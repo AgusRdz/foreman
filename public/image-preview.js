@@ -1,3 +1,4 @@
+import { request } from './api.js';
 import { el } from './dom.js';
 
 // The images pasted into a session: Claude prints each [Image #N] as a link to the file it kept. Pointing at one shows the
@@ -36,7 +37,7 @@ export function createImagePreview() {
   // Each image once: its object URL and facts, the oldest let go past the limit.
   function load(uri) {
     if (!loaded.has(uri)) {
-      loaded.set(uri, fetch(imageUrl(uri)).then(async (res) => {
+      loaded.set(uri, request(imageUrl(uri)).then(async (res) => {
         if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? 'the image is no longer there');
         const blob = await res.blob();
         const src = URL.createObjectURL(blob);
@@ -113,7 +114,7 @@ export function createImagePreview() {
         el('img', { src: image.src, alt: label }),
         el('footer', {},
           el('span', { class: 'muted' }, `${label}, ${imageFacts(image)}`),
-          el('a', { class: 'btn', href: imageUrl(uri), target: '_blank', rel: 'noopener' }, 'Open in a new tab'),
+          el('a', { class: 'btn', href: image.src, target: '_blank', rel: 'noopener' }, 'Open in a new tab'),
           el('button', { type: 'button', class: 'btn', autofocus: true, onclick: close }, 'Close')));
       dialog.querySelector('button').focus();
     } catch (err) {
@@ -143,7 +144,7 @@ export function createImageStrip(host) {
     const ask = ++asking;
     let list = [];
     try {
-      const res = await fetch(`/api/claude-images?session=${encodeURIComponent(id)}`);
+      const res = await request(`/api/claude-images?session=${encodeURIComponent(id)}`);
       if (res.ok) list = await res.json();
     } catch {
       list = [];
@@ -152,12 +153,12 @@ export function createImageStrip(host) {
     host.hidden = list.length === 0;
     host.replaceChildren(...(list.length ? [
       el('span', { class: 'muted' }, `Images (${list.length})`),
-      el('div', { class: 'thumbs' }, list.map(({ number, url }) => el('button', {
+      el('div', { class: 'thumbs' }, list.map(({ number, url, src }) => el('button', {
         type: 'button', class: 'thumb', title: `Image #${number}`, 'aria-label': `Open image #${number}`,
         onclick: () => imagePreview().open(url),
         onmousemove: (ev) => imagePreview().show(url, ev),
         onmouseleave: () => imagePreview().hide(),
-      }, el('img', { src: imageUrl(url), alt: '', loading: 'lazy' })))),
+      }, el('img', { src, alt: '', loading: 'lazy' })))),
     ] : []));
   }
 

@@ -6,6 +6,7 @@ import path from 'node:path';
 import http from 'node:http';
 import { EventEmitter } from 'node:events';
 import { WebSocket } from 'ws';
+import { createAccess } from '../src/server/access.js';
 import { createApp } from '../src/server/app.js';
 
 const publicDir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'foreman-pub-')));
@@ -13,6 +14,7 @@ fs.writeFileSync(path.join(publicDir, 'index.html'), '<h1>foreman</h1>');
 fs.writeFileSync(path.join(publicDir, 'app.js'), 'export {};');
 fs.writeFileSync(path.join(publicDir, 'secret.txt'), 'not served');
 
+const KEY = 'k'.repeat(64);
 const vendor = { '/vendor/lib.js': path.join(publicDir, 'app.js') };
 
 function fakeManager() {
@@ -92,11 +94,13 @@ async function start(extra = {}) {
   const scheduler = fakeScheduler();
   const hosts = [];
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'foreman-home-'));
-  const app = createApp({ manager, favorites: fakeFavorites(), openHost: async () => { const h = new FakeHostClient(); hosts.push(h); return h; }, publicDir, vendor, home, configStore, repos, inbox, scheduler, autoReview: fakeAutoReview(), usage: fakeUsage(), tokens: fakeTokens(), doctor: fakeDoctor(), bodyLimit: 1000, imageLimit: 2000, ...extra });
+  const opened = [];
+  const access = createAccess({ key: KEY, openBrowser: async (url) => { opened.push(url); return true; } });
+  const app = createApp({ access, manager, favorites: fakeFavorites(), openHost: async () => { const h = new FakeHostClient(); hosts.push(h); return h; }, publicDir, vendor, home, configStore, repos, inbox, scheduler, autoReview: fakeAutoReview(), usage: fakeUsage(), tokens: fakeTokens(), doctor: fakeDoctor(), bodyLimit: 1000, imageLimit: 2000, ...extra });
   await new Promise((r) => app.server.listen(0, '127.0.0.1', r));
   const port = app.server.address().port;
-  const call = (method, url, { headers = {}, body } = {}) => fetch(`http://127.0.0.1:${port}${url}`, { method, headers: { 'content-type': 'application/json', ...headers }, body });
-  return { app, manager, configStore, repos, inbox, scheduler, hosts, home, port, call, stop: () => app.close() };
+  const call = (method, url, { headers = {}, body } = {}) => fetch(`http://127.0.0.1:${port}${url}`, { method, headers: { 'content-type': 'application/json', 'x-foreman-key': KEY, ...headers }, body });
+  return { app, access, opened, manager, configStore, repos, inbox, scheduler, hosts, home, port, call, stop: () => app.close() };
 }
 
 test('the index and a script are served, other files in the public folder are not', async () => {
@@ -123,7 +127,7 @@ test('the session list is JSON', async () => {
 
 // fetch controls Host and Origin itself, so these two tests speak raw HTTP.
 const raw = (port, headers) => new Promise((resolve, reject) => {
-  const req = http.request({ host: '127.0.0.1', port, path: '/api/sessions', method: 'POST', headers: { 'content-type': 'application/json', ...headers } }, (res) => { res.resume(); resolve(res.statusCode); });
+  const req = http.request({ host: '127.0.0.1', port, path: '/api/sessions', method: 'POST', headers: { 'content-type': 'application/json', 'x-foreman-key': KEY, ...headers } }, (res) => { res.resume(); resolve(res.statusCode); });
   req.on('error', reject);
   req.end('{"cwd":"/x"}');
 });
@@ -330,11 +334,11 @@ test('POST /api/launch passes the body to the manager and answers 201 with the s
   s.stop();
 });
 
-const openWs = (port, origin) => new Promise((resolve, reject) => {
+const openWs = (port, origin, key = KEY) => new Promise((resolve, reject) => {
   const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, { headers: origin ? { origin } : {} });
   const messages = [];
   ws.on('message', (d) => messages.push(JSON.parse(d)));
-  ws.on('open', () => resolve({ ws, messages }));
+  ws.on('open', () => { ws.send(JSON.stringify({ type: 'key', key })); resolve({ ws, messages }); });
   ws.on('unexpected-response', (_req, res) => reject(Object.assign(new Error('refused'), { status: res.statusCode })));
   ws.on('error', reject);
 });
@@ -464,7 +468,7 @@ test('POST /api/schedules/:id/run starts the run and answers 202 without waiting
 
 test('the log list and a log file come from the scheduler, the file as plain text, and its refusals keep their status', async () => {
   const s = await start();
-  assert.deepEqual(await (await s.call('GET', '/api/schedules/morning/runs')).json(), [{ file: '20261221-090000-000.log', size: 4 }]);
+  assert.deepEqual(await (await s.call('GET', '/api/schedules/morning/runs')).json(), [{ file: '20261221-090000-000.log', size: 4, href: s.access.sign('/api/schedules/morning/runs/20261221-090000-000.log') }]);
   const log = await s.call('GET', '/api/schedules/morning/runs/20261221-090000-000.log');
   assert.equal(log.status, 200);
   assert.match(log.headers.get('content-type'), /text\/plain/);
@@ -635,5 +639,66 @@ test('a pasted image is served by its link, with its type, and a refused one ans
   assert.equal(await ok.text(), 'png bytes');
   const no = await s.call('GET', `/api/claude-image?url=${encodeURIComponent('file:///etc/passwd')}`);
   assert.equal(no.status, 404);
+  s.stop();
+});
+
+test('without the key nothing of the API answers, while the page itself does, and no other site can show it inside its own', async () => {
+  const s = await start();
+  for (const headers of [{ 'x-foreman-key': '' }, { 'x-foreman-key': 'wrong' }]) {
+    for (const [method, url] of [['GET', '/api/sessions'], ['GET', '/api/config'], ['PUT', '/api/config'], ['POST', '/api/sessions'], ['POST', '/api/schedules/morning/run'], ['POST', '/api/hook'], ['POST', '/api/quit'], ['POST', '/api/code'], ['POST', '/api/paste-image'], ['GET', '/api/none']]) {
+      const type = url === '/api/paste-image' ? { 'content-type': 'image/png' } : {};
+      assert.equal((await s.call(method, url, { headers: { ...headers, ...type }, body: method === 'GET' ? undefined : '{}' })).status, 401, `${method} ${url}`);
+    }
+  }
+  assert.deepEqual([s.manager.calls, s.configStore.writes, s.scheduler.calls], [[], [], []]);
+  const page = await s.call('GET', '/', { headers: { 'x-foreman-key': '' } });
+  assert.equal(page.status, 200);
+  assert.equal(page.headers.get('x-frame-options'), 'DENY');
+  assert.equal(page.headers.get('content-security-policy'), "frame-ancestors 'none'");
+  s.stop();
+});
+
+test('a WebSocket without the key learns nothing and is closed, and one that waits gets no news', async () => {
+  const s = await start();
+  const origin = `http://127.0.0.1:${s.port}`;
+  const wrong = await openWs(s.port, origin, 'wrong');
+  const code = await new Promise((resolve) => { wrong.ws.on('close', resolve); });
+  assert.equal(code, 4401);
+  assert.deepEqual(wrong.messages.map((m) => m.type), ['hello']);
+  const silent = new WebSocket(`ws://127.0.0.1:${s.port}/ws`, { headers: { origin } });
+  const heard = [];
+  silent.on('message', (d) => heard.push(JSON.parse(d).type));
+  await until(() => heard.length === 1);
+  s.app.broadcastSessions();
+  const attach = await new Promise((resolve) => { silent.on('close', resolve); silent.send(JSON.stringify({ type: 'attach', id: 'abc' })); });
+  assert.equal(attach, 4401);
+  assert.deepEqual(heard, ['hello']);
+  assert.equal(s.hosts.length, 0);
+  s.stop();
+});
+
+test('a browser is let in by a one-time code, which only the key or the browser foreman opens can get', async () => {
+  const s = await start();
+  const none = { 'x-foreman-key': '' };
+  const redeem = (code) => s.call('POST', '/api/unlock', { headers: none, body: JSON.stringify({ code }) });
+  const { code } = await (await s.call('POST', '/api/code', { body: '{}' })).json();
+  assert.deepEqual(await (await redeem(code)).json(), { key: KEY });
+  assert.equal((await redeem(code)).status, 403);
+  for (const bad of ['x', null, undefined, {}]) assert.equal((await redeem(bad)).status, 403);
+  const res = await s.call('POST', '/api/open', { headers: none, body: '{}' });
+  assert.deepEqual(await res.json(), { ok: true });
+  assert.match(s.opened[0], new RegExp(`^http://127\\.0\\.0\\.1:${s.port}/#unlock=[0-9a-f]{32}$`));
+  assert.equal((await s.call('POST', '/api/open', { headers: none, body: '{}' })).status, 429);
+  s.stop();
+});
+
+test('an address the server signed answers without the key, and no other one does', async () => {
+  const s = await start();
+  const none = { headers: { 'x-foreman-key': '' } };
+  const signed = s.access.sign('/api/schedules/morning/runs/a.log');
+  assert.equal((await s.call('GET', signed, none)).status, 200);
+  assert.equal((await s.call('GET', signed.replace('a.log', 'b.log'), none)).status, 401);
+  assert.equal((await s.call('GET', `${signed}&x=1`, none)).status, 401);
+  assert.equal((await s.call('POST', s.access.sign('/api/quit'), { ...none, body: '{}' })).status, 401);
   s.stop();
 });
