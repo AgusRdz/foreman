@@ -110,7 +110,27 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
     if (s.aiTitle) return s.aiTitle;
     return s.prompt ? `${path.basename(s.cwd)}: ${s.prompt.slice(0, TITLE_PROMPT_MAX)}` : path.basename(s.cwd);
   }
-  const view = (s) => ({ ...s, title: titleOf(s), workspace: workspaceOf(s) });
+  // A session keeps the folder of its account, so it goes on there whatever Settings says since; its name is today's. One
+  // that kept the folder foreman was started with has no name: with accounts to tell apart, it says the folder's.
+  function accountOf(s) {
+    const accounts = getConfig().accounts ?? [];
+    return accounts.find((a) => samePath(a.folder, s.claudeDir))?.name ?? s.account ?? (accounts.length ? path.basename(s.claudeDir) : undefined);
+  }
+  const view = (s) => ({ ...s, title: titleOf(s), workspace: workspaceOf(s), ...(s.claudeDir && { account: accountOf(s) }) });
+
+  function withFolder(options) {
+    if (!options?.account) return options;
+    const account = (getConfig().accounts ?? []).find((a) => a.name === options.account);
+    if (!account) throw fail(400, `unknown account: ${options.account}`);
+    return { ...options, claudeDir: account.folder };
+  }
+
+  // With no accounts in Settings a session runs in the folder foreman was started with, if any. It is kept too: once there
+  // is an account that folder is no longer passed on, and Resume would look for the conversation in ~/.claude.
+  function inheritedFolder() {
+    const dir = env.CLAUDE_CONFIG_DIR;
+    return !getConfig().accounts?.length && dir && path.isAbsolute(dir) ? { claudeDir: dir } : {};
+  }
 
   function patch(id, fields) {
     if (!fields) return false;
@@ -163,7 +183,7 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
     const file = resolveClaude();
     if (!file) throw fail(400, 'claude was not found on PATH');
     const host = await getHost();
-    await host.spawn({ id: session.id, file, args, cwd, env: sessionEnv(env, session.id, port), ...sizeOf(size) });
+    await host.spawn({ id: session.id, file, args, cwd, env: sessionEnv(env, session.id, port, { claudeDir: session.claudeDir, accounts: getConfig().accounts }), ...sizeOf(size) });
   }
 
   async function start({ id = newId(), cwd, prompt, size, extra }) {
@@ -176,7 +196,7 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
     }
     if (extra?.worktree) excludeWorktrees(resolved);
     const text = typeof prompt === 'string' ? prompt.trim().slice(0, PROMPT_MAX) : '';
-    const session = { id, cwd: resolved, ...(text && { prompt: text }), ...extra, state: 'starting', createdAt: new Date(now()).toISOString() };
+    const session = { id, cwd: resolved, ...(text && { prompt: text }), ...inheritedFolder(), ...extra, state: 'starting', createdAt: new Date(now()).toISOString() };
     // Registered before the spawn: claude's first hook can arrive before the spawn is acknowledged.
     registry.put(session);
     try {
@@ -199,7 +219,7 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
   // One checkout holds one working session: an action without a worktree waits until the repo is free. The refusal names
   // the session in the way, and whether a worktree could go around it. For auto-review, one left open after the same work
   // is not in the way: the new session gets a worktree of its own next to it.
-  async function launchPlanned(plan, repo, size, name, options = cleanLaunchOptions(plan.action), auto = false) {
+  async function launchPlanned(plan, repo, size, name, options = withFolder(cleanLaunchOptions(plan.action)), auto = false) {
     const resolved = existingDirectory(plan.action.cwd ?? repo);
     const here = liveIn(resolved);
     const holder = here.find((s) => !s.worktree);
@@ -220,7 +240,7 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
 
     async create({ cwd, prompt, name, worktree, options, cols, rows }) {
       const clean = cleanName(name);
-      const chosen = ownOptions(options);
+      const chosen = withFolder(ownOptions(options));
       const id = newId();
       const own = worktree === true && newWorktree(existingDirectory(cwd), `session-${id.slice(0, 8)}`);
       return start({ id, cwd, prompt, size: { cols, rows }, extra: { ...(clean && { name: clean }), ...(own && { worktree: own }), ...chosen } });
@@ -229,7 +249,7 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
     // With neither an item nor a key only a prompt without placeholders can run; it is stamped like a scheduled launch.
     async launchAction({ action, item, key, repo, name, worktree, options, cols, rows }, { auto } = {}) {
       const clean = cleanName(name);
-      const chosen = ownOptions(options);
+      const chosen = withFolder(ownOptions(options));
       const suffix = item === undefined && key === undefined ? stamp(new Date(now())) : undefined;
       return launchPlanned(launchPlan({ actions: getConfig().actions, action, item, key, suffix, inWorktree: worktree === true }), repo, { cols, rows }, clean, chosen, auto);
     },
@@ -322,12 +342,13 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
       if (!session) throw fail(404, 'unknown session');
       if (isLive(session)) throw fail(409, 'session is still running');
       const host = await getHost();
+      // Asked while the session is still listed: that is how the folder of an account no longer in Settings is known.
+      const open = await running();
       if ((await host.list()).some((p) => p.id === id && !p.alive)) host.kill(id);
       registry.remove(id);
       onChange();
       // What claude kept of each of its conversations goes, but not of one another session is or was in too, nor of one
       // open in another terminal, which may not be listed. With no way to tell what is open, all of it stays.
-      const open = await running();
       if (!open) return;
       const inUse = new Set([...open, ...[...registry.all(), ...outside.values()].flatMap(conversationsOf)]);
       for (const conversation of conversationsOf(session)) if (!inUse.has(conversation)) onDismissed(conversation);

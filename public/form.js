@@ -1,5 +1,5 @@
 import { el } from './dom.js';
-import { EFFORTS, MODELS, OTHER_MODEL, PERMISSION_MODES, clockChoices, modelChoice, otherModelProblem } from './model.js';
+import { EFFORTS, MODELS, OTHER_MODEL, PERMISSION_MODES, accountChoices, clockChoices, modelChoice, otherModelProblem } from './model.js';
 
 // A titled block of a settings page.
 export const panel = (title, hint, ...children) => el('section', { class: 'panel' }, el('h2', {}, title), hint && el('p', { class: 'muted' }, hint), children);
@@ -39,8 +39,9 @@ export function activeHours({ title, always, during, hint }, holder, render) {
 export const select = (options, current, set, props = {}) => el('select', { onchange: (ev) => set(ev.target.value), ...props },
   options.map(([value, label]) => el('option', { value, selected: value === current }, label)));
 
-// The model, effort and permission mode of holder, each empty for claude's own default.
-export function launchOptionFields(holder, changed = () => {}) {
+// The model, effort and permission mode of holder, each empty for claude's own default, and its account when there are any
+// to choose from.
+export function launchOptionFields(holder, changed = () => {}, accounts = []) {
   const set = (name) => (value) => { holder[name] = value; changed(); };
   const choice = (name, values) => select([['', 'Default'], ...values.map((v) => [v, v])], holder[name] ?? '', set(name));
   const shown = modelChoice(holder.model);
@@ -59,5 +60,6 @@ export function launchOptionFields(holder, changed = () => {}) {
   return el('div', { class: 'row' },
     field('Model', [model, other]),
     field('Effort', choice('effort', EFFORTS)),
-    field('Permission mode', choice('permissionMode', PERMISSION_MODES)));
+    field('Permission mode', choice('permissionMode', PERMISSION_MODES)),
+    (accounts.length > 0 || holder.account) && field('Account', select(accountChoices(accounts, holder.account), holder.account ?? '', set('account'))));
 }

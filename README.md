@@ -35,6 +35,7 @@ foreman runs on your machine only, on `127.0.0.1`, under your own `claude`, `gh`
 - **Actions, schedules and auto-review.** Named prompts that start a session, on demand or on a cron schedule, and
   reviews that start by themselves when a pull request is ready, each with the model, effort and permission mode you
   choose.
+- **Work and personal apart.** A session or an action can run with another Claude account, next to those of the first.
 - **Worktrees** for sessions that need a checkout of their own, removed from Settings when nothing in them would be
   lost, and a **Changes** tab with what each session did.
 - **The images you paste** as thumbnails beside a session's tabs, larger when you point at one or at an `[Image #N]` in

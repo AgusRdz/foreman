@@ -17,7 +17,9 @@ The sidebar lists every session. A card shows:
   test runs, subagents and the last skill. A dot after the name means there is something new.
 
 With sessions of more than one kind, chips above the list filter by how a session was started: plain, by one of your
-[actions](Actions.md), or outside foreman. Live
+[actions](Actions.md), or outside foreman. When they run with more than one
+[Claude account](Launching-sessions.md#another-claude-account), another row filters by account; those started outside
+foreman are only under **All accounts**. The `Alt` numbers count what is listed. Live
 sessions come first, in the order they were opened, so a session keeps its place and its `Alt` number. Ended ones follow
 under **Ended**, until you dismiss them. Settings, Sessions can remove one that ended cleanly, with `exit` or **Kill**, at
 once or some minutes later; one that failed by itself stays, so you can read why. **Restart** never removes it.

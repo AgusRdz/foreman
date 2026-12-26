@@ -283,11 +283,35 @@ export function clockChoices(saved, locale = []) {
 export const otherModelProblem = (choice, name) => (choice === OTHER_MODEL && !name.trim() ? 'Enter the model name, or choose Default' : '');
 
 // What a launch starts from: the options of its action, or the defaults, which are empty.
-export const launchOptions = (action) => ({ model: action?.model ?? '', effort: action?.effort ?? '', permissionMode: action?.permissionMode ?? '' });
+export const launchOptions = (action) => ({ model: action?.model ?? '', effort: action?.effort ?? '', permissionMode: action?.permissionMode ?? '', account: action?.account ?? '' });
+
+// The account a session runs with, said only when there is more than one to tell apart. One started outside foreman does
+// not say which it has.
+export const accountLabel = (s, accounts = []) => s.account ?? (accounts.length && !s.external ? 'Default' : null);
+
+// The accounts the listed sessions run with, to show those of one alone; null is all of them. With a single account there
+// is nothing to choose, so none.
+export function accountFilters(sessions, accounts = []) {
+  const counts = new Map();
+  for (const label of sessions.map((s) => accountLabel(s, accounts)).filter(Boolean)) counts.set(label, (counts.get(label) ?? 0) + 1);
+  if (counts.size < 2) return [];
+  const order = ['Default', ...accounts.map((a) => a.name)].filter((name) => counts.has(name));
+  const names = [...order, ...[...counts.keys()].filter((name) => !order.includes(name))];
+  return [{ id: null, label: 'All accounts', count: sessions.length }, ...names.map((name) => ({ id: name, label: name, count: counts.get(name) }))];
+}
+
+export const filterByAccount = (sessions, account, accounts) => (account === null ? sessions : sessions.filter((s) => accountLabel(s, accounts) === account));
+
+// The accounts to choose from; one an action still names after it left Settings stays in sight.
+export const accountChoices = (accounts, chosen) => {
+  const names = accounts.map((a) => a.name.trim()).filter(Boolean);
+  return [['', 'Default'], ...names.map((n) => [n, n]), ...(chosen && !names.includes(chosen) ? [[chosen, `${chosen} (not in Settings)`]] : [])];
+};
 
 // An action that needs no number takes the time of the launch where a number would have named its worktree.
-export function commandPreview(action, key, worktree = false, options = launchOptions(action)) {
-  const parts = ['claude', '--session-id', '<id>'];
+export function commandPreview(action, key, worktree = false, options = launchOptions(action), accounts = []) {
+  const folder = accounts.find((a) => a.name === options.account)?.folder;
+  const parts = [...(folder ? [`CLAUDE_CONFIG_DIR=${folder}`] : []), 'claude', '--session-id', '<id>'];
   const flags = [['--model', options.model.trim()], ['--effort', options.effort], ['--permission-mode', options.permissionMode]]
     .filter(([, value]) => value).map(([name, value]) => `${name}=${value}`);
   if (action) {

@@ -8,6 +8,7 @@ hand while foreman runs; a value foreman cannot use is refused with the reason.
 | Key | Default | Value |
 | - | - | - |
 | `roots` | `[]` | folders with your clones |
+| `accounts` | `[]` | other [Claude accounts](Launching-sessions.md#another-claude-account): `{ name, folder }` |
 | `actions` | `[]` | [actions](Actions.md) |
 | `inbox.github.enabled`, `inbox.gitlab.enabled` | `false` | the [Inbox](Inbox.md) lists |
 | `inbox.gitlab.host` | none | a self-hosted GitLab, such as `git.example.org` |

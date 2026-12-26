@@ -1,6 +1,6 @@
 // foreman doctor: read-only checklist of what foreman needs. Exits 1 when a required check fails.
-import os from 'node:os';
 import path from 'node:path';
+import { defaultClaudeDir, settingsFileOf } from '../accounts.js';
 import { failed, formatChecklist } from '../doctor.js';
 import { foremanHome, serverPort } from '../paths.js';
 import { hookSignature, isBinary } from '../runtime.js';
@@ -16,7 +16,7 @@ export async function run() {
     resolve: resolveExecutable,
     nodeVersion: process.versions.node,
     port: serverPort(),
-    settingsFile: path.join(os.homedir(), '.claude', 'settings.json'),
+    settingsFile: settingsFileOf(defaultClaudeDir()),
     hookScript: hookSignature,
     binary: isBinary,
     getConfig: () => createConfigStore(path.join(home, 'config.json')).read().config,
