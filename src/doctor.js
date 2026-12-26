@@ -11,12 +11,12 @@ function cliCheck(id, label, tool, facts, wanted, product) {
 // How one of foreman's commands is run: by the executable of a release, or as an npm script of a checkout.
 const commandOf = (binary, name) => (binary ? `foreman ${name}` : `npm run ${name}`);
 
-function hooksCheck({ missing = [], elsewhere = [], error }, binary) {
+function hooksCheck({ name, file, missing = [], elsewhere = [], error }, binary) {
   const problems = [];
   if (error) problems.push(error);
   if (missing.length) problems.push(`missing: ${missing.join(', ')}`);
   if (elsewhere.length) problems.push(`pointing at another copy of foreman: ${elsewhere.join(', ')}`);
-  return check('hooks', 'foreman hooks in ~/.claude/settings.json', problems.length === 0, {
+  return check(name ? `hooks:${name}` : 'hooks', name ? `foreman hooks of the account ${name}, in ${file}` : 'foreman hooks in ~/.claude/settings.json', problems.length === 0, {
     detail: problems.join('; ') || 'installed', hint: `Run \`${commandOf(binary, 'install-hooks')}\``,
   });
 }
@@ -37,6 +37,7 @@ export function evaluate(facts) {
     cliCheck('gh', 'GitHub CLI (gh)', 'gh', facts.gh, facts.inbox.github, 'the GitHub CLI'),
     cliCheck('glab', 'GitLab CLI (glab)', 'glab', facts.glab, facts.inbox.gitlab, 'the GitLab CLI'),
     hooksCheck(facts.hooks, facts.binary),
+    ...(facts.accounts ?? []).map((account) => hooksCheck(account, facts.binary)),
     check('port', `Port ${port.number}`, port.state !== 'busy', { detail: PORT_DETAIL[port.state], hint: 'Stop the other program, or set FOREMAN_PORT or "port" in ~/.foreman/config.json' }),
   ];
 }

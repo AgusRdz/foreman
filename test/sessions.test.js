@@ -14,7 +14,7 @@ const ACTIONS = [
 ];
 const ITEM = { key: '42', url: 'https://example.com/octo/widgets/pull/42', repo: 'octo/widgets', title: 'T' };
 
-function setup({ onWaiting, running, showExternalSessions = true, claude = '/bin/claude', ptys = [], actions = ACTIONS, dismissEnded = null, exitWait, onDismissed } = {}) {
+function setup({ onWaiting, running, showExternalSessions = true, claude = '/bin/claude', ptys = [], actions = ACTIONS, dismissEnded = null, exitWait, onDismissed, accounts, env = { PATH: 'x' } } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'foreman-sess-'));
   const calls = [];
   const host = {
@@ -28,9 +28,9 @@ function setup({ onWaiting, running, showExternalSessions = true, claude = '/bin
   const manager = createSessionManager({
     registry: createRegistry(path.join(dir, 'sessions.json')),
     getHost: async () => host,
-    getConfig: () => ({ actions, showExternalSessions, dismissEnded }),
+    getConfig: () => ({ actions, showExternalSessions, dismissEnded, accounts }),
     port: 7430,
-    env: { PATH: 'x' },
+    env,
     resolveClaude: () => claude,
     newId: () => `id-${++n}`,
     now: () => now,
@@ -917,4 +917,59 @@ test('auto-review runs again beside a review left open, in a worktree of its own
   assert.ok(calls.at(-1)[1].args.includes('--worktree=review-42-2'));
   await assert.rejects(again(beside), { status: 409 }, 'the second one is still starting');
   assert.equal(manager.list().length, 2);
+});
+
+test('a session runs in the folder of the account chosen for it, or of its action, and the default one sets none', async () => {
+  const accounts = [{ name: 'Work', folder: '/h/.claude-work' }];
+  const actions = [{ id: 'digest', label: 'Digest', prompt: 'Sum up', appliesTo: [], isolated: false, account: 'Work' }];
+  const { dir, manager, calls } = setup({ accounts, actions });
+  const folder = () => calls.at(-1)[1].env.CLAUDE_CONFIG_DIR;
+  const own = await manager.create({ cwd: dir, options: { account: 'Work' } });
+  assert.deepEqual([own.account, folder()], ['Work', '/h/.claude-work']);
+  const plain = await manager.create({ cwd: dir });
+  assert.deepEqual([plain.account, folder()], [undefined, undefined]);
+  const count = calls.length;
+  await assert.rejects(manager.create({ cwd: dir, options: { account: 'Nobody' } }), { status: 400, message: /unknown account: Nobody/ });
+  assert.equal(calls.length, count);
+  for (const { id } of [own, plain]) manager.exited(id, 0);
+  const scheduled = await manager.launchScheduled({ action: 'digest', repo: dir });
+  assert.deepEqual([scheduled.account, folder()], ['Work', '/h/.claude-work']);
+  manager.exited(scheduled.id, 0);
+  await manager.launchAction({ action: 'digest', repo: dir, options: { account: '' } });
+  assert.equal(folder(), undefined, 'a launch that chose the default one overrides its action');
+});
+
+test('a session resumes in the folder of its account after the account is renamed, moved or removed', async () => {
+  const accounts = [{ name: 'Work', folder: '/h/.claude-work' }];
+  const { dir, manager, calls } = setup({ accounts });
+  const { id } = await manager.create({ cwd: dir, options: { account: 'Work' } });
+  const resumed = async () => {
+    manager.exited(id, 0);
+    const { account } = await manager.resume(id);
+    return [account, calls.at(-1)[1].env.CLAUDE_CONFIG_DIR];
+  };
+  accounts[0] = { name: 'Job', folder: '/h/.claude-work' };
+  assert.deepEqual(await resumed(), ['Job', '/h/.claude-work']);
+  accounts[0] = { name: 'Work', folder: '/h/.claude-other' };
+  assert.deepEqual(await resumed(), ['Work', '/h/.claude-work']);
+  accounts.length = 0;
+  assert.deepEqual(await resumed(), ['Work', '/h/.claude-work']);
+});
+
+test('foreman started from a session of another account still runs the default one in its own folder', async () => {
+  const { dir, manager, calls } = setup({ accounts: [{ name: 'Work', folder: '/h/.claude-work' }], env: { PATH: 'x', CLAUDE_CONFIG_DIR: '/h/.claude-work' } });
+  const { id } = await manager.create({ cwd: dir });
+  assert.equal('CLAUDE_CONFIG_DIR' in calls.at(-1)[1].env, false);
+  manager.exited(id, 0);
+  await manager.resume(id);
+  assert.equal('CLAUDE_CONFIG_DIR' in calls.at(-1)[1].env, false);
+});
+
+test('what is open is asked while a dismissed session is still listed, since its account may be in no other place', async () => {
+  const seen = [];
+  const made = setup({ accounts: [{ name: 'Work', folder: '/h/.claude-work' }], running: async () => { seen.push(made.manager.list().map((s) => s.claudeDir)); return new Set(); } });
+  const { id } = await made.manager.create({ cwd: made.dir, options: { account: 'Work' } });
+  made.manager.exited(id, 0);
+  await made.manager.dismiss(id);
+  assert.deepEqual(seen, [['/h/.claude-work']]);
 });

@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import http from 'node:http';
+import { settingsFileOf } from '../accounts.js';
 import { evaluate } from '../doctor.js';
 import { HOOK_EVENTS, hookStatus } from '../hook-settings.js';
 
@@ -43,6 +44,13 @@ export function hooksFacts(settingsFile, hookScript) {
   }
 }
 
+// The hooks of every account as one answer, for the header: an event missing in any of them is missing.
+export function allHooksFacts(settingsFiles, hookScript) {
+  const all = settingsFiles.map((file) => hooksFacts(file, hookScript));
+  const union = (name) => HOOK_EVENTS.filter((event) => all.some((f) => f[name]?.includes(event)));
+  return all.find((f) => f.error) ?? { missing: union('missing'), elsewhere: union('elsewhere'), events: HOOK_EVENTS.length };
+}
+
 // Reads the machine, read-only, and hands the checklist back. Nothing a CLI prints is kept: only whether it ran.
 export function createDoctor({ run, resolve, nodeVersion, port, settingsFile, hookScript, getConfig, probePort: probe = probePort, self = false, binary = false, autostart = async () => null }) {
   async function cli(name, args) {
@@ -56,7 +64,7 @@ export function createDoctor({ run, resolve, nodeVersion, port, settingsFile, ho
 
   return {
     async check() {
-      const { inbox } = getConfig();
+      const { inbox, accounts = [] } = getConfig();
       const [claude, gh, glab, portState] = await Promise.all([
         cli('claude', ['--version']), cli('gh', ['auth', 'status']), cli('glab', ['auth', 'status']), self ? 'foreman' : probe(port),
       ]);
@@ -68,6 +76,7 @@ export function createDoctor({ run, resolve, nodeVersion, port, settingsFile, ho
         glab: { found: glab !== null, authenticated: typeof glab === 'string' },
         inbox: { github: inbox.github.enabled, gitlab: inbox.gitlab.enabled },
         hooks: hooksFacts(settingsFile, hookScript),
+        accounts: accounts.map(({ name, folder }) => ({ name, file: settingsFileOf(folder), ...hooksFacts(settingsFileOf(folder), hookScript) })),
         port: { number: port, state: portState },
       });
       return { checks, binary, autostart: await autostart() };

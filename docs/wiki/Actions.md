@@ -32,6 +32,8 @@ the editor your system gives text files. A skill of a plugin or of the repositor
 - **Folder**: the action always opens there, also from the Inbox (even with no local clone) and from schedules.
 - **Model**, **Effort** and **Permission mode**: how `claude` starts, wherever the action starts: Inbox, New session,
   schedules and auto-review. Default leaves each to Claude Code.
+- **Account**, when Settings has any: the [Claude account](Launching-sessions.md#another-claude-account) it runs with,
+  `account` in `config.json`.
 
 | Option | In `config.json` | Flag | Values |
 | - | - | - | - |

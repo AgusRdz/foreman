@@ -5,7 +5,7 @@ import {
   actionsFor, autoReviewLine, cardTitle, isDone, shownState, clonesUnder, commandPreview, contextLine, contextPercent, filterRepos, filterSessions, inboxView, itemKey,
   keyOnlyActions, kindOf, lastActivityAt, launchBlocker, launchKinds, needsKey, nextWaiting, plainActions, branchLine, diffLineKind, rankItems, reviewTags, soundEvent, contextTone, hasNews, isStale, sinceLooked, stateLabel, cronWords, repoName, reviewActions, sessionFor, splitSessions,
   stateCounts, syncLabel, tokenDetail, usageLeft, groupByWorkspace, groupState, sessionsHere, holdsCheckout, worktreeLoss,
-  EFFORTS, MODELS, OTHER_MODEL, PERMISSION_MODES, clockChoices, launchOptions, modelChoice, otherModelProblem,
+  EFFORTS, MODELS, OTHER_MODEL, PERMISSION_MODES, accountChoices, accountFilters, accountLabel, filterByAccount, clockChoices, launchOptions, modelChoice, otherModelProblem,
 } from '../public/model.js';
 import { EFFORTS as SERVER_EFFORTS, PERMISSION_MODES as SERVER_MODES, cleanLaunchOptions, newSessionArgs } from '../src/server/launch.js';
 
@@ -239,8 +239,8 @@ test('the preview names the same worktree and prompt the server will launch with
 
 test('the preview shows the options as the flags the server will pass, those of the action unless the launch has its own', () => {
   const action = { id: 'fix', label: 'Fix', prompt: 'Fix', appliesTo: [], isolated: false, model: 'opus', effort: 'low', permissionMode: 'plan' };
-  assert.deepEqual(launchOptions(action), { model: 'opus', effort: 'low', permissionMode: 'plan' });
-  assert.deepEqual(launchOptions(null), { model: '', effort: '', permissionMode: '' });
+  assert.deepEqual(launchOptions(action), { model: 'opus', effort: 'low', permissionMode: 'plan', account: '' });
+  assert.deepEqual(launchOptions(null), { model: '', effort: '', permissionMode: '', account: '' });
   const args = newSessionArgs('<id>', '', undefined, cleanLaunchOptions(action));
   assert.equal(commandPreview(action, ''), `claude ${args.join(' ')} "Fix"`);
   assert.equal(commandPreview(action, '', false, launchOptions(null)), 'claude --session-id <id> "Fix"');
@@ -449,4 +449,31 @@ test('the hours to choose from are every half hour, and a saved time between the
   assert.deepEqual([all[0], all[1], all.at(-1)], [['00:00', '00:00'], ['00:30', '00:30'], ['23:30', '23:30']]);
   assert.deepEqual(clockChoices('18:10', 'en-GB').slice(36, 39).map(([time]) => time), ['18:00', '18:10', '18:30']);
   assert.match(clockChoices('18:00', 'en-US')[36][1], /^06:00\sPM$/);
+});
+
+test('the accounts to choose from start with the default one, and keep one an action names that left Settings', () => {
+  const accounts = [{ name: 'Work', folder: '/h/.claude-work' }, { name: ' ', folder: '' }];
+  assert.deepEqual(accountChoices(accounts, 'Work'), [['', 'Default'], ['Work', 'Work']]);
+  assert.deepEqual(accountChoices([], 'Old'), [['', 'Default'], ['Old', 'Old (not in Settings)']]);
+  const options = { ...launchOptions(null), account: 'Work' };
+  assert.equal(commandPreview(null, '', false, options, accounts), 'CLAUDE_CONFIG_DIR=/h/.claude-work claude --session-id <id>');
+});
+
+test('with accounts in Settings every session of foreman says its own, and with none nothing shows', () => {
+  const accounts = [{ name: 'Work', folder: '/h/.claude-work' }];
+  assert.equal(accountLabel({ account: 'Work' }, accounts), 'Work');
+  assert.equal(accountLabel({}, accounts), 'Default');
+  assert.equal(accountLabel({ external: true }, accounts), null, 'one started outside does not say');
+  assert.equal(accountLabel({}, []), null);
+  assert.equal(accountLabel({ account: 'Work' }, []), 'Work', 'one whose account left Settings still says it');
+});
+
+test('the list narrows to the sessions of one account, offered only when they run with more than one', () => {
+  const accounts = [{ name: 'Work', folder: '/h/.claude-work' }, { name: 'Unused', folder: '/h/.claude-x' }];
+  const own = { id: 'a' }, work = { id: 'b', account: 'Work' }, old = { id: 'c', account: 'Old' }, outside = { id: 'd', external: true };
+  assert.deepEqual(accountFilters([old, work, own, outside], accounts).map((a) => [a.id, a.label, a.count]), [[null, 'All accounts', 4], ['Default', 'Default', 1], ['Work', 'Work', 1], ['Old', 'Old', 1]]);
+  assert.deepEqual(accountFilters([own, outside], accounts), []);
+  assert.deepEqual(accountFilters([own], []), []);
+  const ids = (account) => filterByAccount([own, work, outside], account, accounts).map((s) => s.id);
+  assert.deepEqual([ids(null), ids('Default'), ids('Work')], [['a', 'b', 'd'], ['a'], ['b']]);
 });

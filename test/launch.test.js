@@ -66,3 +66,12 @@ test('a launch option claude would misread, or that skips every permission, is r
   for (const effort of ['ultra', 1, ['low']]) bad({ effort }, /^at\.effort/);
   for (const permissionMode of ['bypassPermissions', 'default', ['plan']]) bad({ permissionMode }, /^at\.permissionMode/);
 });
+
+test('an account travels with the options, adds no flag, and reaches claude as the folder of its configuration', () => {
+  assert.deepEqual(cleanLaunchOptions({ account: ' Work ' }), { account: 'Work' });
+  assert.deepEqual(cleanLaunchOptions({ account: '' }), {});
+  for (const account of [7, 'x'.repeat(41)]) assert.throws(() => cleanLaunchOptions({ account }, 'at.'), (err) => err.status === 400 && /^at\.account/.test(err.message));
+  assert.deepEqual(newSessionArgs('id', '', undefined, { account: 'Work', claudeDir: '/h/.claude-work' }), ['--session-id', 'id']);
+  assert.equal(sessionEnv({ PATH: 'x' }, id, 7430, { claudeDir: '/h/.claude-work' }).CLAUDE_CONFIG_DIR, '/h/.claude-work');
+  assert.equal('CLAUDE_CONFIG_DIR' in sessionEnv({ PATH: 'x' }, id, 7430), false, 'the default account leaves it unset');
+});

@@ -14,6 +14,16 @@ test('the runner returns stdout from a resolved executable, without a shell', as
   assert.equal(await run('tool', ['-e', 'process.stdout.write(process.argv[1])', '$(echo shell) & more']), '$(echo shell) & more');
 });
 
+test('the runner takes the environment as it is on each run', async () => {
+  let env = { ...process.env, CLAUDE_CONFIG_DIR: '/h/.claude-work' };
+  const run = createRunner({ resolve: () => node, timeoutMs: 5000, env: () => env });
+  const folder = () => run('tool', ['-e', 'process.stdout.write(String(process.env.CLAUDE_CONFIG_DIR))']);
+  assert.equal(await folder(), '/h/.claude-work');
+  const { CLAUDE_CONFIG_DIR, ...rest } = env;
+  env = rest;
+  assert.equal(await folder(), 'undefined');
+});
+
 test('a missing executable, a failing one and a slow one each become a readable error', async () => {
   await assert.rejects(createRunner({ resolve: () => null })('gh', []), { message: 'gh was not found on PATH' });
   const failing = createRunner({ resolve: () => node, timeoutMs: 5000 });

@@ -1,6 +1,6 @@
 import { deferWhilePressed, el } from './dom.js';
 import { ageLabel } from './keys.js';
-import { cardTitle, contextLine, contextTone, isLive, shownState, stateLabel, tokenDetail } from './model.js';
+import { accountLabel, cardTitle, contextLine, contextTone, isLive, shownState, stateLabel, tokenDetail } from './model.js';
 
 // The header card above the terminal. While the name is being edited a redraw would throw the typing away, so redraws
 // wait until the edit ends.
@@ -38,7 +38,8 @@ export function createDetail(root, { onRename, onRestart, onKill, onDismiss, onP
   const redraw = deferWhilePressed(root, () => { if (last && !editing) draw(); });
 
   function draw() {
-    const { session: s, actions, tokens, since } = last;
+    const { session: s, actions, accounts, tokens, since } = last;
+    const account = accountLabel(s, accounts);
     const live = isLive(s);
     const t = live ? tokens[s.id] : undefined;
     const name = cardTitle(s, actions);
@@ -81,6 +82,7 @@ export function createDetail(root, { onRename, onRestart, onKill, onDismiss, onP
           : buttons),
       ...[
         el('p', { class: 'sub mono' }, s.actualCwd ?? s.cwd),
+        account && el('p', { class: 'sub plain' }, `Claude account: ${account}`),
         s.external && el('p', { class: 'sub plain' }, 'Started outside foreman: its terminal is the one where you opened it.'),
         t && el('p', { class: `sub ${contextTone(t)}`, title: tokenDetail(t) }, contextLine(t)),
         el('p', { class: 'sub plain', title: since.title }, since.text),
@@ -92,12 +94,12 @@ export function createDetail(root, { onRename, onRestart, onKill, onDismiss, onP
 
   return {
     commands,
-    render(session, actions, tokens, since) {
+    render(session, actions, tokens, since, accounts) {
       if (last?.session.id !== session.id) {
         editing = null;
         confirming = null;
       }
-      last = { session, actions, tokens, since };
+      last = { session, actions, accounts, tokens, since };
       if (!editing) redraw();
     },
   };

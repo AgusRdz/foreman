@@ -1,9 +1,9 @@
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { accountEnv, defaultClaudeDir, processDirs, settingsFileOf } from '../accounts.js';
 import { autostartState } from '../autostart.js';
-import { hookCommand, installHooksFile } from '../hook-settings.js';
+import { hookCommand, installHooksFiles } from '../hook-settings.js';
 import { ensureToken, foremanHome, hostPipe, serverPort } from '../paths.js';
 import { hookEntry, hookSignature, isBinary, packageManager, publicDir, vendor, version } from '../runtime.js';
 import { createUpdateWatch } from './updates.js';
@@ -13,7 +13,7 @@ import { createChanges } from './changes.js';
 import { createClaudeImages } from './claude-images.js';
 import { isAlive, runningFolders, runningSessions } from './claude-processes.js';
 import { createConfigStore } from './config.js';
-import { createDoctor, hooksFacts } from './doctor.js';
+import { allHooksFacts, createDoctor } from './doctor.js';
 import { createFavorites } from './favorites.js';
 import { createHostLink } from './host-link.js';
 import { createRunner } from './inbox/exec.js';
@@ -74,7 +74,7 @@ const notifier = createNotifier({
   port, isOn: () => currentConfig().notifications.system,
   mac: process.platform === 'darwin' ? createMacNotifier({ home, icon: path.join(publicDir, 'icon-512.png'), origin: `http://127.0.0.1:${port}/` }) : null,
 });
-const processesDir = path.join(os.homedir(), '.claude', 'sessions');
+const claudeProcesses = () => processDirs({ accounts: currentConfig().accounts, sessions: manager.list() });
 const manager = createSessionManager({
   registry: createRegistry(path.join(home, 'sessions.json')),
   getHost: () => link.get(),
@@ -90,14 +90,15 @@ const manager = createSessionManager({
     if (currentConfig().notifications.system && app?.notifyInPage(session)) return;
     notifier.waiting(session);
   },
-  running: () => runningSessions(processesDir),
+  running: () => runningSessions(claudeProcesses()),
   onDismissed: (conversation) => { if (currentConfig().cleanup.sessionTemp) claudeImages.removeConversation(conversation); },
 });
 const claudeImages = createClaudeImages({ getSessions: () => manager.list() });
 const changes = createChanges({ getSessions: () => manager.list() });
-const worktrees = createWorktreeCleanup({ getRepos: () => repos.list(), getSessions: () => manager.list(), running: () => runningFolders(processesDir), isAlive, getConfig: currentConfig });
+const worktrees = createWorktreeCleanup({ getRepos: () => repos.list(), getSessions: () => manager.list(), running: () => runningFolders(claudeProcesses()), isAlive, getConfig: currentConfig });
 const tokens = createTokenMeter({ getSessions: () => manager.list(), onTitles: (id, titles) => manager.adoptTitles(id, titles) });
-const settingsFile = path.join(os.homedir(), '.claude', 'settings.json');
+const settingsFile = settingsFileOf(defaultClaudeDir());
+const settingsFiles = () => [settingsFile, ...currentConfig().accounts.map((a) => settingsFileOf(a.folder))];
 const doctor = createDoctor({
   run: createRunner({ batchViaShell: true, timeoutMs: 15_000 }),
   resolve: resolveExecutable,
@@ -110,7 +111,8 @@ const doctor = createDoctor({
   self: true,
   autostart: autostartState,
 });
-const usage = createUsageReader({ run: createRunner({ batchViaShell: true }), now: Date.now });
+// The usage is that of the default account.
+const usage = createUsageReader({ run: createRunner({ batchViaShell: true, env: () => accountEnv(process.env, { accounts: currentConfig().accounts }) }), now: Date.now });
 const scheduler = createScheduler({
   getConfig: currentConfig,
   launch: (request) => manager.launchScheduled(request),
@@ -139,7 +141,7 @@ const link = createHostLink({
 });
 const updates = createUpdateWatch({ current: version, binary: isBinary, manager: packageManager, exe: process.execPath, home, enabled: () => currentConfig().updates.check });
 updates.start();
-app = createApp({ manager, changes, worktrees, worktreeInclude: createWorktreeInclude({ getRepos: () => repos.list(), getSessions: () => manager.list() }), skills: createSkills({ dir: path.join(os.homedir(), '.claude', 'skills') }), images: claudeImages, favorites: createFavorites(path.join(home, 'favorite-repos.json')), configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks: () => hooksFacts(settingsFile, hookSignature), installHooks: () => installHooksFile(settingsFile, hookCommand(hookEntry)), openHost: link.open, publicDir, vendor, home, updates, onQuit: () => shutdown() });
+app = createApp({ manager, changes, worktrees, worktreeInclude: createWorktreeInclude({ getRepos: () => repos.list(), getSessions: () => manager.list() }), skills: createSkills({ dir: path.join(defaultClaudeDir(), 'skills') }), images: claudeImages, favorites: createFavorites(path.join(home, 'favorite-repos.json')), configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks: () => allHooksFacts(settingsFiles(), hookSignature), installHooks: () => installHooksFiles(settingsFiles(), hookCommand(hookEntry)), openHost: link.open, publicDir, vendor, home, updates, onQuit: () => shutdown() });
 
 // A foreman already on the port is not a failure: autostart restarts a server that fails, and would keep trying.
 app.server.on('error', async (err) => {

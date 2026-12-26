@@ -89,3 +89,16 @@ export function installHooksFile(file, command) {
   fs.renameSync(tmp, file);
   return { changed: true };
 }
+
+// One file that fails does not keep the others from getting theirs; what failed is said at the end, all of it.
+export function installHooksFiles(files, command) {
+  const problems = [];
+  for (const file of files) {
+    try {
+      installHooksFile(file, command);
+    } catch (err) {
+      problems.push(err.message.includes(file) ? err.message : `${file}: ${err.message}`);
+    }
+  }
+  if (problems.length) throw new Error(problems.join('; '));
+}
