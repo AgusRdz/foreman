@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { gridOf, nextDeskName, normalizeDesks, withoutEmptied } from '../public/desk.js';
+import { closeQuestion, gridOf, nextDeskName, normalizeDesks, withoutEmptied } from '../public/desk.js';
 
 test('what a browser kept is made whole: one desktop at least, named, sixteen sessions each at most, and a current one', () => {
   assert.deepEqual(normalizeDesks(null), { desks: [{ id: 'd1', name: 'Desktop 1', ids: [] }], current: 'd1' });
@@ -46,4 +46,10 @@ test('a desktop whose last session was dismissed closes, one created empty stays
   assert.deepEqual(withoutEmptied(desks, new Set(['s2', 's3'])).map((d) => [d.id, d.ids]), [['b', ['s2', 's3']], ['c', []]]);
   assert.deepEqual(withoutEmptied(desks, new Set(['s1', 's3'])).map((d) => [d.id, d.ids]), [['a', ['s1']], ['b', ['s3']], ['c', []]]);
   assert.deepEqual(withoutEmptied(desks.slice(0, 2), new Set()), [{ id: 'a', name: 'One', ids: [] }]);
+});
+
+test('closing a desktop asks first when it shows sessions, says they go on, and an empty one closes at once', () => {
+  assert.equal(closeQuestion('Desktop 2', 0), null);
+  assert.deepEqual(closeQuestion('Reviews', 1), { title: 'Close Reviews?', text: 'Its session goes on, in the list. Only this layout is lost.' });
+  assert.match(closeQuestion('Reviews', 3).text, /^Its 3 sessions go on/);
 });
