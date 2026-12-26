@@ -98,7 +98,7 @@ function lastConversation(s) {
   return fs.existsSync(transcriptOf(s, s.conversation)) ? s.conversation : s.id;
 }
 
-const withoutEnd = ({ endedAt, exitCode, waitingSince, parked, background, stopped, killed, cutShort, conversation, ...rest }) => rest;
+const withoutEnd = ({ endedAt, exitCode, waitingSince, parked, background, stopped, killed, cutShort, conversation, inner, ...rest }) => rest;
 
 export function createSessionManager({ registry, getHost, getConfig, port, env, resolveClaude, newId, now, onChange, onWaiting = () => {}, running = async () => null, exitWait = EXIT_WAIT_MS, onDismissed = () => {} }) {
   // Sessions started outside foreman, known only by their hooks and only while they live.
