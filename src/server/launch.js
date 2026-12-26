@@ -35,5 +35,12 @@ export function withoutApiKeys(base) {
   return rest;
 }
 
+// The terminal foreman was started from is not the one its sessions run in. Told it is Apple's Terminal, claude asks that
+// app for its settings before it notifies, and macOS asks whether "node" may control Terminal.
+function withoutTerminal(base) {
+  const { TERM_PROGRAM, TERM_PROGRAM_VERSION, ...rest } = base;
+  return rest;
+}
+
 // Claude is not told to draw images: forced, it picks kitty's unicode placeholders, which the page's terminal cannot draw.
-export const sessionEnv = (base, id, port) => ({ ...withoutApiKeys(base), FOREMAN_SESSION: id, FOREMAN_PORT: String(port) });
+export const sessionEnv = (base, id, port) => ({ ...withoutTerminal(withoutApiKeys(base)), FOREMAN_SESSION: id, FOREMAN_PORT: String(port) });

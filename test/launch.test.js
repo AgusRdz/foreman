@@ -33,6 +33,11 @@ test('API keys never reach a session, so it uses the plan claude is logged in to
   assert.deepEqual(env, { PATH: 'x', FOREMAN_SESSION: id, FOREMAN_PORT: '7430' });
 });
 
+test('a session is not told it runs in the terminal foreman was started from, and keeps what that one says of colors', () => {
+  const env = sessionEnv({ PATH: 'x', COLORTERM: 'truecolor', TERM_PROGRAM: 'Apple_Terminal', TERM_PROGRAM_VERSION: '470.2' }, id, 7430);
+  assert.deepEqual(env, { PATH: 'x', COLORTERM: 'truecolor', FOREMAN_SESSION: id, FOREMAN_PORT: '7430' });
+});
+
 test('a worktree goes in as one --worktree=name argument ahead of the prompt', () => {
   assert.deepEqual(newSessionArgs('id', 'do it', 'review-42'), ['--session-id', 'id', '--worktree=review-42', 'do it']);
   assert.deepEqual(newSessionArgs('id', '', 'review-42'), ['--session-id', 'id', '--worktree=review-42']);
