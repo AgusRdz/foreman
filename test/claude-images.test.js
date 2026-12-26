@@ -17,8 +17,9 @@ function setup() {
   const outside = fs.mkdtempSync(path.join(os.homedir(), '.foreman-img-test-'));
   fs.mkdirSync(path.join(outside, ID, 'images'), { recursive: true });
   fs.writeFileSync(path.join(outside, ID, 'images', '1.png'), 'x');
-  const store = createClaudeImages({ getSessionIds: () => [ID], roots: [temp], maxBytes: 1000 });
-  return { temp, images, outside, store, link: (file) => pathToFileURL(file).href };
+  const sessions = [{ id: ID }];
+  const store = createClaudeImages({ getSessions: () => sessions, roots: [temp], maxBytes: 1000 });
+  return { temp, images, outside, sessions, store, link: (file) => pathToFileURL(file).href };
 }
 
 test('an image in the images folder of a known session, inside a temp folder, is handed over with its type', () => {
@@ -62,10 +63,26 @@ test('a dismissed session\'s temp folders go, and nothing beside them', () => {
   const { temp, images, store, outside } = setup();
   const other = path.join(temp, 'claude-501', '-Users-me-dev-app', 'other-session-id', 'images');
   fs.mkdirSync(other, { recursive: true });
-  assert.equal(store.removeSession(ID), 1);
+  assert.equal(store.removeConversation(ID), 1);
   assert.equal(fs.existsSync(path.dirname(images)), false);
   assert.ok(fs.existsSync(other));
-  assert.equal(store.removeSession('../..'), 0);
+  assert.equal(store.removeConversation('../..'), 0);
   assert.ok(fs.existsSync(path.join(outside, ID)), 'a folder outside the temp roots stays');
+  fs.rmSync(outside, { recursive: true });
+});
+
+test('after a /clear a session lists the images of the conversation it is in, and hands over those of every one it was in', () => {
+  const { temp, images, outside, sessions, store, link } = setup();
+  const imagesOf = (conversation) => {
+    const folder = path.join(temp, 'claude-501', '-Users-me-dev-app', conversation, 'images');
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(path.join(folder, '1.png'), 'x');
+    return folder;
+  };
+  const [second, third, stranger] = ['conversation-2', 'conversation-3', 'conversation-4'].map(imagesOf);
+  sessions[0] = { id: ID, conversation: 'conversation-3', conversations: ['conversation-2', 'conversation-3'] };
+  assert.deepEqual(store.list(ID).map((i) => i.url), [link(path.join(fs.realpathSync(third), '1.png'))]);
+  for (const file of [path.join(images, '4.png'), path.join(second, '1.png'), path.join(third, '1.png')]) assert.equal(store.find(link(file)).type, 'image/png');
+  assert.throws(() => store.find(link(path.join(stranger, '1.png'))), { status: 404 });
   fs.rmSync(outside, { recursive: true });
 });

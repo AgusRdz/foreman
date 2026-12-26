@@ -2,8 +2,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { conversationsOf } from './state.js';
 
-// The images pasted into a Claude session: Claude keeps each one in its temp folder, under the session's id, and prints
+// The images pasted into a Claude session: Claude keeps each one in its temp folder, under the conversation's id, and prints
 // [Image #N] as a link to the file. The page asks for one by that link, and gets it only when the file is in the images
 // folder of a session foreman knows, inside a temp folder, and is an image of a sensible size.
 export const IMAGE_TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp' };
@@ -35,7 +36,7 @@ const isInside = (parent, child) => {
 
 export const tempRoots = (env = process.env) => [os.tmpdir(), '/tmp', env.CLAUDE_CODE_TMPDIR].filter(Boolean);
 
-export function createClaudeImages({ getSessionIds, roots = tempRoots(), maxBytes = MAX_BYTES }) {
+export function createClaudeImages({ getSessions, roots = tempRoots(), maxBytes = MAX_BYTES }) {
   return {
     // The file a link names and its type, or an error with the status to answer.
     find(link) {
@@ -47,7 +48,7 @@ export function createClaudeImages({ getSessionIds, roots = tempRoots(), maxByte
       }
       const type = IMAGE_TYPES[path.extname(file).toLowerCase()];
       const folder = path.dirname(file);
-      if (!type || path.basename(folder) !== 'images' || !getSessionIds().includes(path.basename(path.dirname(folder)))) {
+      if (!type || path.basename(folder) !== 'images' || !getSessions().some((s) => conversationsOf(s).includes(path.basename(path.dirname(folder))))) {
         throw fail(404, 'not an image of a session foreman knows');
       }
       const real = realOr(file);
@@ -58,17 +59,17 @@ export function createClaudeImages({ getSessionIds, roots = tempRoots(), maxByte
       return { file: real, type, bytes: stat.size };
     },
 
-    // Claude's temp folders of one session, <temp>/claude*/<project>/<session id>, removed once it is dismissed: its
+    // Claude's temp folders of one conversation, <temp>/claude*/<project>/<its id>, removed once its session is dismissed: its
     // images and the output of its tasks. The conversation itself is in Claude's transcript and can still be resumed.
-    removeSession(sessionId) {
-      if (typeof sessionId !== 'string' || !/^[\w-]{8,64}$/.test(sessionId)) return 0;
+    removeConversation(id) {
+      if (typeof id !== 'string' || !/^[\w-]{8,64}$/.test(id)) return 0;
       let removed = 0;
       for (const root of new Set(roots.map(realOr).filter(Boolean))) {
         for (const top of children(root).filter((name) => name.startsWith('claude'))) {
           for (const project of children(path.join(root, top))) {
-            const folder = path.join(root, top, project, sessionId);
+            const folder = path.join(root, top, project, id);
             const real = realOr(folder);
-            if (!real || !isInside(root, real) || path.basename(real) !== sessionId || !fs.statSync(real).isDirectory()) continue;
+            if (!real || !isInside(root, real) || path.basename(real) !== id || !fs.statSync(real).isDirectory()) continue;
             fs.rmSync(real, { recursive: true, force: true });
             removed += 1;
           }
@@ -77,14 +78,16 @@ export function createClaudeImages({ getSessionIds, roots = tempRoots(), maxByte
       return removed;
     },
 
-    // The images of one session, by their number: Claude keeps them in <temp>/claude*/<project>/<session id>/images.
+    // The images of the conversation a session is in, by their number: Claude keeps them in
+    // <temp>/claude*/<project>/<conversation id>/images. Those from before a /clear are not in it, though a link still opens them.
     list(sessionId) {
-      if (!getSessionIds().includes(sessionId)) throw fail(404, 'unknown session');
+      const session = getSessions().find((s) => s.id === sessionId);
+      if (!session) throw fail(404, 'unknown session');
       const found = new Map();
       for (const root of new Set(roots.map(realOr).filter(Boolean))) {
         for (const top of children(root).filter((name) => name.startsWith('claude'))) {
           for (const project of children(path.join(root, top))) {
-            const folder = path.join(root, top, project, sessionId, 'images');
+            const folder = path.join(root, top, project, session.conversation ?? session.id, 'images');
             for (const name of children(folder)) {
               const number = /^(\d+)\.[a-z]+$/i.exec(name)?.[1];
               if (!number || !IMAGE_TYPES[path.extname(name).toLowerCase()]) continue;

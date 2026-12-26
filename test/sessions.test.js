@@ -714,6 +714,51 @@ test('dismissing a session tells the server, which may clear what Claude kept fo
   assert.deepEqual(dismissed, [id]);
 });
 
+// Ends the conversation a session is in and starts another one there, as /clear and /resume do.
+function moveTo(manager, id, to, why = 'clear') {
+  const from = manager.list().find((s) => s.id === id).conversation ?? id;
+  manager.hook({ session: id, event: 'SessionEnd', conversation: from, reason: why });
+  manager.hook({ session: id, event: 'SessionStart', conversation: to, source: why });
+}
+
+test('dismissing a session gives up every conversation it was in, but not one another session is in too', async () => {
+  const dismissed = [];
+  const { dir, manager } = setup({ onDismissed: (id) => dismissed.push(id) });
+  const a = await manager.create({ cwd: dir });
+  const b = await manager.create({ cwd: dir });
+  for (const { id } of [a, b]) manager.hook({ session: id, event: 'SessionStart', conversation: id, source: 'startup' });
+  for (const to of ['c2', 'c3']) moveTo(manager, a.id, to);
+  moveTo(manager, a.id, a.id, 'resume');
+  moveTo(manager, b.id, 'c3', 'resume');
+  assert.deepEqual(manager.list()[0].conversations, ['c2', 'c3'], 'its own id is not one it moved to');
+  manager.exited(a.id, 0);
+  await manager.dismiss(a.id);
+  assert.deepEqual(dismissed, [a.id, 'c2']);
+});
+
+test('an error of the conversation a /clear left is not shown for the next one', async () => {
+  const { dir, manager } = setup();
+  const { id } = await manager.create({ cwd: dir });
+  manager.hook({ session: id, event: 'SessionStart', conversation: id, source: 'startup' });
+  manager.hook({ session: id, event: 'StopFailure', conversation: id, error: 'rate_limit' });
+  assert.equal(manager.list()[0].stopped.why, 'rate_limit');
+  moveTo(manager, id, 'c2');
+  assert.deepEqual([manager.list()[0].state, manager.list()[0].stopped], ['idle', null]);
+});
+
+test('the conversation a session moved to is not listed again when it is resumed in another terminal', async () => {
+  const { dir, manager } = setup();
+  const { id } = await manager.create({ cwd: dir });
+  manager.hook({ session: id, event: 'SessionStart', conversation: id, source: 'startup' });
+  moveTo(manager, id, 'c2');
+  manager.exited(id, 0);
+  const outside = (session) => manager.hook({ session, event: 'SessionStart', external: true, cwd: dir });
+  assert.equal(outside('c2'), true);
+  assert.deepEqual(manager.list().map((s) => s.id), [id]);
+  outside('c9');
+  assert.deepEqual(manager.list().map((s) => s.id), [id, 'c9']);
+});
+
 test('a restart that took the pty-host along marks its sessions, which come back together or are let be', async () => {
   const { dir, manager, host, calls } = setup();
   const a = await manager.create({ cwd: dir });

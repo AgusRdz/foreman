@@ -28,6 +28,14 @@ function locationOf(session, { cwd, transcriptPath }) {
 // Claude keeps the conversations of one folder side by side, each in a file named after its id.
 export const transcriptOf = (session, conversation) => path.join(path.dirname(session.transcript), `${conversation}.jsonl`);
 
+// Every conversation a session was in: the one it was started with, under its own id, and those it moved to since.
+export const conversationsOf = (session) => [session.id, ...(session.conversations ?? [])];
+
+const movedTo = (session, conversation) => ({
+  conversation,
+  ...(!conversationsOf(session).includes(conversation) && { conversations: [...(session.conversations ?? []), conversation] }),
+});
+
 // /clear and /resume end a conversation and start another one in the same session.
 const SWITCHES = new Set(['clear', 'resume']);
 
@@ -40,13 +48,13 @@ export function followConversation(session, { event, conversation, source, reaso
   if (typeof conversation !== 'string') return {};
   const current = session.conversation === undefined ? session.id : session.conversation;
   if (event === 'SessionStart' && (session.state === 'starting' || current === null || source === 'clear')) {
-    return conversation === current ? {} : { conversation };
+    return conversation === current ? {} : movedTo(session, conversation);
   }
   if (event === 'UserPromptSubmit' && current === null) {
-    return { conversation, ...(session.transcript && { transcript: transcriptOf(session, conversation) }) };
+    return { ...movedTo(session, conversation), ...(session.transcript && { transcript: transcriptOf(session, conversation) }) };
   }
   if (conversation !== current) return null;
-  return event === 'SessionEnd' && SWITCHES.has(reason) ? { conversation: null, state: 'idle', waitingSince: null, background: 0 } : {};
+  return event === 'SessionEnd' && SWITCHES.has(reason) ? { conversation: null, state: 'idle', waitingSince: null, background: 0, stopped: null } : {};
 }
 
 // Returns the fields to change, or null when the event changes nothing. idle_prompt is a reminder that a finished turn

@@ -90,9 +90,9 @@ const manager = createSessionManager({
     notifier.waiting(session);
   },
   running: () => runningSessions(processesDir),
-  onDismissed: (id) => { if (currentConfig().cleanup.sessionTemp) claudeImages.removeSession(id); },
+  onDismissed: (conversation) => { if (currentConfig().cleanup.sessionTemp) claudeImages.removeConversation(conversation); },
 });
-const claudeImages = createClaudeImages({ getSessionIds: () => manager.list().map((s) => s.id) });
+const claudeImages = createClaudeImages({ getSessions: () => manager.list() });
 const changes = createChanges({ getSessions: () => manager.list() });
 const worktrees = createWorktreeCleanup({ getRepos: () => repos.list(), getSessions: () => manager.list(), running: () => runningFolders(processesDir), isAlive, getConfig: currentConfig });
 const tokens = createTokenMeter({ getSessions: () => manager.list(), onTitles: (id, titles) => manager.adoptTitles(id, titles) });

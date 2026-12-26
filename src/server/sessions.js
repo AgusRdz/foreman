@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { applyActivity, isMyPrompt } from './activity.js';
-import { applyExit, applyHookEvent, followConversation, transcriptOf } from './state.js';
+import { applyExit, applyHookEvent, conversationsOf, followConversation, transcriptOf } from './state.js';
 import { stamp } from '../stamp.js';
 import { launchPlan } from './actions.js';
 import { cleanLaunchOptions, newSessionArgs, resumeArgs, sessionEnv } from './launch.js';
@@ -132,13 +132,14 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
     if (fields?.state === 'waiting' && find(session.id)) onWaiting(view(find(session.id)));
   }
 
-  // One foreman knows from its own launches is not listed twice when it is resumed in another terminal.
+  // One foreman knows from its own launches is not listed twice when it is resumed in another terminal, by its own id or
+  // by that of the conversation it moved to.
   function hookOutside(event) {
     const { session: id, cwd } = event;
     if (!getConfig().showExternalSessions || registry.get(id)) return true;
     if (!EXTERNAL_ID.test(id) || typeof cwd !== 'string' || !path.isAbsolute(cwd)) return false;
     if (!outside.has(id)) {
-      if (event.event === 'SessionEnd') return true;
+      if (event.event === 'SessionEnd' || registry.all().some((s) => s.conversation === id)) return true;
       outside.set(id, { id, external: true, cwd, state: 'idle', createdAt: new Date(now()).toISOString() });
       onChange();
     }
@@ -298,7 +299,9 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
       if ((await host.list()).some((p) => p.id === id && !p.alive)) host.kill(id);
       registry.remove(id);
       onChange();
-      onDismissed(id);
+      // What claude kept of each of its conversations goes, but not of one another session is or was in too.
+      const others = new Set([...registry.all(), ...outside.values()].flatMap(conversationsOf));
+      for (const conversation of conversationsOf(session)) if (!others.has(conversation)) onDismissed(conversation);
     },
 
     hook(event) {

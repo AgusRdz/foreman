@@ -276,6 +276,8 @@ test('an interrupted review gives its place to the next one; one an API error st
   const interrupted = setup({ ledger, config: { maxParallel: 1 }, sessions: stopped('interrupted') });
   await interrupted.auto.evaluate();
   assert.equal(interrupted.state.launches.length, 1);
+  const cleared = setup({ ledger, config: { maxParallel: 1 }, sessions: [{ id: 'a', state: 'idle', stopped: null, conversation: 'b', conversations: ['b'] }] });
+  assert.equal(cleared.auto.status().running, 0, 'nor does one I cleared');
   const failed = setup({ ledger, config: { maxParallel: 1 }, sessions: stopped('rate_limit') });
   await failed.auto.evaluate();
   assert.equal(failed.state.launches.length, 0);

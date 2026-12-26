@@ -132,7 +132,8 @@ let shared = null;
 export const imagePreview = () => (shared ??= createImagePreview());
 
 // The images of the session on screen, as a row of thumbnails beside its tabs: pointing at one shows it larger, a click
-// opens it. Read again when another session is shown or a prompt is sent, which is when a pasted image is kept.
+// opens it. Read again when another session is shown, when it moves to another conversation, or when a
+// prompt is sent, which is when a pasted image is kept.
 export function createImageStrip(host) {
   let shownId = null;
   let mark = null;
@@ -161,9 +162,9 @@ export function createImageStrip(host) {
   }
 
   return {
-    // The session shown, or null; its images are asked for again when what marks a new prompt changes.
+    // The session shown, or null; its images are asked for again when what marks a new prompt or conversation changes.
     update(session) {
-      const next = session ? `${session.id}|${session.lastPrompt ?? ''}|${session.activity?.prompts ?? 0}` : null;
+      const next = session ? `${session.id}|${session.conversation ?? ''}|${session.lastPrompt ?? ''}|${session.activity?.prompts ?? 0}` : null;
       if (next === mark) return;
       mark = next;
       if (!session) {
