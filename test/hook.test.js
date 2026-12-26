@@ -41,7 +41,7 @@ test('the payload keeps the session, event and only the minimal fields', () => {
     tool_name: 'Bash', tool_input: { command: 'secret' }, cwd: '/w', prompt: 'private text',
   };
   assert.deepEqual(hookPayload(raw, { FOREMAN_SESSION: SESSION }), {
-    session: SESSION, event: 'Notification', notificationType: 'permission_prompt', toolName: 'Bash', message: 'Claude needs permission',
+    session: SESSION, event: 'Notification', notificationType: 'permission_prompt', toolName: 'Bash', message: 'Claude needs permission', conversation: 'other',
   });
   assert.equal(hookPayload({ ...raw, message: 'x'.repeat(500) }, { FOREMAN_SESSION: SESSION }).message.length, 200);
   assert.equal('message' in hookPayload({ ...raw, hook_event_name: 'Stop' }, { FOREMAN_SESSION: SESSION }), false);
@@ -63,8 +63,15 @@ test('SessionStart also carries where the session really runs and its transcript
   const cwd = path.resolve('worktrees', 'review-1');
   const transcriptPath = path.resolve('projects', 'abc.jsonl');
   const raw = { hook_event_name: 'SessionStart', cwd, transcript_path: transcriptPath, source: 'startup', model: 'm' };
-  assert.deepEqual(hookPayload(raw, { FOREMAN_SESSION: SESSION }), { session: SESSION, event: 'SessionStart', cwd, transcriptPath });
+  assert.deepEqual(hookPayload(raw, { FOREMAN_SESSION: SESSION }), { session: SESSION, event: 'SessionStart', cwd, transcriptPath, source: 'startup' });
   assert.deepEqual(hookPayload({ hook_event_name: 'SessionStart', cwd: 'relative/dir', transcript_path: 42 }, { FOREMAN_SESSION: SESSION }), { session: SESSION, event: 'SessionStart' });
+});
+
+test('claude\'s own id of the conversation goes along, with why it started or ended when that is a word', () => {
+  const env = { FOREMAN_SESSION: SESSION };
+  assert.deepEqual(hookPayload({ hook_event_name: 'SessionEnd', session_id: 'c1', reason: 'clear' }, env), { session: SESSION, event: 'SessionEnd', conversation: 'c1', reason: 'clear' });
+  assert.deepEqual(hookPayload({ hook_event_name: 'SessionStart', session_id: 'c2', source: 'Not a word' }, env), { session: SESSION, event: 'SessionStart', conversation: 'c2' });
+  assert.deepEqual(hookPayload({ hook_event_name: 'Stop', session_id: 7, reason: 'clear' }, env), { session: SESSION, event: 'Stop' });
 });
 
 test('with no FOREMAN_SESSION the process exits 0, silent, and sends nothing', async () => {
@@ -86,7 +93,7 @@ test('with a session it posts JSON to /api/hook on the foreman port and prints n
   assert.equal(requests[0].method, 'POST');
   assert.equal(requests[0].url, '/api/hook');
   assert.equal(requests[0].headers['content-type'], 'application/json');
-  assert.deepEqual(JSON.parse(requests[0].body), { session: SESSION, event: 'Stop' });
+  assert.deepEqual(JSON.parse(requests[0].body), { session: SESSION, event: 'Stop', conversation: 'x' });
 });
 
 test('a stopped server, bad input or a missing port still exit 0 and print nothing', async () => {
@@ -104,7 +111,7 @@ test('a stopped server, bad input or a missing port still exit 0 and print nothi
 });
 
 const tool = (event, toolName, input, env = { FOREMAN_SESSION: SESSION }) => {
-  const { session, event: _event, toolName: _tool, ...facts } = hookPayload({ hook_event_name: event, tool_name: toolName, tool_input: input, session_id: SESSION, cwd: path.resolve('/w') }, env);
+  const { session, event: _event, toolName: _tool, conversation: _conversation, ...facts } = hookPayload({ hook_event_name: event, tool_name: toolName, tool_input: input, session_id: SESSION, cwd: path.resolve('/w') }, env);
   return facts;
 };
 const bash = (command, event = 'PostToolUse', more = {}) => tool(event, 'Bash', { command, ...more });

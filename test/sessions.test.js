@@ -305,6 +305,58 @@ test('resume starts claude --resume in the same cwd and sets the session back to
   await assert.rejects(manager.resume('ghost'), { status: 404 });
 });
 
+test('a claude run inside a session neither ends it nor changes what it shows, and the session goes on', async () => {
+  const { dir, manager } = setup();
+  const { id } = await manager.create({ cwd: dir });
+  const hook = (event, conversation, more) => manager.hook({ session: id, event, conversation, ...more });
+  const own = path.join(dir, 'own.jsonl');
+  hook('SessionStart', id, { source: 'startup', transcriptPath: own });
+  hook('UserPromptSubmit', id, { prompt: 'run the script' });
+  hook('SessionStart', 'nested', { source: 'startup', transcriptPath: path.join(dir, 'nested.jsonl') });
+  hook('UserPromptSubmit', 'nested', { prompt: 'summarize' });
+  hook('Stop', 'nested');
+  assert.equal(hook('SessionEnd', 'nested', { reason: 'other' }), true, 'known, and left aside');
+  const [s] = manager.list();
+  assert.deepEqual([s.state, s.lastPrompt, s.transcript], ['working', 'run the script', own]);
+  hook('Stop', id);
+  assert.equal(manager.list()[0].state, 'idle');
+  hook('SessionEnd', id, { reason: 'prompt_input_exit' });
+  assert.equal(manager.list()[0].state, 'ended');
+});
+
+test('/clear and /resume move a session to another conversation without ending it, and only that one is heard then', async () => {
+  const { dir, manager } = setup();
+  const { id } = await manager.create({ cwd: dir });
+  const hook = (event, conversation, more) => manager.hook({ session: id, event, conversation, ...more });
+  const state = () => manager.list()[0].state;
+  hook('SessionStart', id, { source: 'startup' });
+  for (const [from, to, why] of [[id, 'c2', 'clear'], ['c2', id, 'resume']]) {
+    hook('SessionEnd', from, { reason: why });
+    assert.equal(state(), 'idle', why);
+    hook('SessionStart', to, { source: why });
+    hook('UserPromptSubmit', from, { prompt: 'late' });
+    assert.equal(state(), 'idle', `${why}: the one it left is not heard`);
+    hook('UserPromptSubmit', to, { prompt: 'go on' });
+    assert.equal(state(), 'working', why);
+    hook('Stop', to);
+  }
+  hook('SessionEnd', id, { reason: 'clear' });
+  manager.exited(id, 0);
+  assert.equal(state(), 'ended', 'the exit ends it between two conversations too');
+});
+
+test('a session takes the conversation it starts with, whatever its id, and a hook that names none is heard as before', async () => {
+  const { dir, manager } = setup();
+  const { id } = await manager.create({ cwd: dir });
+  manager.hook({ session: id, event: 'SessionStart', conversation: 'other', source: 'resume' });
+  manager.hook({ session: id, event: 'UserPromptSubmit', conversation: 'other', prompt: 'x' });
+  assert.equal(manager.list()[0].state, 'working');
+  manager.hook({ session: id, event: 'SessionEnd' });
+  assert.equal(manager.list()[0].state, 'ended');
+  manager.exited(id, 0);
+  assert.equal((await manager.resume(id)).conversation, undefined, 'a resume starts from the session\'s own again');
+});
+
 test('a resume right after SessionEnd waits for the old process to exit, and says so when it does not', async () => {
   const ptys = [{ id: 'id-1', alive: true }];
   const { dir, manager, calls } = setup({ ptys, exitWait: 1000 });

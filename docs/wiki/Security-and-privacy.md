@@ -24,7 +24,8 @@ Tool-use hooks run in the background, so they never slow a tool call.
 The hook runs for every `claude` on the computer. It exits 0 and prints nothing whatever happens, and a stopped server is
 the normal case. It talks only to `127.0.0.1`, and sends:
 
-- the session id, the event name, the notification type and the tool name
+- the session id, Claude's own id of the conversation, the event name, the notification type and the tool name
+- when a conversation starts or ends, why, such as `startup` or `clear`
 - at session start, the working directory and the transcript path; for a session started outside foreman, the working
   directory each time
 - on prompt submit, the first 300 characters of the prompt

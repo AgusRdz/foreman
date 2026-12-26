@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { applyActivity, isMyPrompt } from './activity.js';
-import { applyExit, applyHookEvent } from './state.js';
+import { applyExit, applyHookEvent, followConversation } from './state.js';
 import { stamp } from '../stamp.js';
 import { launchPlan } from './actions.js';
 import { cleanLaunchOptions, newSessionArgs, resumeArgs, sessionEnv } from './launch.js';
@@ -89,7 +89,7 @@ function workspaceOf(s) {
 const isLive = (s) => s.state !== 'ended';
 const samePath = (a, b) => (process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b);
 
-const withoutEnd = ({ endedAt, exitCode, waitingSince, parked, background, stopped, killed, cutShort, ...rest }) => rest;
+const withoutEnd = ({ endedAt, exitCode, waitingSince, parked, background, stopped, killed, cutShort, conversation, ...rest }) => rest;
 
 export function createSessionManager({ registry, getHost, getConfig, port, env, resolveClaude, newId, now, onChange, onWaiting = () => {}, running = async () => null, exitWait = EXIT_WAIT_MS, onDismissed = () => {} }) {
   // Sessions started outside foreman, known only by their hooks and only while they live.
@@ -295,8 +295,13 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
 
     hook(event) {
       if (event.external === true) return hookOutside(event);
-      if (!registry.get(event.session)) return false;
-      apply(event);
+      const session = registry.get(event.session);
+      if (!session) return false;
+      if (!isLive(session)) return true;
+      const followed = followConversation(session, event);
+      if (!followed) return true;
+      if ('conversation' in followed) patch(session.id, followed);
+      if (followed.conversation !== null) apply(event);
       return true;
     },
 
