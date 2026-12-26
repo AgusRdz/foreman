@@ -176,6 +176,13 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
       el('button', { type: 'button', class: 'btn', onclick: () => openFolderChooser(folderDialog, { start: newRoot, onChoose: addRoot }) }, 'Browse…'),
       el('button', { type: 'button', class: 'btn', onclick: () => addRoot(newRoot) }, 'Add folder'))), worktrees.node));
 
+  // Closing an editor drops its boxes, so one that still needs something is pointed at first.
+  function editAction(ev, i) {
+    if (!ev.target.form.reportValidity()) return;
+    editingAction = i;
+    render();
+  }
+
   const actionEditor = (a) => el('div', { class: 'editor' },
     el('div', { class: 'row' },
       field('Id', text(() => a.id, (v) => { a.id = v; }, { placeholder: 'review' }), 'a-z, 0-9 and "-"'),
@@ -195,7 +202,7 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
     launchOptionFields(a),
     el('p', { class: 'muted' }, 'Default leaves each to Claude Code. dontAsk denies what is not already allowed instead of asking, which suits schedules and auto-review.'),
     check('Isolated: run in its own git worktree', () => a.isolated, (on) => { a.isolated = on; }),
-    el('button', { type: 'button', class: 'btn sm', onclick: () => { editingAction = null; render(); } }, 'Done editing'));
+    el('button', { type: 'button', class: 'btn sm', onclick: (ev) => editAction(ev, null) }, 'Done editing'));
 
   const openSkill = (name) => api('POST', '/api/skill/open', { name }).catch((err) => say(err.message, 'error'));
 
@@ -227,7 +234,7 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
             el('button', { type: 'button', class: 'btn ghost sm', disabled: i === 0, title: 'Move up', 'aria-label': `Move up: ${a.label}`, onclick: () => moveAction(i, -1) }, '\u2191'),
             el('button', { type: 'button', class: 'btn ghost sm', disabled: i === draft.actions.length - 1, title: 'Move down', 'aria-label': `Move down: ${a.label}`, onclick: () => moveAction(i, 1) }, '\u2193'),
             skillOf(a.prompt) && el('button', { type: 'button', class: 'btn ghost sm', title: `Open the skill /${skillOf(a.prompt)} in your editor`, onclick: () => openSkill(skillOf(a.prompt)) }, 'Open skill'),
-            el('button', { type: 'button', class: 'btn ghost sm', onclick: () => { editingAction = editingAction === i ? null : i; render(); } }, editingAction === i ? 'Close' : 'Edit'),
+            el('button', { type: 'button', class: 'btn ghost sm', onclick: (ev) => editAction(ev, editingAction === i ? null : i) }, editingAction === i ? 'Close' : 'Edit'),
             el('button', { type: 'button', class: 'btn ghost sm', onclick: () => { draft.actions.splice(i, 1); editingAction = null; render(); } }, 'Delete'))),
         ...(editingAction === i ? [el('tr', {}, el('td', { colSpan: 5 }, actionEditor(a)))] : []),
       ])

@@ -5,7 +5,7 @@ import {
   actionsFor, autoReviewLine, cardTitle, isDone, shownState, clonesUnder, commandPreview, contextLine, contextPercent, filterRepos, filterSessions, inboxView, itemKey,
   keyOnlyActions, kindOf, lastActivityAt, launchBlocker, launchKinds, needsKey, nextWaiting, plainActions, branchLine, diffLineKind, rankItems, reviewTags, soundEvent, contextTone, hasNews, isStale, sinceLooked, stateLabel, cronWords, repoName, reviewActions, sessionFor, splitSessions,
   stateCounts, syncLabel, tokenDetail, usageLabel, groupByWorkspace, groupState, sessionsHere, holdsCheckout, worktreeLoss,
-  EFFORTS, MODELS, OTHER_MODEL, PERMISSION_MODES, launchOptions, modelChoice,
+  EFFORTS, MODELS, OTHER_MODEL, PERMISSION_MODES, launchOptions, modelChoice, otherModelProblem,
 } from '../public/model.js';
 import { EFFORTS as SERVER_EFFORTS, PERMISSION_MODES as SERVER_MODES, cleanLaunchOptions, newSessionArgs } from '../src/server/launch.js';
 
@@ -249,6 +249,12 @@ test('the model list shows a model it has as itself, no model as the default, an
   for (const model of MODELS) assert.equal(modelChoice(model), model);
   assert.equal(modelChoice('claude-opus-5-6'), OTHER_MODEL);
   assert.equal(MODELS.includes(OTHER_MODEL), false);
+});
+
+test('Other needs a model name, and any other choice needs none', () => {
+  for (const name of ['', '  ']) assert.match(otherModelProblem(OTHER_MODEL, name), /model name/);
+  assert.equal(otherModelProblem(OTHER_MODEL, 'claude-opus-5-6'), '');
+  for (const choice of ['', ...MODELS]) assert.equal(otherModelProblem(choice, ''), '');
 });
 
 test('launch needs a chosen place, a number when the action asks for one, and a plain session in a folder', () => {
