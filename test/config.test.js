@@ -232,9 +232,9 @@ const auto = (over = {}) => ({ actions: [review()], autoReview: { enabled: true,
 
 test('auto-review defaults are off and conservative, and a full block round trips', () => {
   assert.deepEqual(defaultConfig().autoReview, {
-    enabled: false, action: null, maxParallel: 2, maxRoundsPerPr: 3, rereviewOnPush: false, usageMax5h: null, usageMax7d: null, activeHours: null,
+    enabled: false, action: null, maxParallel: 2, maxRoundsPerPr: 3, rereviewOnPush: false, closeFinished: null, usageMax5h: null, usageMax7d: null, activeHours: null,
   });
-  const full = { enabled: true, action: 'review', maxParallel: 4, maxRoundsPerPr: 5, rereviewOnPush: true, usageMax5h: 80, usageMax7d: 90, activeHours: { days: [5, 1, 1, 3], start: '08:30', end: '18:00' } };
+  const full = { enabled: true, action: 'review', maxParallel: 4, maxRoundsPerPr: 5, rereviewOnPush: true, closeFinished: 10, usageMax5h: 80, usageMax7d: 90, activeHours: { days: [5, 1, 1, 3], start: '08:30', end: '18:00' } };
   assert.deepEqual(validateConfig({ actions: [review()], autoReview: { ...full, stray: 1 } }).autoReview, { ...full, activeHours: { days: [1, 3, 5], start: '08:30', end: '18:00' } });
   assert.equal(validateConfig({ actions: [review()], autoReview: { action: '' } }).autoReview.action, null);
 });
@@ -248,6 +248,10 @@ test('every auto-review field is checked with a message that names it', () => {
   bad(auto({ usageMax7d: 101 }), /autoReview\.usageMax7d/);
   bad(auto({ usageMax7d: '80' }), /autoReview\.usageMax7d/);
   bad(auto({ rereviewOnPush: 'yes' }), /autoReview\.rereviewOnPush/);
+  assert.equal(validateConfig(auto({ closeFinished: 0 })).autoReview.closeFinished, 0);
+  bad(auto({ closeFinished: -1 }), /autoReview\.closeFinished/);
+  bad(auto({ closeFinished: 1441 }), /autoReview\.closeFinished/);
+  bad(auto({ closeFinished: '10' }), /autoReview\.closeFinished/);
   bad(auto({ enabled: 'yes' }), /autoReview\.enabled/);
   bad(auto({ activeHours: { days: [], start: '08:00', end: '18:00' } }), /autoReview\.activeHours\.days/);
   bad(auto({ activeHours: { days: [0], start: '08:00', end: '18:00' } }), /autoReview\.activeHours\.days/);

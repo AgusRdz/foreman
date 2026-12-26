@@ -129,7 +129,7 @@ const autoReview = createAutoReview({
   getConfig: currentConfig,
   getItems: () => inbox.snapshot().items,
   getSessions: () => manager.list(),
-  launch: (request) => manager.launchAction(request, { besideResting: true }),
+  launch: (request) => manager.launchAction(request, { auto: true }),
   usage,
   toast,
   ledgerFile: path.join(home, 'auto-review.json'),
@@ -162,7 +162,7 @@ app.server.listen(port, '127.0.0.1', () => {
   console.log(`foreman listening on http://127.0.0.1:${port}`);
   inbox.start().catch(report('inbox'));
   scheduler.start();
-  setInterval(() => { manager.pruneOutside(); manager.sweepEnded(); }, PRUNE_MS).unref();
+  setInterval(() => { manager.pruneOutside(); manager.sweepEnded(); manager.closeFinished().catch(report('closing finished reviews')); }, PRUNE_MS).unref();
   const keepLogsSmall = () => { if (currentConfig().cleanup.serverLogs) rotateLogs(home); };
   keepLogsSmall();
   setInterval(keepLogsSmall, LOG_CHECK_MS).unref();

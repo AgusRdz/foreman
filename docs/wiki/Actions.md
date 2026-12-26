@@ -46,4 +46,5 @@ the editor your system gives text files. A skill of a plugin or of the repositor
 `dontAsk` denies what is not already allowed instead of asking, which suits schedules and auto-review: nothing waits on a
 question nobody will answer. `bypassPermissions` is not offered, and a `config.json` that has it is refused.
 
-An action that applies to review requests can be the one [auto-review](Auto-review.md) runs.
+An action that applies to review requests can be the one [auto-review](Auto-review.md) runs. To have its
+sessions closed when they finish, [its skill has to say so](Auto-review.md#adapting-your-review-skill).

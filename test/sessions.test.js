@@ -14,7 +14,7 @@ const ACTIONS = [
 ];
 const ITEM = { key: '42', url: 'https://example.com/octo/widgets/pull/42', repo: 'octo/widgets', title: 'T' };
 
-function setup({ onWaiting, running, showExternalSessions = true, claude = '/bin/claude', ptys = [], actions = ACTIONS, dismissEnded = null, exitWait, onDismissed, accounts, env = { PATH: 'x' } } = {}) {
+function setup({ onWaiting, running, showExternalSessions = true, claude = '/bin/claude', ptys = [], actions = ACTIONS, dismissEnded = null, closeFinished = null, exitWait, onDismissed, accounts, env = { PATH: 'x' } } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'foreman-sess-'));
   const calls = [];
   const host = {
@@ -28,7 +28,7 @@ function setup({ onWaiting, running, showExternalSessions = true, claude = '/bin
   const manager = createSessionManager({
     registry: createRegistry(path.join(dir, 'sessions.json')),
     getHost: async () => host,
-    getConfig: () => ({ actions, showExternalSessions, dismissEnded, accounts }),
+    getConfig: () => ({ actions, showExternalSessions, dismissEnded, accounts, autoReview: { closeFinished } }),
     port: 7430,
     env,
     resolveClaude: () => claude,
@@ -170,6 +170,62 @@ test('a session that ends cleanly is removed when Settings says, and one that fa
   kept.tick(24 * 60 * 60_000);
   await kept.manager.sweepEnded();
   assert.equal(kept.manager.list().length, 1);
+});
+
+test('a review that auto-review started and that said it finished is closed some minutes after its turn, and no other session is', async () => {
+  const MINUTE = 60_000;
+  const kills = (s) => s.calls.filter(([what]) => what === 'kill').map(([, id]) => id);
+  // A session that worked and, when it finishes, says so in the middle of its last turn, as a script it runs does.
+  async function reviewed({ closeFinished = 10, options = { auto: true }, finish = true, last = 'Stop' } = {}) {
+    const s = setup({ closeFinished });
+    const { id } = await s.manager.launchAction({ action: 'review', item: ITEM, repo: s.dir }, options);
+    s.manager.hook({ session: id, event: 'UserPromptSubmit', prompt: '/review-pr' });
+    if (finish) s.manager.finish(id);
+    s.tick(MINUTE);
+    if (last) s.manager.hook({ session: id, event: last, notificationType: 'permission_prompt' });
+    return { ...s, id };
+  }
+  const closes = async (s, minutes = 60) => { s.tick(minutes * MINUTE); await s.manager.closeFinished(); return kills(s).length === 1; };
+
+  const s = await reviewed();
+  assert.equal(await closes(s, 9), false, 'the minutes count from the end of the turn');
+  assert.equal(await closes(s, 1), true);
+  assert.deepEqual(kills(s), [s.id]);
+  assert.equal(s.manager.list()[0].killed, true, 'as a Kill, so Settings can remove it from the list');
+  assert.equal(await closes(await reviewed({ closeFinished: 0 }), 0), true);
+
+  assert.equal(await closes(await reviewed({ closeFinished: null })), false, 'off');
+  assert.equal(await closes(await reviewed({ options: {} })), false, 'one I started');
+  assert.equal(await closes(await reviewed({ finish: false })), false, 'one that never said it finished');
+  assert.equal(await closes(await reviewed({ last: null })), false, 'still working');
+  assert.equal(await closes(await reviewed({ last: 'Notification' })), false, 'waiting for me');
+  assert.equal(await closes(await reviewed({ last: 'StopFailure' })), false, 'stopped on an error');
+  assert.equal(await closes(await reviewed({ last: 'Interrupt' })), false, 'interrupted');
+
+  const parked = await reviewed();
+  parked.manager.park(parked.id, 'reading it');
+  assert.equal(await closes(parked), false, 'parked');
+
+  const mine = await reviewed();
+  mine.manager.hook({ session: mine.id, event: 'UserPromptSubmit', prompt: 'why is that a bug?' });
+  mine.manager.hook({ session: mine.id, event: 'Stop' });
+  assert.equal(await closes(mine), false, 'I went on with it');
+  mine.manager.finish(mine.id);
+  mine.manager.hook({ session: mine.id, event: 'Stop' });
+  assert.equal(await closes(mine), true, 'until it finishes again');
+
+  const injected = await reviewed();
+  injected.manager.hook({ session: injected.id, event: 'UserPromptSubmit', prompt: '<task-notification>x</task-notification>' });
+  injected.manager.hook({ session: injected.id, event: 'Stop' });
+  assert.equal(await closes(injected), true, 'a message of Claude Code is not mine');
+
+  const resumed = await reviewed();
+  resumed.manager.exited(resumed.id, 0);
+  assert.throws(() => resumed.manager.finish(resumed.id), { status: 409 });
+  await resumed.manager.resume(resumed.id);
+  resumed.manager.hook({ session: resumed.id, event: 'SessionStart' });
+  assert.equal(await closes(resumed), false, 'one I resumed to read');
+  assert.throws(() => resumed.manager.finish('ghost'), { status: 404 });
 });
 
 test('the last prompt from the hook is kept on the session', async () => {
@@ -898,7 +954,7 @@ test('auto-review runs again beside a review left open, in a worktree of its own
   const { dir, calls, manager } = setup();
   fs.mkdirSync(path.join(dir, '.git'));
   const again = (options) => manager.launchAction({ action: 'review', item: ITEM, repo: dir }, options);
-  const beside = { besideResting: true };
+  const beside = { auto: true };
   const first = await again(beside);
   assert.equal(first.worktree, 'review-42');
   await assert.rejects(again(beside), { status: 409 }, 'the first one is still starting');

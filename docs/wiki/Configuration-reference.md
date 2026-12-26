@@ -20,6 +20,7 @@ hand while foreman runs; a value foreman cannot use is refused with the reason.
 | `autoReview.maxParallel` | `2` | 1 to 10 |
 | `autoReview.maxRoundsPerPr` | `3` | 1 to 20 |
 | `autoReview.rereviewOnPush` | `false` | |
+| `autoReview.closeFinished` | `null` | minutes after which a review that [said it finished](Auto-review.md#closing-finished-reviews) is closed, 0 to 1440; `null` leaves it open |
 | `autoReview.usageMax5h`, `autoReview.usageMax7d` | `null` | 1 to 100 |
 | `autoReview.activeHours` | `null` | as `inbox.activeHours` |
 | `theme.mode` | `"system"` | `"system"`, `"light"` or `"dark"` |
