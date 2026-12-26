@@ -15,5 +15,5 @@ export function autoReviewSection(draft, render) {
     el('div', { class: 'row' },
       field('Pause at 5-hour usage (%)', number(() => a.usageMax5h, (v) => { a.usageMax5h = v; }, { min: 1, max: 100 }), 'Empty for no limit.'),
       field('Pause at 7-day usage (%)', number(() => a.usageMax7d, (v) => { a.usageMax7d = v; }, { min: 1, max: 100 }), 'Empty for no limit.')),
-    ...activeHours('Only during these hours', a, render));
+    activeHours({ title: 'When to review', always: 'Always, also with the screen locked', during: 'Only during these hours' }, a, render));
 }

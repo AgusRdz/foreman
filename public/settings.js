@@ -363,7 +363,10 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
       field('Poll every (minutes)', el('input', {
         type: 'number', min: 1, max: 1440, value: draft.inbox.pollMinutes, oninput: (ev) => { draft.inbox.pollMinutes = Number(ev.target.value); },
       })),
-      ...activeHours('Refresh by itself only during these hours, and not while the screen is locked', draft.inbox, render)),
+      activeHours({
+        title: 'Refresh the Inbox by itself', always: 'Always', during: 'Only during these hours, and not while the screen is locked',
+        hint: 'Auto-review has its own hours: while it is on, the Inbox also refreshes during them.',
+      }, draft.inbox, render)),
     health.node,
     panel('Updates', null,
       check('Check for new releases of foreman, a minute after it starts and every 12 hours', () => draft.updates.check, (on) => { draft.updates.check = on; }),

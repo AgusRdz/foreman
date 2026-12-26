@@ -181,6 +181,21 @@ test('with hours set, a poll outside them or behind a locked screen is skipped a
   assert.equal(calls, 2);
 });
 
+test('a poll goes ahead outside the hours and behind a locked screen while auto-review needs it', async () => {
+  let calls = 0;
+  let needed = true;
+  const config = { inbox: { pollMinutes: 5, activeHours: { days: [1, 2, 3, 4, 5, 6, 7], start: '08:00', end: '18:00' } } };
+  const { inbox, timers, state } = setup({ providers: [{ source: 'github', list: async () => { calls += 1; return { items: [] }; } }], config, extra: { isLocked: async () => true, isNeeded: () => needed } });
+  const poll = async () => { await timers.at(-1).fn(); await new Promise((r) => { setTimeout(r, 5); }); };
+  state.now = new Date(2026, 11, 21, 3, 0).getTime();
+  await inbox.start();
+  await poll();
+  assert.equal(calls, 2);
+  needed = false;
+  await poll();
+  assert.equal(calls, 2);
+});
+
 test('a clone whose origin has the old path of a renamed project is found by its id, asked for once', async () => {
   const file = tmpFile('project-ids.json');
   const repos = [{ path: '/code/old', remote: 'example.com/octo/old-name' }, { path: '/code/far', remote: 'example.com/else/thing' }, { path: '/code/gone', remote: 'example.com/octo/gone' }];

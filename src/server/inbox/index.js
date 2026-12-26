@@ -1,7 +1,7 @@
 import { withinActiveHours } from '../active-hours.js';
 
 // Polls the enabled providers and keeps the last answer, so a page opening later sees it without waiting on a CLI.
-export function createInbox({ getConfig, getProviders, repos, snoozed, findRenamed = async () => new Map(), isLocked = async () => false, onChange, onRefreshed = () => {}, now, setTimer = setTimeout, clearTimer = clearTimeout }) {
+export function createInbox({ getConfig, getProviders, repos, snoozed, findRenamed = async () => new Map(), isLocked = async () => false, isNeeded = () => false, onChange, onRefreshed = () => {}, now, setTimer = setTimeout, clearTimer = clearTimeout }) {
   let results = {};
   let renamed = new Map();
   let refreshedAt = null;
@@ -31,10 +31,11 @@ export function createInbox({ getConfig, getProviders, repos, snoozed, findRenam
     timer.unref?.();
   }
 
-  // With hours set, a poll outside them or behind a locked screen is skipped, and the next one looks again.
+  // With hours set, a poll outside them or behind a locked screen is skipped, unless something else needs the answer, and
+  // the next one looks again.
   async function tick() {
     const { activeHours } = getConfig().inbox;
-    if (activeHours && (!withinActiveHours(activeHours, new Date(now())) || await isLocked())) schedule();
+    if (activeHours && !isNeeded() && (!withinActiveHours(activeHours, new Date(now())) || await isLocked())) schedule();
     else refresh();
   }
 

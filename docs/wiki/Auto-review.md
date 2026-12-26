@@ -17,7 +17,7 @@ requested or assigned.
 | Rounds per pull request | 3 (1 to 20) |
 | Review again when the author pushes after your review | off |
 | Pause above a 5-hour or a 7-day usage percentage | none |
-| Active hours by weekday | always |
+| When to review: always, or only during some hours by weekday | always |
 
 With **Review again** on and an isolated action, a push after a review whose session is still open, but has finished,
 starts a new session in a worktree of its own, such as `review-11-2`. While that one works or waits for you, the new review waits too.
@@ -27,4 +27,5 @@ place, so the next pull requests do not run into the same error; when no place i
 with that session, or kill it, to free the place.
 
 A head already reviewed is written to `~/.foreman/auto-review.json` and never launched twice. Auto-review starts from an
-Inbox refresh, so the Inbox's active hours and its pause while the screen is locked hold it back too.
+Inbox refresh, so while it is on and within its hours the Inbox refreshes whatever its own hours say, and also while the
+screen is locked. A computer that sleeps reviews nothing until it wakes.

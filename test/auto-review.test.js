@@ -281,3 +281,12 @@ test('an interrupted review gives its place to the next one; one an API error st
   assert.equal(failed.state.launches.length, 0);
   assert.deepEqual(failed.auto.status(), { enabled: true, running: 1, maxParallel: 1, paused: 'a review stopped on an error' });
 });
+
+test('it is due while it is on, has an action and is within its hours, which are always when none are set', () => {
+  const due = (config) => setup({ config }).auto.isDue();
+  assert.equal(due({}), true);
+  assert.equal(due({ activeHours: { days: [1], start: '08:00', end: '18:00' } }), true);
+  assert.equal(due({ activeHours: { days: [2], start: '08:00', end: '18:00' } }), false);
+  assert.equal(due({ enabled: false }), false);
+  assert.equal(due({ action: null }), false);
+});

@@ -58,6 +58,7 @@ const inbox = createInbox({
   snoozed: createSnoozed(path.join(home, 'snoozed.json')),
   findRenamed: createRenamed(path.join(home, 'project-ids.json')),
   isLocked: screenLocked,
+  isNeeded: () => autoReview.isDue(),
   onChange: () => app?.broadcastInbox(),
   onRefreshed: () => autoReview.evaluate().catch(report('auto-review')),
   now: Date.now,

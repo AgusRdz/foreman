@@ -6,7 +6,8 @@ assigned to you, and your own. Under them come the open issues assigned to you. 
 ![The Inbox, with review requests, your own pull requests and the issues assigned to you](../images/inbox.png)
 
 Turn GitHub or GitLab on in Settings, Integrations. foreman asks `gh` and `glab`, under your own logins, every few
-minutes (5 by default), and optionally only during some hours and while the screen is unlocked. GitLab can be a
+minutes (5 by default), and optionally only during some hours and while the screen is unlocked. [Auto-review](Auto-review.md) has its own hours, and
+while it is on the Inbox refreshes during them too. GitLab can be a
 self-hosted host.
 
 ## An item

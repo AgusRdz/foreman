@@ -18,18 +18,21 @@ export const number = (get, set, props = {}) => el('input', {
 const DAYS = [[1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu'], [5, 'Fri'], [6, 'Sat'], [7, 'Sun']];
 const WORKWEEK = { days: [1, 2, 3, 4, 5], start: '08:00', end: '18:00' };
 
-// A checkbox that turns holder.activeHours on, and the days and times under it.
-export function activeHours(label, holder, render) {
+// The choice between always and holder.activeHours, with the days and times under it.
+export function activeHours({ title, always, during, hint }, holder, render) {
   const hours = holder.activeHours;
   const time = (name) => select(clockChoices(hours[name]), hours[name], (v) => { hours[name] = v; });
-  return [
-    check(label, () => Boolean(hours), (on) => { holder.activeHours = on ? structuredClone(WORKWEEK) : null; render(); }),
+  const choice = (label, chosen, value) => el('label', { class: 'check' }, el('input', { type: 'radio', name: title, checked: chosen, onchange: () => { holder.activeHours = value; render(); } }), label);
+  return el('fieldset', {},
+    el('legend', {}, title),
+    choice(always, !hours, null),
+    choice(during, Boolean(hours), structuredClone(WORKWEEK)),
     hours && el('div', {},
       el('div', { class: 'row' }, DAYS.map(([day, name]) => check(name, () => hours.days.includes(day), (on) => {
         hours.days = on ? [...hours.days, day].sort((x, y) => x - y) : hours.days.filter((d) => d !== day);
       }))),
       el('div', { class: 'row' }, field('From', time('start')), field('Until', time('end')))),
-  ];
+    hint && el('p', { class: 'muted' }, hint));
 }
 
 // Options are [value, label] pairs; the current value is marked selected, since a select's value cannot be set before its options exist.

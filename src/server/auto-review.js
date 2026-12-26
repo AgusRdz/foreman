@@ -46,6 +46,12 @@ export function createAutoReview({ getConfig, getItems, getSessions, launch, usa
   }
   const liveCount = () => count((s) => !isFinished(s));
 
+  // Whether a pull request would be reviewed now, so the Inbox has to look for them.
+  function isDue() {
+    const { enabled, action, activeHours } = getConfig().autoReview;
+    return enabled && Boolean(action) && withinActiveHours(activeHours, new Date(now()));
+  }
+
   function status() {
     const { enabled, maxParallel } = getConfig().autoReview;
     const running = liveCount();
@@ -167,5 +173,5 @@ export function createAutoReview({ getConfig, getItems, getSessions, launch, usa
     return evaluating;
   }
 
-  return { evaluate, status };
+  return { evaluate, isDue, status };
 }
