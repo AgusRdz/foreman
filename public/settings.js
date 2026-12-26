@@ -318,7 +318,7 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
     panel('Quit foreman', 'Closing this window leaves foreman running: your sessions go on, and so do their notifications. To stop it from here:',
       el('div', { class: 'row' },
         el('button', { type: 'button', class: 'btn', onclick: () => onQuit(false) }, 'Quit foreman'),
-        el('button', { type: 'button', class: 'btn', onclick: () => onQuit(true) }, 'Quit and end every session')),
+        el('button', { type: 'button', class: 'btn danger', onclick: () => onQuit(true) }, 'Quit and end every session')),
       el('p', { class: 'muted' }, 'The first keeps your sessions running for when foreman starts again; the second ends them, and asks first.')));
 
   // The built-in sounds, then those of your own that can be played, and the chosen one if it is gone.

@@ -325,7 +325,7 @@ function quitForeman(all) {
     el('p', {}, 'Their conversations are kept: Resume brings each one back later. Sessions started outside foreman go on.'),
     el('footer', {},
       el('button', { type: 'button', class: 'btn', autofocus: true, onclick: () => dialog.close() }, 'Cancel'),
-      el('button', { type: 'button', class: 'btn primary', onclick: () => { dialog.close(); quit(); } }, live === 1 ? 'End it and quit' : 'End them and quit'))));
+      el('button', { type: 'button', class: 'btn danger', onclick: () => { dialog.close(); quit(); } }, live === 1 ? 'End it and quit' : 'End them and quit'))));
   return dialog.showModal();
 }
 

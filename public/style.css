@@ -129,6 +129,19 @@ select {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238b919c' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: right 10px center; background-size: 14px 14px;
 }
+/* The system draws a select's list in its own size and colors. Where the browser lets the page draw it, it is as wide
+   as its select and follows the theme. */
+@supports (appearance: base-select) {
+  select, ::picker(select) { appearance: base-select; }
+  select::picker-icon { display: none; }
+  ::picker(select) {
+    box-sizing: border-box; min-width: anchor-size(width); margin: 4px 0; padding: 4px;
+    color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+  }
+  option { padding: 4px 8px; border-radius: 4px; }
+  option:hover, option:focus-visible { background: var(--selected); }
+  option:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+}
 input:focus-visible, textarea:focus-visible, select:focus-visible, button:focus-visible, .session:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 button, .btn { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; cursor: pointer; white-space: nowrap; }
 button:hover:not(:disabled), .btn:hover { border-color: var(--accent); }
@@ -136,6 +149,8 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .btn.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 85%, var(--text)); }
+.btn.danger { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, var(--panel)); }
+.btn.danger:hover:not(:disabled) { border-color: var(--bad); }
 .btn.ghost { background: transparent; border-color: transparent; }
 .btn.ghost:hover:not(:disabled) { border-color: var(--line); }
 .btn.sm { padding: 3px 9px; font-size: 12px; }
@@ -327,10 +342,13 @@ table.grid .end { text-align: right; white-space: nowrap; }
 .editor { padding: 8px 0; }
 .row { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 8px; }
 .row > .field, .row > input { flex: 1; }
-.row.add, .savebar { align-items: center; }
+/* Fields line up by their labels, since only some have a hint below; text and buttons, by their middle. */
+.row:not(:has(> .field)) { align-items: center; }
 /* With a labelled field, the button lines up with the control, not with the label above it. */
 .row.add:has(> .field) { align-items: flex-end; }
 .row.add:has(> .field) > .btn { font-size: 12px; }
+/* In a row whose fields have hints, that is a label and its gap down from the top. */
+.row:not(.add) > .field ~ button { margin-top: calc(1.4 * 12px + 4px); font-size: 12px; }
 .field { display: block; margin-bottom: 10px; color: var(--muted); font-size: 12px; }
 .field input, .field textarea, .field select { display: block; width: 100%; margin-top: 4px; }
 .skill-line { align-items: center; margin-top: -4px; font-size: 12px; }
@@ -342,7 +360,10 @@ table.grid .end { text-align: right; white-space: nowrap; }
 .settings .card { margin-bottom: 12px; }
 .settings .logs { margin: 6px 0 0; padding-left: 18px; }
 .savebar { min-height: 56px; position: sticky; bottom: 0; padding: 10px 0; background: var(--bg); }
-.check { display: block; margin: 4px 0; }
+.check { display: flex; align-items: flex-start; gap: 8px; margin: 4px 0; }
+.check input, .item .pick { accent-color: var(--accent); }
+/* Centered on the first line of its text, which may wrap. */
+.check input { flex: none; width: 13px; height: 13px; margin: calc((1lh - 13px) / 2) 0 0; }
 .status-error { color: var(--waiting); }
 .checks { margin: 0 0 8px; padding: 0; list-style: none; }
 .checks li { margin-bottom: 6px; }
