@@ -1,5 +1,7 @@
 # Gives a new issue or pull request an owner and a label: the repository's owner when nobody is assigned, and the label
 # its Conventional Commits title stands for when it has none. The issue templates already set theirs.
+# A pull request is assigned only when its author is the owner or in TRUSTED: being assigned is what starts auto-review in
+# foreman, on the owner's machine, so one from anyone else waits for the owner to look at it and take it.
 # pull_request_target is what lets it write on a pull request from a fork; it is safe only while this never checks out
 # or runs the pull request's code.
 name: triage
@@ -23,13 +25,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           OWNER: ${{ github.repository_owner }}
+          TRUSTED: aeanez
           NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
         run: |
           set -euo pipefail
           # Issues and pull requests share this endpoint.
           item="repos/$GITHUB_REPOSITORY/issues/$NUMBER"
           json=$(gh api "$item")
-          if [ "$(jq '.assignees | length' <<< "$json")" = 0 ]; then
+          assign=$(jq --arg trusted "$OWNER $TRUSTED" '
+            (.assignees | length) == 0 and (.pull_request == null or (.user.login | IN($trusted | splits(" +"))))
+          ' <<< "$json")
+          if [ "$assign" = true ]; then
             gh api --silent "$item/assignees" -f "assignees[]=$OWNER"
           fi
           if [ "$(jq '.labels | length' <<< "$json")" = 0 ]; then
