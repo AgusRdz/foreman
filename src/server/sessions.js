@@ -98,7 +98,7 @@ function lastConversation(s) {
   return fs.existsSync(transcriptOf(s, s.conversation)) ? s.conversation : s.id;
 }
 
-const withoutEnd = ({ endedAt, exitCode, waitingSince, parked, background, stopped, killed, cutShort, conversation, inner, leftBy, ...rest }) => rest;
+const withoutEnd = ({ endedAt, exitCode, waitingSince, parked, background, stopped, killed, cutShort, conversation, inner, leftBy, finishedAt, ...rest }) => rest;
 
 export function createSessionManager({ registry, getHost, getConfig, port, env, resolveClaude, newId, now, onChange, onWaiting = () => {}, running = async () => null, exitWait = EXIT_WAIT_MS, onDismissed = () => {} }) {
   // Sessions started outside foreman, known only by their hooks and only while they live.
@@ -130,7 +130,9 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
     const fields = applyHookEvent(session, event, now());
     const activity = applyActivity(session.activity, event, now());
     const unpark = session.parked && (fields?.state === 'waiting' || (event.event === 'UserPromptSubmit' && isMyPrompt(event.prompt)));
-    if (fields || activity || unpark) patch(session.id, { ...fields, ...(activity && { activity }), ...(unpark && { parked: null }) });
+    // Mine again: what I ask it now is not on its pull request.
+    const reopen = session.finishedAt && event.event === 'UserPromptSubmit' && isMyPrompt(event.prompt);
+    if (fields || activity || unpark || reopen) patch(session.id, { ...fields, ...(activity && { activity }), ...(unpark && { parked: null }), ...(reopen && { finishedAt: null }) });
     if (fields?.state === 'waiting' && find(session.id)) onWaiting(view(find(session.id)));
   }
 
@@ -195,21 +197,21 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
   }
 
   // One checkout holds one working session: an action without a worktree waits until the repo is free. The refusal names
-  // the session in the way, and whether a worktree could go around it. With besideResting, one left open after the same work
+  // the session in the way, and whether a worktree could go around it. For auto-review, one left open after the same work
   // is not in the way: the new session gets a worktree of its own next to it.
-  async function launchPlanned(plan, repo, size, name, options = cleanLaunchOptions(plan.action), besideResting = false) {
+  async function launchPlanned(plan, repo, size, name, options = cleanLaunchOptions(plan.action), auto = false) {
     const resolved = existingDirectory(plan.action.cwd ?? repo);
     const here = liveIn(resolved);
     const holder = here.find((s) => !s.worktree);
     const sameWork = here.filter((s) => s.action === plan.action.id && s.key === plan.key);
-    const beside = besideResting && sameWork.length > 0 && sameWork.every(isAtRest);
+    const beside = auto && sameWork.length > 0 && sameWork.every(isAtRest);
     const worktree = plan.worktree && (!plan.action.isolated || beside) ? newWorktree(resolved, plan.worktree) : plan.worktree;
     if (!worktree && holder) throw fail(409, `${resolved} already has a live session`, { session: holder.id, worktree: isCheckout(resolved) });
     const same = here.find((s) => s.worktree && s.worktree === worktree);
     if (same) throw fail(409, `worktree ${worktree} is already in use by a live session`, { session: same.id });
     return start({
       cwd: resolved, prompt: plan.prompt, size,
-      extra: { ...(name && { name }), action: plan.action.id, key: plan.key, repo: plan.repo ?? path.basename(resolved), ...(worktree && { worktree }), ...options },
+      extra: { ...(name && { name }), action: plan.action.id, key: plan.key, repo: plan.repo ?? path.basename(resolved), ...(worktree && { worktree }), ...(auto && { auto }), ...options },
     });
   }
 
@@ -225,11 +227,11 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
     },
 
     // With neither an item nor a key only a prompt without placeholders can run; it is stamped like a scheduled launch.
-    async launchAction({ action, item, key, repo, name, worktree, options, cols, rows }, { besideResting } = {}) {
+    async launchAction({ action, item, key, repo, name, worktree, options, cols, rows }, { auto } = {}) {
       const clean = cleanName(name);
       const chosen = ownOptions(options);
       const suffix = item === undefined && key === undefined ? stamp(new Date(now())) : undefined;
-      return launchPlanned(launchPlan({ actions: getConfig().actions, action, item, key, suffix, inWorktree: worktree === true }), repo, { cols, rows }, clean, chosen, besideResting);
+      return launchPlanned(launchPlan({ actions: getConfig().actions, action, item, key, suffix, inWorktree: worktree === true }), repo, { cols, rows }, clean, chosen, auto);
     },
 
     async launchScheduled({ action, repo }) {
@@ -293,6 +295,25 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
       if (!session) throw fail(404, 'unknown session');
       if (!restart && isLive(session)) patch(id, { killed: true });
       (await getHost()).kill(id);
+    },
+
+    // Its work is done and its result is somewhere else than in the session, such as on the pull request. Only the session
+    // itself can tell: a turn also ends with a question, or with something only I should read.
+    finish(id) {
+      const session = registry.get(id);
+      if (!session) throw fail(404, 'unknown session');
+      if (!isLive(session)) throw fail(409, 'session has ended');
+      patch(id, { finishedAt: new Date(now()).toISOString() });
+    },
+
+    // Settings may close the reviews auto-review started, some minutes after the turn that finished them. One that stopped
+    // short of the end of that turn, waits for me or is parked stays.
+    async closeFinished() {
+      const minutes = getConfig().autoReview?.closeFinished ?? null;
+      if (minutes === null) return;
+      const due = registry.all().filter((s) => s.auto && s.finishedAt && s.state === 'idle' && !s.stopped && !s.parked
+        && s.lastAnsweredAt >= s.finishedAt && Date.parse(s.lastAnsweredAt) + minutes * 60_000 <= now());
+      for (const s of due) await this.kill(s.id);
     },
 
     // Forgets an ended session here and its exited terminal in the pty-host, which drops a dead pty on kill.

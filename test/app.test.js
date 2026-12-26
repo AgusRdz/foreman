@@ -26,6 +26,7 @@ function fakeManager() {
     async create(body) { calls.push(['create', body]); return { id: 'new', state: 'starting' }; },
     async resume(id) { calls.push(['resume', id]); return { id, state: 'starting' }; },
     async kill(id) { calls.push(['kill', id]); },
+    finish(id) { calls.push(['finish', id]); },
     async rename(id, name) { calls.push(['rename', id, name]); if (id === 'ghost') throw Object.assign(new Error('unknown session'), { status: 404 }); },
     hook(event) { calls.push(['hook', event]); return event.session === 'abc'; },
     async launchAction(body) { calls.push(['launchAction', body]); return { id: 'launched', state: 'starting' }; },
@@ -164,6 +165,8 @@ test('rename passes the name to the manager, and its refusals keep their status'
   const s = await start();
   assert.equal((await s.call('POST', '/api/sessions/abc/rename', { body: JSON.stringify({ name: 'Billing' }) })).status, 200);
   assert.deepEqual(s.manager.calls, [['rename', 'abc', 'Billing']]);
+  assert.equal((await s.call('POST', '/api/sessions/abc/finish', { body: '{}' })).status, 200);
+  assert.deepEqual(s.manager.calls.at(-1), ['finish', 'abc']);
   assert.equal((await s.call('POST', '/api/sessions/ghost/rename', { body: JSON.stringify({ name: 'x' }) })).status, 404);
   s.stop();
 });

@@ -20,7 +20,7 @@ const TYPES = {
   '.png': 'image/png', '.webmanifest': 'application/manifest+json',
 };
 const IMAGE_EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/bmp': 'bmp' };
-const SESSION_PATH = /^\/api\/sessions\/([\w-]+)\/(resume|kill|rename|dismiss|park|unpark)$/;
+const SESSION_PATH = /^\/api\/sessions\/([\w-]+)\/(resume|kill|rename|dismiss|park|unpark|finish)$/;
 const SESSION_CHANGES = /^\/api\/sessions\/([\w-]+)\/(changes|diff)$/;
 const SCHEDULE_RUNS = /^\/api\/schedules\/([a-z0-9-]+)\/runs(?:\/([\w.-]+))?$/;
 const OWN_SOUND_PATH = /^\/sounds\/([a-z0-9][a-z0-9-]{0,39})$/;

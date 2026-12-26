@@ -31,7 +31,7 @@ export const defaultConfig = () => ({
   inbox: { github: { enabled: false }, gitlab: { enabled: false }, pollMinutes: 5, activeHours: null },
   schedules: [],
   autoReview: {
-    enabled: false, action: null, maxParallel: 2, maxRoundsPerPr: 3, rereviewOnPush: false, usageMax5h: null, usageMax7d: null, activeHours: null,
+    enabled: false, action: null, maxParallel: 2, maxRoundsPerPr: 3, rereviewOnPush: false, closeFinished: null, usageMax5h: null, usageMax7d: null, activeHours: null,
   },
   theme: { mode: 'system', light: 'light', dark: 'dark' },
   notifications: { system: true, sound: true, waitingSound: 'nudge', doneSound: 'settle' },
@@ -174,6 +174,7 @@ function validateAutoReview(raw = {}, actions) {
     maxParallel: whole(raw.maxParallel, 'autoReview.maxParallel', 2, 1, 10),
     maxRoundsPerPr: whole(raw.maxRoundsPerPr, 'autoReview.maxRoundsPerPr', 3, 1, 20),
     rereviewOnPush: flag(raw.rereviewOnPush, 'autoReview.rereviewOnPush', false),
+    closeFinished: raw.closeFinished === undefined || raw.closeFinished === null ? null : whole(raw.closeFinished, 'autoReview.closeFinished', null, 0, 1440),
     usageMax5h: limit(raw.usageMax5h, 'autoReview.usageMax5h'),
     usageMax7d: limit(raw.usageMax7d, 'autoReview.usageMax7d'),
     activeHours: validateActiveHours(raw.activeHours, 'autoReview.activeHours'),
