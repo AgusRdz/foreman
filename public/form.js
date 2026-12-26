@@ -1,5 +1,5 @@
 import { el } from './dom.js';
-import { EFFORTS, MODELS, OTHER_MODEL, PERMISSION_MODES, modelChoice } from './model.js';
+import { EFFORTS, MODELS, OTHER_MODEL, PERMISSION_MODES, modelChoice, otherModelProblem } from './model.js';
 
 // A titled block of a settings page.
 export const panel = (title, hint, ...children) => el('section', { class: 'panel' }, el('h2', {}, title), hint && el('p', { class: 'muted' }, hint), children);
@@ -41,11 +41,15 @@ export function launchOptionFields(holder, changed = () => {}) {
   const set = (name) => (value) => { holder[name] = value; changed(); };
   const choice = (name, values) => select([['', 'Default'], ...values.map((v) => [v, v])], holder[name] ?? '', set(name));
   const shown = modelChoice(holder.model);
-  const other = text(() => (shown === OTHER_MODEL ? holder.model : ''), set('model'), {
+  const validate = (picked) => other.setCustomValidity(otherModelProblem(picked, other.value));
+  const other = text(() => (shown === OTHER_MODEL ? holder.model : ''), (value) => { validate(OTHER_MODEL); set('model')(value); }, {
     hidden: shown !== OTHER_MODEL, placeholder: 'Full model name', 'aria-label': 'Model name', maxLength: 128,
+    // The browser cannot point at a box inside closed Options, and would refuse the form without a word.
+    oninvalid: () => { const options = other.closest('details'); if (options) options.open = true; },
   });
   const model = select([['', 'Default'], ...MODELS.map((m) => [m, m]), [OTHER_MODEL, 'Other\u2026']], shown, (value) => {
     other.hidden = value !== OTHER_MODEL;
+    validate(value);
     set('model')(other.hidden ? value : other.value);
     if (!other.hidden) other.focus();
   });

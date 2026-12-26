@@ -266,6 +266,9 @@ export const modelChoice = (model) => {
   return !name || MODELS.includes(name) ? name : OTHER_MODEL;
 };
 
+// Why the box under Other cannot be left as it is, or '' when it can: with no name the launch would quietly use the default.
+export const otherModelProblem = (choice, name) => (choice === OTHER_MODEL && !name.trim() ? 'Enter the model name, or choose Default' : '');
+
 // What a launch starts from: the options of its action, or the defaults, which are empty.
 export const launchOptions = (action) => ({ model: action?.model ?? '', effort: action?.effort ?? '', permissionMode: action?.permissionMode ?? '' });
 

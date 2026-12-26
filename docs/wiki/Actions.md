@@ -39,6 +39,8 @@ the editor your system gives text files. A skill of a plugin or of the repositor
 | Effort | `effort` | `--effort` | `low`, `medium`, `high`, `xhigh`, `max` |
 | Permission mode | `permissionMode` | `--permission-mode` | `manual`, `acceptEdits`, `plan`, `auto`, `dontAsk` |
 
+**Other…** asks for a model name before **Save** or **Launch** goes on.
+
 `dontAsk` denies what is not already allowed instead of asking, which suits schedules and auto-review: nothing waits on a
 question nobody will answer. `bypassPermissions` is not offered, and a `config.json` that has it is refused.
 
