@@ -97,5 +97,6 @@ test('a Mac is told apart by its platform', () => {
   assert.equal(isMac({ platform: 'MacIntel' }), true);
   assert.equal(isMac({ userAgentData: { platform: 'macOS' } }), true);
   assert.equal(isMac({ platform: 'Win32' }), false);
-  assert.equal(isMac(undefined), false);
+  // null, not undefined, which would read the navigator Node has of its own: on a Mac, that of a Mac.
+  assert.equal(isMac(null), false);
 });
