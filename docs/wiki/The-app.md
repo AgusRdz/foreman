@@ -45,7 +45,8 @@ in the palette. From a checkout, update with `git pull` and `npm install` instea
 
 The header shows how much is left of your plan's 5-hour session and of its week, such as **5h 35% left**, with a bar that
 empties as you use it. Each is green, amber from 20% left and red from 10%. Hover it, or reach it with `Tab`, for how much
-is used and when each starts over. It is read at most every five minutes.
+is used and when each starts over. With less room it drops the bars, then the word. It is read at most every five
+minutes.
 
 ## Quitting
 

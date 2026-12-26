@@ -7,7 +7,7 @@ const REFRESH_MS = 5 * 60_000;
 const gauge = ({ label, left, tone }) => el('span', { class: `gauge ${tone}` },
   label,
   left !== null && el('span', { class: 'gauge-bar', 'aria-hidden': 'true' }, el('span', { style: `width: ${left}%` })),
-  el('span', { class: 'left' }, left === null ? '?' : `${left}% left`));
+  el('span', { class: 'left' }, left === null ? '?' : [`${left}%`, el('span', { class: 'word' }, ' left')]));
 
 // Shown while the meter is hovered or focused: the title of an element takes a second to come, and never does by keyboard.
 const popup = (lines) => el('span', { class: 'usage-popup', role: 'tooltip', id: 'usage-popup' }, lines.map((line) => el('span', {}, line)));
