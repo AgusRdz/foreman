@@ -65,7 +65,7 @@ Windows and Linux. The release never waits for those runners.
 Started by hand from the Actions tab, it only builds, and keeps the archives as artifacts of the run.
 `node scripts/build.js --target darwin-arm64 --node <path>` does a macOS build by hand.
 
-The release key's private half is the repository secret `SIGNING_KEY`; its public half is in `src/commands/update.js`.
+The release key's private half is the secret `SIGNING_KEY` of the `release` environment, which only `v*` tags reach once the owner approves the run; its public half is in `src/commands/update.js`.
 
 ## The wiki
 
