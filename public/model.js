@@ -22,11 +22,15 @@ export function autoReviewLine(status) {
   return `Auto-review: ${status.running} of ${status.maxParallel} running${status.paused ? `, paused: ${status.paused}` : ''}`;
 }
 
-export function usageLabel(usage) {
-  if (!usage) return '';
-  if (usage.fiveHour === null && usage.sevenDay === null) return 'usage unavailable';
-  const percent = (value) => (value === null ? '?' : `${Math.round(value)}%`);
-  return `5h ${percent(usage.fiveHour)}, 7d ${percent(usage.sevenDay)}`;
+// The header meter: what is left of each window, null when its number was not read. The colors have the limits of the
+// context meter, so they turn with 20% and 10% left.
+export function usageLeft(usage) {
+  if (!usage || (usage.fiveHour === null && usage.sevenDay === null)) return [];
+  return [['5h', 'Session', usage.fiveHour, usage.fiveHourResets], ['7d', 'Week', usage.sevenDay, usage.sevenDayResets]].map(([label, name, value, resets]) => {
+    if (value === null) return { label, left: null, tone: '', detail: `${name}: not read` };
+    const used = Math.round(value);
+    return { label, left: 100 - used, tone: contextTone({ percent: used }) || 'good', detail: `${name}: ${used}% used${resets ? `, resets ${resets}` : ''}` };
+  });
 }
 
 // 131800 reads "131.8k" and a million "1M"; a figure that rounds up to the next unit moves to it.

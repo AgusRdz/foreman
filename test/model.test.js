@@ -4,7 +4,7 @@ import { launchPlan } from '../src/server/actions.js';
 import {
   actionsFor, autoReviewLine, cardTitle, isDone, shownState, clonesUnder, commandPreview, contextLine, contextPercent, filterRepos, filterSessions, inboxView, itemKey,
   keyOnlyActions, kindOf, lastActivityAt, launchBlocker, launchKinds, needsKey, nextWaiting, plainActions, branchLine, diffLineKind, rankItems, reviewTags, soundEvent, contextTone, hasNews, isStale, sinceLooked, stateLabel, cronWords, repoName, reviewActions, sessionFor, splitSessions,
-  stateCounts, syncLabel, tokenDetail, usageLabel, groupByWorkspace, groupState, sessionsHere, holdsCheckout, worktreeLoss,
+  stateCounts, syncLabel, tokenDetail, usageLeft, groupByWorkspace, groupState, sessionsHere, holdsCheckout, worktreeLoss,
   EFFORTS, MODELS, OTHER_MODEL, PERMISSION_MODES, clockChoices, launchOptions, modelChoice, otherModelProblem,
 } from '../public/model.js';
 import { EFFORTS as SERVER_EFFORTS, PERMISSION_MODES as SERVER_MODES, cleanLaunchOptions, newSessionArgs } from '../src/server/launch.js';
@@ -35,11 +35,22 @@ test('the inbox status line says whether auto-review is on, how many reviews run
   assert.equal(autoReviewLine({ enabled: true, running: 0, maxParallel: 2, paused: '5h usage 82%' }), 'Auto-review: 0 of 2 running, paused: 5h usage 82%');
 });
 
-test('the header meter shows both windows, rounds them, and says so when the numbers could not be read', () => {
-  assert.equal(usageLabel({ fiveHour: 12.4, sevenDay: 34 }), '5h 12%, 7d 34%');
-  assert.equal(usageLabel({ fiveHour: 12, sevenDay: null }), '5h 12%, 7d ?');
-  assert.equal(usageLabel({ fiveHour: null, sevenDay: null, error: 'claude failed' }), 'usage unavailable');
-  assert.equal(usageLabel(null), '');
+test('the header meter shows what is left of both windows, rounded, and nothing when the numbers could not be read', () => {
+  const left = (usage) => usageLeft(usage).map((w) => [w.label, w.left]);
+  assert.deepEqual(left({ fiveHour: 65.4, sevenDay: 19 }), [['5h', 35], ['7d', 81]]);
+  assert.deepEqual(left({ fiveHour: 100, sevenDay: null }), [['5h', 0], ['7d', null]]);
+  assert.deepEqual(left({ fiveHour: null, sevenDay: null, error: 'claude failed' }), []);
+  assert.deepEqual(left(null), []);
+  const details = usageLeft({ fiveHour: 65, sevenDay: 19, fiveHourResets: '3am' }).map((w) => w.detail);
+  assert.deepEqual(details, ['Session: 65% used, resets 3am', 'Week: 19% used']);
+});
+
+test('each window has its own color, by the number it shows: green, amber from 20% left and red from 10%', () => {
+  const tones = (fiveHour, sevenDay) => usageLeft({ fiveHour, sevenDay }).map((w) => w.tone);
+  assert.deepEqual(tones(65, 19), ['good', 'good']);
+  assert.deepEqual(tones(79.4, 79.5), ['good', 'warn']);
+  assert.deepEqual(tones(89, 90), ['warn', 'bad']);
+  assert.deepEqual(tones(100, null), ['bad', '']);
 });
 
 test('schedules can run prompts with no placeholders, and auto-review actions that apply to a review kind', () => {

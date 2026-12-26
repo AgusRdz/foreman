@@ -41,6 +41,13 @@ until the page loads the new version by itself and says it is running; when the 
 `~/.foreman/update.log` has the details. Settings, Integrations, Updates turns the check off or runs it now, and so does **Check for updates**
 in the palette. From a checkout, update with `git pull` and `npm install` instead.
 
+## Claude usage
+
+The header shows how much is left of your plan's 5-hour session and of its week, such as **5h 35% left**, with a bar that
+empties as you use it. Each is green, amber from 20% left and red from 10%. Hover one, or reach it with `Tab`, for how much
+of it is used and when it starts over. With less room it drops the bars, then the word. It is read at most every five
+minutes.
+
 ## Quitting
 
 Closing the window does not stop foreman: the server keeps running, and so do your sessions and their notifications.
