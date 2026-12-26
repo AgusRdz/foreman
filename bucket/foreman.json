@@ -1,12 +1,12 @@
 {
-  "version": "0.9.29",
+  "version": "0.9.30",
   "description": "Local workspace for running and supervising parallel Claude Code sessions",
   "homepage": "https://github.com/AgusRdz/foreman",
   "license": "MIT",
   "architecture": {
     "64bit": {
-      "url": "https://github.com/AgusRdz/foreman/releases/download/v0.9.29/foreman-win32-x64.tar.gz",
-      "hash": "45ab214cc08e681faa86fe9a85790c4f53dec6beb16a65ba8f9912b052194519",
+      "url": "https://github.com/AgusRdz/foreman/releases/download/v0.9.30/foreman-win32-x64.tar.gz",
+      "hash": "39357dcdc7e85bda31f7f0099b3396955226fcd83033f3e3c6a0d75459702d8b",
       "extract_dir": "foreman-win32-x64"
     }
   },
