@@ -22,6 +22,16 @@ test('the actions that use an account follow its new name, unless another accoun
   assert.equal(draft.actions[0].account, 'Job');
 });
 
+test('an account whose name is emptied before the new one is typed keeps its actions', () => {
+  const work = { name: '', folder: '/w' };
+  const draft = { accounts: [work], actions: [{ id: 'a', account: 'Work' }] };
+  assert.equal(renameAccount(draft, work, 'Work'), false);
+  assert.equal(draft.actions[0].account, 'Work');
+  work.name = 'Job';
+  assert.equal(renameAccount(draft, work, 'Work'), true);
+  assert.equal(draft.actions[0].account, 'Job');
+});
+
 test('with accounts in Settings, the default one drops the folder foreman inherited from a session of another account', () => {
   const inherited = { PATH: 'x', CLAUDE_CONFIG_DIR: '/h/.claude-work' };
   const accounts = [{ name: 'Work', folder: '/h/.claude-work' }];

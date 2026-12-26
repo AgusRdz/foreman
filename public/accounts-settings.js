@@ -1,10 +1,11 @@
 import { el } from './dom.js';
 import { panel, text } from './form.js';
 
-// A renamed account is followed by the actions that use it, unless the new name is already another one's.
+// A renamed account is followed by the actions that use it, unless the new name is already another one's. One left empty
+// on the way to the next is not a name yet, so from stays the last real one.
 export function renameAccount(draft, account, from) {
   const to = account.name.trim();
-  if (!from || to === from || draft.accounts.some((a) => a !== account && a.name.trim() === to)) return false;
+  if (!from || !to || to === from || draft.accounts.some((a) => a !== account && a.name.trim() === to)) return false;
   for (const action of draft.actions) if (action.account === from) action.account = to;
   return true;
 }
