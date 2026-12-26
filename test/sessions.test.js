@@ -647,3 +647,28 @@ test('a session the pty-host no longer knows is cut short, and Not now clears th
   assert.equal(manager.list()[0].cutShort, null);
   assert.deepEqual(await manager.resumeCut({}), []);
 });
+
+test('auto-review runs again beside a review left open, in a worktree of its own, and waits for one that is not done', async () => {
+  const { dir, calls, manager } = setup();
+  fs.mkdirSync(path.join(dir, '.git'));
+  const again = (options) => manager.launchAction({ action: 'review', item: ITEM, repo: dir }, options);
+  const beside = { besideResting: true };
+  const first = await again(beside);
+  assert.equal(first.worktree, 'review-42');
+  await assert.rejects(again(beside), { status: 409 }, 'the first one is still starting');
+  const event = (id, name, more) => manager.hook({ session: id, event: name, ...more });
+  event(first.id, 'UserPromptSubmit');
+  await assert.rejects(again(beside), { status: 409 }, 'working');
+  event(first.id, 'Notification', { notificationType: 'permission_prompt' });
+  await assert.rejects(again(beside), { status: 409 }, 'waiting for me');
+  event(first.id, 'StopFailure', { error: 'rate_limit' });
+  await assert.rejects(again(beside), { status: 409 }, 'stopped by an error');
+  event(first.id, 'UserPromptSubmit');
+  event(first.id, 'Stop');
+  await assert.rejects(again(), { status: 409 }, 'a launch of mine still says that one is open');
+  const second = await again(beside);
+  assert.equal(second.worktree, 'review-42-2');
+  assert.ok(calls.at(-1)[1].args.includes('--worktree=review-42-2'));
+  await assert.rejects(again(beside), { status: 409 }, 'the second one is still starting');
+  assert.equal(manager.list().length, 2);
+});

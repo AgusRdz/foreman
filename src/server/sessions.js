@@ -87,6 +87,8 @@ function workspaceOf(s) {
 }
 
 const isLive = (s) => s.state !== 'ended';
+// A session that did its turn, or that I interrupted: nothing runs in it. One an error stopped still has its turn to do.
+const isAtRest = (s) => s.state === 'idle' && (!s.stopped || s.stopped.why === 'interrupted');
 const samePath = (a, b) => (process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b);
 
 const withoutEnd = ({ endedAt, exitCode, waitingSince, parked, background, stopped, killed, cutShort, ...rest }) => rest;
@@ -185,12 +187,15 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
   }
 
   // One checkout holds one working session: an action without a worktree waits until the repo is free. The refusal names
-  // the session in the way, and whether a worktree could go around it.
-  async function launchPlanned(plan, repo, size, name, options = cleanLaunchOptions(plan.action)) {
+  // the session in the way, and whether a worktree could go around it. With besideResting, one left open after the same work
+  // is not in the way: the new session gets a worktree of its own next to it.
+  async function launchPlanned(plan, repo, size, name, options = cleanLaunchOptions(plan.action), besideResting = false) {
     const resolved = existingDirectory(plan.action.cwd ?? repo);
     const here = liveIn(resolved);
     const holder = here.find((s) => !s.worktree);
-    const worktree = plan.worktree && !plan.action.isolated ? newWorktree(resolved, plan.worktree) : plan.worktree;
+    const sameWork = here.filter((s) => s.action === plan.action.id && s.key === plan.key);
+    const beside = besideResting && sameWork.length > 0 && sameWork.every(isAtRest);
+    const worktree = plan.worktree && (!plan.action.isolated || beside) ? newWorktree(resolved, plan.worktree) : plan.worktree;
     if (!worktree && holder) throw fail(409, `${resolved} already has a live session`, { session: holder.id, worktree: isCheckout(resolved) });
     const same = here.find((s) => s.worktree && s.worktree === worktree);
     if (same) throw fail(409, `worktree ${worktree} is already in use by a live session`, { session: same.id });
@@ -212,11 +217,11 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
     },
 
     // With neither an item nor a key only a prompt without placeholders can run; it is stamped like a scheduled launch.
-    async launchAction({ action, item, key, repo, name, worktree, options, cols, rows }) {
+    async launchAction({ action, item, key, repo, name, worktree, options, cols, rows }, { besideResting } = {}) {
       const clean = cleanName(name);
       const chosen = ownOptions(options);
       const suffix = item === undefined && key === undefined ? stamp(new Date(now())) : undefined;
-      return launchPlanned(launchPlan({ actions: getConfig().actions, action, item, key, suffix, inWorktree: worktree === true }), repo, { cols, rows }, clean, chosen);
+      return launchPlanned(launchPlan({ actions: getConfig().actions, action, item, key, suffix, inWorktree: worktree === true }), repo, { cols, rows }, clean, chosen, besideResting);
     },
 
     async launchScheduled({ action, repo }) {

@@ -123,7 +123,7 @@ const autoReview = createAutoReview({
   getConfig: currentConfig,
   getItems: () => inbox.snapshot().items,
   getSessions: () => manager.list(),
-  launch: (request) => manager.launchAction(request),
+  launch: (request) => manager.launchAction(request, { besideResting: true }),
   usage,
   toast,
   ledgerFile: path.join(home, 'auto-review.json'),
