@@ -28,6 +28,8 @@ export function createHealthSection({ onHooks = () => {} } = {}) {
       onHooks();
       await refresh();
     } catch (err) {
+      // Those of the other accounts may be in by now.
+      onHooks();
       body.replaceChildren(el('p', { class: 'status-error', role: 'alert' }, `Installing the hooks failed: ${err.message}`));
     }
   }

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { accountEnv, defaultClaudeDir, processDirs, settingsFileOf } from '../accounts.js';
 import { autostartState } from '../autostart.js';
-import { hookCommand, installHooksFile } from '../hook-settings.js';
+import { hookCommand, installHooksFiles } from '../hook-settings.js';
 import { ensureToken, foremanHome, hostPipe, serverPort } from '../paths.js';
 import { hookEntry, hookSignature, isBinary, packageManager, publicDir, vendor, version } from '../runtime.js';
 import { createUpdateWatch } from './updates.js';
@@ -141,7 +141,7 @@ const link = createHostLink({
 });
 const updates = createUpdateWatch({ current: version, binary: isBinary, manager: packageManager, exe: process.execPath, home, enabled: () => currentConfig().updates.check });
 updates.start();
-app = createApp({ manager, changes, worktrees, worktreeInclude: createWorktreeInclude({ getRepos: () => repos.list(), getSessions: () => manager.list() }), skills: createSkills({ dir: path.join(defaultClaudeDir(), 'skills') }), images: claudeImages, favorites: createFavorites(path.join(home, 'favorite-repos.json')), configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks: () => allHooksFacts(settingsFiles(), hookSignature), installHooks: () => settingsFiles().forEach((file) => installHooksFile(file, hookCommand(hookEntry))), openHost: link.open, publicDir, vendor, home, updates, onQuit: () => shutdown() });
+app = createApp({ manager, changes, worktrees, worktreeInclude: createWorktreeInclude({ getRepos: () => repos.list(), getSessions: () => manager.list() }), skills: createSkills({ dir: path.join(defaultClaudeDir(), 'skills') }), images: claudeImages, favorites: createFavorites(path.join(home, 'favorite-repos.json')), configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks: () => allHooksFacts(settingsFiles(), hookSignature), installHooks: () => installHooksFiles(settingsFiles(), hookCommand(hookEntry)), openHost: link.open, publicDir, vendor, home, updates, onQuit: () => shutdown() });
 
 // A foreman already on the port is not a failure: autostart restarts a server that fails, and would keep trying.
 app.server.on('error', async (err) => {
