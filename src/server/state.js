@@ -44,10 +44,10 @@ const SWITCHES = new Set(['clear', 'resume']);
 // conversation, or the fields that follow a switch: conversation is null from the end of one to the start of the next.
 // It is the session's id until claude says otherwise. The start of the next is lost when the server was down, so my next
 // prompt names it too. A hook of an earlier version names none, and is taken as before.
-export function followConversation(session, { event, conversation, source, reason }) {
+export function followConversation(session, { event, conversation, reason }) {
   if (typeof conversation !== 'string') return {};
   const current = session.conversation === undefined ? session.id : session.conversation;
-  if (event === 'SessionStart' && (session.state === 'starting' || current === null || source === 'clear')) {
+  if (event === 'SessionStart' && (session.state === 'starting' || current === null)) {
     return conversation === current ? {} : movedTo(session, conversation);
   }
   if (event === 'UserPromptSubmit' && current === null) {

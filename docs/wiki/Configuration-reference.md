@@ -38,7 +38,7 @@ hand while foreman runs; a value foreman cannot use is refused with the reason.
 | `desktopSessions` | `4` | sessions a desktop holds, 1 to 16 |
 | `dismissEnded` | `null` | minutes after which a session that ended with `exit` or Kill leaves the list, 0 to 1440; `null` keeps it |
 | `shortcuts.controlOption` | `false` | on a Mac, foreman's shortcuts on Control+Option, and desktops on Control+Option+Shift |
-| `cleanup.sessionTemp` | `false` | remove Claude's temp files of a session when it is dismissed |
+| `cleanup.sessionTemp` | `false` | remove Claude's temp files of a session when it is dismissed, except those of a conversation still open elsewhere |
 | `cleanup.worktreeBranches` | `false` | delete a worktree's branch when you remove the worktree |
 | `cleanup.serverLogs` | `false` | keep the server's logs under 5 MB |
 | `updates.check` | `true` | check GitHub for a newer release, at start and every 12 hours |

@@ -299,9 +299,12 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
       if ((await host.list()).some((p) => p.id === id && !p.alive)) host.kill(id);
       registry.remove(id);
       onChange();
-      // What claude kept of each of its conversations goes, but not of one another session is or was in too.
-      const others = new Set([...registry.all(), ...outside.values()].flatMap(conversationsOf));
-      for (const conversation of conversationsOf(session)) if (!others.has(conversation)) onDismissed(conversation);
+      // What claude kept of each of its conversations goes, but not of one another session is or was in too, nor of one
+      // open in another terminal, which may not be listed. With no way to tell what is open, all of it stays.
+      const open = await running();
+      if (!open) return;
+      const inUse = new Set([...open, ...[...registry.all(), ...outside.values()].flatMap(conversationsOf)]);
+      for (const conversation of conversationsOf(session)) if (!inUse.has(conversation)) onDismissed(conversation);
     },
 
     hook(event) {

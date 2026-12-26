@@ -707,7 +707,7 @@ test('a plain session takes options too, and one that is not allowed starts noth
 
 test('dismissing a session tells the server, which may clear what Claude kept for it', async () => {
   const dismissed = [];
-  const { dir, manager } = setup({ ptys: [{ id: 'id-1', alive: false }], onDismissed: (id) => dismissed.push(id) });
+  const { dir, manager } = setup({ ptys: [{ id: 'id-1', alive: false }], running: async () => new Set(), onDismissed: (id) => dismissed.push(id) });
   const { id } = await manager.create({ cwd: dir });
   manager.exited(id, 0);
   await manager.dismiss(id);
@@ -715,15 +715,14 @@ test('dismissing a session tells the server, which may clear what Claude kept fo
 });
 
 // Ends the conversation a session is in and starts another one there, as /clear and /resume do.
-function moveTo(manager, id, to, why = 'clear') {
-  const from = manager.list().find((s) => s.id === id).conversation ?? id;
+function moveTo(manager, id, to, why = 'clear', from = manager.list().find((s) => s.id === id).conversation ?? id) {
   manager.hook({ session: id, event: 'SessionEnd', conversation: from, reason: why });
   manager.hook({ session: id, event: 'SessionStart', conversation: to, source: why });
 }
 
 test('dismissing a session gives up every conversation it was in, but not one another session is in too', async () => {
   const dismissed = [];
-  const { dir, manager } = setup({ onDismissed: (id) => dismissed.push(id) });
+  const { dir, manager } = setup({ running: async () => new Set(), onDismissed: (id) => dismissed.push(id) });
   const a = await manager.create({ cwd: dir });
   const b = await manager.create({ cwd: dir });
   for (const { id } of [a, b]) manager.hook({ session: id, event: 'SessionStart', conversation: id, source: 'startup' });
@@ -734,6 +733,34 @@ test('dismissing a session gives up every conversation it was in, but not one an
   manager.exited(a.id, 0);
   await manager.dismiss(a.id);
   assert.deepEqual(dismissed, [a.id, 'c2']);
+});
+
+test('dismissing a session keeps what claude has of a conversation open in another terminal, and all of it when that is unknown', async () => {
+  for (const [open, gone] of [[['c2'], ['id-1']], [['id-1'], ['c2']], [[], ['id-1', 'c2']], [null, []]]) {
+    for (const showExternalSessions of [true, false]) {
+      const dismissed = [];
+      const { dir, manager } = setup({ showExternalSessions, running: async () => open && new Set(open), onDismissed: (id) => dismissed.push(id) });
+      const { id } = await manager.create({ cwd: dir });
+      manager.hook({ session: id, event: 'SessionStart', conversation: id, source: 'startup' });
+      moveTo(manager, id, 'c2');
+      manager.exited(id, 0);
+      manager.hook({ session: 'c2', event: 'SessionStart', external: true, cwd: dir });
+      await manager.dismiss(id);
+      assert.deepEqual(manager.list(), []);
+      assert.deepEqual(dismissed, gone);
+    }
+  }
+});
+
+test('a /clear in a claude run inside a session does not move the session', async () => {
+  const { dir, manager } = setup();
+  const { id } = await manager.create({ cwd: dir });
+  manager.hook({ session: id, event: 'SessionStart', conversation: id, source: 'startup' });
+  manager.hook({ session: id, event: 'SessionStart', conversation: 'n1', source: 'startup' });
+  moveTo(manager, id, 'n2', 'clear', 'n1');
+  manager.hook({ session: id, event: 'SessionEnd', conversation: 'n2', reason: 'other' });
+  const [session] = manager.list();
+  assert.deepEqual([session.state, session.conversation ?? id], ['idle', id]);
 });
 
 test('an error of the conversation a /clear left is not shown for the next one', async () => {
