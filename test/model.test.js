@@ -5,7 +5,7 @@ import {
   actionsFor, autoReviewLine, cardTitle, isDone, shownState, clonesUnder, commandPreview, contextLine, contextPercent, filterRepos, filterSessions, inboxView, itemKey,
   keyOnlyActions, kindOf, lastActivityAt, launchBlocker, launchKinds, needsKey, nextWaiting, plainActions, branchLine, diffLineKind, rankItems, reviewTags, soundEvent, contextTone, hasNews, isStale, sinceLooked, stateLabel, cronWords, repoName, reviewActions, sessionFor, splitSessions,
   stateCounts, syncLabel, tokenDetail, usageLeft, groupByWorkspace, groupState, sessionsHere, holdsCheckout, worktreeLoss,
-  EFFORTS, MODELS, OTHER_MODEL, PERMISSION_MODES, accountChoices, accountLabel, clockChoices, launchOptions, modelChoice, otherModelProblem,
+  EFFORTS, MODELS, OTHER_MODEL, PERMISSION_MODES, accountChoices, accountFilters, accountLabel, filterByAccount, clockChoices, launchOptions, modelChoice, otherModelProblem,
 } from '../public/model.js';
 import { EFFORTS as SERVER_EFFORTS, PERMISSION_MODES as SERVER_MODES, cleanLaunchOptions, newSessionArgs } from '../src/server/launch.js';
 
@@ -466,4 +466,14 @@ test('with accounts in Settings every session of foreman says its own, and with 
   assert.equal(accountLabel({ external: true }, accounts), null, 'one started outside does not say');
   assert.equal(accountLabel({}, []), null);
   assert.equal(accountLabel({ account: 'Work' }, []), 'Work', 'one whose account left Settings still says it');
+});
+
+test('the list narrows to the sessions of one account, offered only when they run with more than one', () => {
+  const accounts = [{ name: 'Work', folder: '/h/.claude-work' }, { name: 'Unused', folder: '/h/.claude-x' }];
+  const own = { id: 'a' }, work = { id: 'b', account: 'Work' }, old = { id: 'c', account: 'Old' }, outside = { id: 'd', external: true };
+  assert.deepEqual(accountFilters([old, work, own, outside], accounts).map((a) => [a.id, a.label, a.count]), [[null, 'All accounts', 4], ['Default', 'Default', 1], ['Work', 'Work', 1], ['Old', 'Old', 1]]);
+  assert.deepEqual(accountFilters([own, outside], accounts), []);
+  assert.deepEqual(accountFilters([own], []), []);
+  const ids = (account) => filterByAccount([own, work, outside], account, accounts).map((s) => s.id);
+  assert.deepEqual([ids(null), ids('Default'), ids('Work')], [['a', 'b', 'd'], ['a'], ['b']]);
 });

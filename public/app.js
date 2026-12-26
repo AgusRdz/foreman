@@ -7,7 +7,7 @@ import { el } from './dom.js';
 import { createInbox } from './inbox.js';
 import { icon } from './icons.js';
 import { isMac, setShortcutStyle, shortcutOf, withKeys } from './keys.js';
-import { cardTitle, hasNews, isDone, isLive, itemKey, keyOnlyActions, kindOf, needsKey, nextWaiting, sinceLooked, soundEvent, stateCounts } from './model.js';
+import { accountFilters, accountLabel, cardTitle, hasNews, isDone, isLive, itemKey, keyOnlyActions, kindOf, needsKey, nextWaiting, sinceLooked, soundEvent, stateCounts, filterByAccount } from './model.js';
 import { busyButtons, openNewSession } from './new-session.js';
 import { openPalette } from './palette.js';
 import { createSeen } from './seen.js';
@@ -30,6 +30,8 @@ let tokens = {};
 let selectedId = null;
 let view = 'inbox';
 let kind = 'all';
+// The account whose sessions are listed, or null for all of them.
+let account = null;
 // The sessions whose Changes tab was left open.
 const onChanges = new Set();
 let socket = null;
@@ -492,13 +494,22 @@ function toggleSettings() {
 $('open-inbox').onclick = showInbox;
 $('open-settings').onclick = toggleSettings;
 
+const ofAccount = () => filterByAccount(sessions, account, config.accounts);
+
+// A filter whose button is gone, with its last session or with a change in Settings, would leave a list with no way out.
+function dropEmptyFilters() {
+  if (!accountFilters(sessions, config.accounts).some((a) => a.id === account)) account = null;
+  if (kind !== 'all' && !ofAccount().some((s) => kindOf(s) === kind)) kind = 'all';
+}
+
 function renderAll() {
+  dropEmptyFilters();
   seen.look(viewingId(), sessions);
   renderPills();
   renderCut();
   const shown = withDone();
-  renderSessions({ kindsRoot: $('kinds'), cardsRoot: $('cards') }, {
-    sessions: shown, actions: config.actions, accounts: config.accounts, tokens, selectedId: { session: selectedId, desk: desk.focused }[view] ?? null, kind, hasNews: (s) => hasNews(s, seen.of(s.id)), onKind: (id) => { kind = id; renderAll(); }, onSelect: pick, onRename: rename, onEditEnd: backToWork,
+  renderSessions({ accountsRoot: $('accounts'), kindsRoot: $('kinds'), cardsRoot: $('cards') }, {
+    sessions: shown, actions: config.actions, accounts: config.accounts, tokens, selectedId: { session: selectedId, desk: desk.focused }[view] ?? null, account, kind, onAccount: (id) => { account = id; renderAll(); }, hasNews: (s) => hasNews(s, seen.of(s.id)), onKind: (id) => { kind = id; renderAll(); }, onSelect: pick, onRename: rename, onEditEnd: backToWork,
   });
   const session = shown.find((s) => s.id === selectedId);
   if (view === 'session' && session) detail.render(session, config.actions, tokens, sinceLooked(session, seen.of(session.id)), config.accounts);
@@ -591,6 +602,7 @@ function goToWaiting() {
   const target = nextWaiting(withDone(), view === 'desk' ? desk.focused : selectedId);
   if (!target) return;
   if (kind !== 'all' && kindOf(target) !== kind) kind = 'all';
+  if (account !== null && accountLabel(target, config.accounts) !== account) account = null;
   pick(target.id);
 }
 
@@ -638,7 +650,7 @@ $('open-desk').onclick = showDesk;
 function paletteItems() {
   const here = view === 'session' && sessions.some((s) => s.id === selectedId);
   const other = tabOf(selectedId) === 'changes' ? TABS[0] : TABS[1];
-  const listed = listedSessions(sessions, kind).all;
+  const listed = listedSessions(ofAccount(), kind).all;
   return [
     ...(here ? [...(isOutside(selectedId) ? [] : [{ label: `Show ${other[0]}`, run: () => showTab(other[0]) }]), ...detail.commands()].map((c) => ({ group: 'This session', ...c })) : []),
     ...[...listed, ...sessions.filter((s) => !listed.includes(s))].filter((s) => !here || s.id !== selectedId).map((s) => {
@@ -683,7 +695,7 @@ document.addEventListener('keydown', (ev) => {
     else if (shortcut.action === 'desktop') goToDesk(shortcut.index);
     else if (shortcut.action === 'palette') openPalette($('palette-dialog'), paletteItems());
     else {
-      const target = listedSessions(sessions, kind).all[shortcut.index];
+      const target = listedSessions(ofAccount(), kind).all[shortcut.index];
       if (target) pick(target.id);
     }
   } else if (view === 'inbox' && !typing(ev.target) && inbox.key(ev)) {
@@ -764,7 +776,6 @@ function connect() {
       const was = before.find((s) => s.id === selectedId)?.state;
       if (view === 'session' && was === 'working' && tabOf(selectedId) === 'changes' && sessions.find((s) => s.id === selectedId)?.state !== 'working') changes.refresh();
       openFromLink();
-      if (kind !== 'all' && !sessions.some((s) => kindOf(s) === kind)) kind = 'all';
       renderAll();
     } else if (msg.type === 'inbox') {
       inboxSnapshot = msg;

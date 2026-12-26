@@ -1,7 +1,7 @@
 import { deferWhilePressed, el } from './dom.js';
 import { icon } from './icons.js';
 import { ageLabel, withKeys } from './keys.js';
-import { accountLabel, cardTitle, contextPercent, contextTone, filterSessions, groupByWorkspace, groupState, isStale, lastActivityAt, launchKinds, repoName, shownState, splitSessions, stateLabel, tokenDetail, workspaceOf } from './model.js';
+import { accountFilters, accountLabel, cardTitle, contextPercent, contextTone, filterByAccount, filterSessions, groupByWorkspace, groupState, isStale, lastActivityAt, launchKinds, repoName, shownState, splitSessions, stateLabel, tokenDetail, workspaceOf } from './model.js';
 
 const SHORTCUTS = 9;
 
@@ -143,8 +143,10 @@ export function renderSessions(roots, props) {
 }
 
 function draw() {
-  const { roots: { kindsRoot, cardsRoot }, props: { sessions, actions, accounts, tokens, selectedId, kind, hasNews, onKind, onSelect } } = latest;
+  const { roots: { accountsRoot, kindsRoot, cardsRoot }, props: { sessions: every, actions, accounts, tokens, selectedId, account, kind, hasNews, onAccount, onKind, onSelect } } = latest;
+  const sessions = filterByAccount(every, account, accounts);
   if (editing && !sessions.some((s) => s.id === editing)) editing = null;
+  patch(accountsRoot, accountFilters(every, accounts).map((a) => el('button', { type: 'button', class: `pill${a.id === account ? ' on' : ''}`, 'aria-pressed': String(a.id === account), onclick: () => onAccount(a.id) }, `${a.label} ${a.count}`)));
   const kinds = launchKinds(sessions, actions);
   // With one kind of session, All and that kind are the same list: no chips.
   patch(kindsRoot, kinds.length > 2 ? kinds.map((k) => el('button', { type: 'button', class: `pill${k.id === kind ? ' on' : ''}`, onclick: () => onKind(k.id) }, `${k.label} ${k.count}`)) : []);
