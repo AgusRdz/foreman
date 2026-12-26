@@ -90,6 +90,8 @@ await shot('desktop');
 await page.keyboard.press('Alt+KeyK');
 await page.keyboard.type('re');
 await shot('palette');
+// The first Escape only clears what was typed.
+await page.keyboard.press('Escape');
 await page.keyboard.press('Escape');
 
 await page.keyboard.press('Alt+KeyN');
