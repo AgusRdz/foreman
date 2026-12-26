@@ -1,16 +1,18 @@
-# Runs the tests of a pull request on GitHub's machines, so nobody has to run a stranger's code on theirs to know whether
-# it works. It must stay on pull_request, never pull_request_target: from a fork, that gives it a read-only token and no
+# Runs the tests of each pull request and of each push to main on GitHub's machines, so nobody has to run a stranger's
+# code on theirs to know whether it works. For pull requests it must stay on pull_request, never pull_request_target: from a fork, that gives it a read-only token and no
 # secrets. Actions are pinned to the commit of their release.
 name: test
 
 on:
   pull_request:
+  push:
+    branches: [main]
 
 permissions:
   contents: read
 
 concurrency:
-  group: test-${{ github.event.pull_request.number }}
+  group: test-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
 jobs:
