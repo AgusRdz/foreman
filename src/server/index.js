@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { defaultClaudeDir, processDirs, settingsFileOf } from '../accounts.js';
+import { accountEnv, defaultClaudeDir, processDirs, settingsFileOf } from '../accounts.js';
 import { autostartState } from '../autostart.js';
 import { hookCommand, installHooksFile } from '../hook-settings.js';
 import { ensureToken, foremanHome, hostPipe, serverPort } from '../paths.js';
@@ -111,7 +111,8 @@ const doctor = createDoctor({
   self: true,
   autostart: autostartState,
 });
-const usage = createUsageReader({ run: createRunner({ batchViaShell: true }), now: Date.now });
+// The usage is that of the default account.
+const usage = createUsageReader({ run: createRunner({ batchViaShell: true, env: () => accountEnv(process.env, { accounts: currentConfig().accounts }) }), now: Date.now });
 const scheduler = createScheduler({
   getConfig: currentConfig,
   launch: (request) => manager.launchScheduled(request),

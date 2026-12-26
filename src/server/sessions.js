@@ -170,7 +170,7 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
     const file = resolveClaude();
     if (!file) throw fail(400, 'claude was not found on PATH');
     const host = await getHost();
-    await host.spawn({ id: session.id, file, args, cwd, env: sessionEnv(env, session.id, port, session.claudeDir), ...sizeOf(size) });
+    await host.spawn({ id: session.id, file, args, cwd, env: sessionEnv(env, session.id, port, { claudeDir: session.claudeDir, accounts: getConfig().accounts }), ...sizeOf(size) });
   }
 
   async function start({ id = newId(), cwd, prompt, size, extra }) {

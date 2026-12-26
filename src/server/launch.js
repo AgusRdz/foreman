@@ -1,3 +1,5 @@
+import { accountEnv } from '../accounts.js';
+
 export const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 // bypassPermissions is left out on purpose: schedules and auto-review start sessions with nobody watching.
 export const PERMISSION_MODES = ['manual', 'acceptEdits', 'plan', 'auto', 'dontAsk'];
@@ -45,7 +47,7 @@ function withoutTerminal(base) {
 }
 
 // Claude is not told to draw images: forced, it picks kitty's unicode placeholders, which the page's terminal cannot draw.
-// claudeDir is the folder of an account; without one the variable is left as it was, which is the default account.
-export const sessionEnv = (base, id, port, claudeDir) => ({
-  ...withoutTerminal(withoutApiKeys(base)), FOREMAN_SESSION: id, FOREMAN_PORT: String(port), ...(claudeDir && { CLAUDE_CONFIG_DIR: claudeDir }),
+// account says which one it runs with, as accountEnv takes it.
+export const sessionEnv = (base, id, port, account) => ({
+  ...accountEnv(withoutTerminal(withoutApiKeys(base)), account), FOREMAN_SESSION: id, FOREMAN_PORT: String(port),
 });

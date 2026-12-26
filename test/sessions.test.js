@@ -14,7 +14,7 @@ const ACTIONS = [
 ];
 const ITEM = { key: '42', url: 'https://example.com/octo/widgets/pull/42', repo: 'octo/widgets', title: 'T' };
 
-function setup({ onWaiting, running, showExternalSessions = true, claude = '/bin/claude', ptys = [], actions = ACTIONS, dismissEnded = null, exitWait, onDismissed, accounts } = {}) {
+function setup({ onWaiting, running, showExternalSessions = true, claude = '/bin/claude', ptys = [], actions = ACTIONS, dismissEnded = null, exitWait, onDismissed, accounts, env = { PATH: 'x' } } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'foreman-sess-'));
   const calls = [];
   const host = {
@@ -30,7 +30,7 @@ function setup({ onWaiting, running, showExternalSessions = true, claude = '/bin
     getHost: async () => host,
     getConfig: () => ({ actions, showExternalSessions, dismissEnded, accounts }),
     port: 7430,
-    env: { PATH: 'x' },
+    env,
     resolveClaude: () => claude,
     newId: () => `id-${++n}`,
     now: () => now,
@@ -954,6 +954,15 @@ test('a session resumes in the folder of its account after the account is rename
   assert.deepEqual(await resumed(), ['Work', '/h/.claude-work']);
   accounts.length = 0;
   assert.deepEqual(await resumed(), ['Work', '/h/.claude-work']);
+});
+
+test('foreman started from a session of another account still runs the default one in its own folder', async () => {
+  const { dir, manager, calls } = setup({ accounts: [{ name: 'Work', folder: '/h/.claude-work' }], env: { PATH: 'x', CLAUDE_CONFIG_DIR: '/h/.claude-work' } });
+  const { id } = await manager.create({ cwd: dir });
+  assert.equal('CLAUDE_CONFIG_DIR' in calls.at(-1)[1].env, false);
+  manager.exited(id, 0);
+  await manager.resume(id);
+  assert.equal('CLAUDE_CONFIG_DIR' in calls.at(-1)[1].env, false);
 });
 
 test('what is open is asked while a dismissed session is still listed, since its account may be in no other place', async () => {

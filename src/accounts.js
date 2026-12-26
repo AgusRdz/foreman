@@ -5,6 +5,16 @@ import path from 'node:path';
 // used by leaving CLAUDE_CONFIG_DIR unset, never by setting it to ~/.claude: some of its files are outside that folder.
 export const defaultClaudeDir = (home = os.homedir()) => path.join(home, '.claude');
 
+// The environment of a claude that runs with an account: claudeDir is its folder, none for the default one. foreman may have
+// been started from a session of another account, whose folder it then inherits, so with accounts in Settings that one is
+// dropped. With none it is left as it was, for whoever exports the variable for every claude.
+export function accountEnv(base, { claudeDir, accounts = [] } = {}) {
+  if (claudeDir) return { ...base, CLAUDE_CONFIG_DIR: claudeDir };
+  if (!accounts.length) return base;
+  const { CLAUDE_CONFIG_DIR, ...rest } = base;
+  return rest;
+}
+
 export const settingsFileOf = (dir) => path.join(dir, 'settings.json');
 
 // Where claude writes a file for each of its processes: the default account, those in Settings, and those sessions still
