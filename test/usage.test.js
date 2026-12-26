@@ -5,7 +5,13 @@ import { createUsageReader, parseUsage } from '../src/server/usage.js';
 const SAMPLE = 'Current session: 12% used\nResets 3pm\n\nCurrent week (all models): 34% used\nResets Mon\n';
 
 test('the session and the weekly percentages are read from the /usage text', () => {
-  assert.deepEqual(parseUsage(SAMPLE), { fiveHour: 12, sevenDay: 34 });
+  assert.deepEqual(parseUsage(SAMPLE), { fiveHour: 12, sevenDay: 34, fiveHourResets: '3pm', sevenDayResets: 'Mon' });
+});
+
+test('when each window starts over is read from its own line too, without the time zone, and left out when not said', () => {
+  const text = 'Current session: 67% used \u00b7 2h 15m of 5h \u00b7 resets Dec 26 at 3am (America/New_York)\nCurrent week (all models): 20% used \u00b7 day 5 of 7 \u00b7 resets Dec 28 at 9am (America/New_York)\n';
+  assert.deepEqual(parseUsage(text), { fiveHour: 67, sevenDay: 20, fiveHourResets: 'Dec 26 at 3am', sevenDayResets: 'Dec 28 at 9am' });
+  assert.deepEqual(parseUsage('Current session: 5% used\nCurrent week (all models): 8% used \u00b7 resets Mon'), { fiveHour: 5, sevenDay: 8, sevenDayResets: 'Mon' });
 });
 
 test('CRLF, colour codes, decimals and extra lines around the numbers do not matter', () => {
@@ -15,8 +21,8 @@ test('CRLF, colour codes, decimals and extra lines around the numbers do not mat
 
 test('a label with its bar and percentage on the following lines is read too, up to the next label', () => {
   const stacked = 'Settings\r\n\r\n Current session\r\n \u2588\u2588\u2588\u2591\u2591\u2591 12% used\r\n Resets 3pm\r\n\r\n Current week (all models)\r\n \u2588\u2588\u2591\u2591\u2591\u2591 34% used\r\n Resets Mon\r\n\r\n Current week (Opus)\r\n 90% used\r\n';
-  assert.deepEqual(parseUsage(stacked), { fiveHour: 12, sevenDay: 34 });
-  assert.deepEqual(parseUsage('Current session\nResets 3pm\nCurrent week (all models)\n 8% used'), { fiveHour: null, sevenDay: 8 });
+  assert.deepEqual(parseUsage(stacked), { fiveHour: 12, sevenDay: 34, fiveHourResets: '3pm', sevenDayResets: 'Mon' });
+  assert.deepEqual(parseUsage('Current session\nResets 3pm\nCurrent week (all models)\n 8% used'), { fiveHour: null, sevenDay: 8, fiveHourResets: '3pm' });
 });
 
 test('a window that is missing comes back null, and unrelated text is all null', () => {
@@ -39,7 +45,7 @@ function reader(outputs) {
 
 test('a read runs claude -p /usage and answers with the numbers and when they were read', async () => {
   const { usage, calls } = reader([SAMPLE]);
-  assert.deepEqual(await usage.read(), { fiveHour: 12, sevenDay: 34, readAt: new Date(1_000_000).toISOString() });
+  assert.deepEqual(await usage.read(), { fiveHour: 12, sevenDay: 34, fiveHourResets: '3pm', sevenDayResets: 'Mon', readAt: new Date(1_000_000).toISOString() });
   assert.deepEqual(calls, [['claude', ['-p', '/usage']]]);
 });
 
