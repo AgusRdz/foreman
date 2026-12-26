@@ -1,7 +1,7 @@
 # Inbox
 
-The Inbox (`Alt+I`) lists your pull requests on GitHub and merge requests on GitLab: those waiting for your review, and
-your own. Under them come the open issues assigned to you. It is what foreman shows when no session is selected.
+The Inbox (`Alt+I`) lists your pull requests on GitHub and merge requests on GitLab: those waiting for your review or
+assigned to you, and your own. Under them come the open issues assigned to you. It is what foreman shows when no session is selected.
 
 ![The Inbox, with review requests, your own pull requests and the issues assigned to you](../images/inbox.png)
 
@@ -29,7 +29,10 @@ Tick the box before an item's number, or press `x` on it, to pick several: a bar
 every picked item has, with how many each would start, and starts one session per item, each in the list without
 opening it. An item already running that action is left out.
 
-**Snooze** hides a review request until it changes in any way. The **snoozed** button next to the heading shows the
+One that is only assigned to you says **assigned**. It gets the same buttons as a review request, and
+[auto-review](Auto-review.md) takes it too.
+
+**Snooze** hides a review request, or one assigned to you, until it changes in any way. The **snoozed** button next to the heading shows the
 hidden ones.
 
 ## Keys

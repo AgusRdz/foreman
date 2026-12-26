@@ -1,12 +1,17 @@
 import { normalizeRemote } from '../repos.js';
-import { cleanItemFields, eachLimit, issueItem, listKinds, parseJson } from './item.js';
+import { cleanItemFields, eachLimit, issueItem, listKinds, parseJson, requestKind } from './item.js';
 
 const DETAILS_AT_ONCE = 4;
 const CI = {
   success: 'success', failed: 'failed', running: 'running', pending: 'running', created: 'running', preparing: 'running', waiting_for_resource: 'running', scheduled: 'running',
 };
 const MY_REVIEW = { approved: 'approved', requested_changes: 'changes', reviewed: 'commented', review_started: 'started', unapproved: 'removed' };
-const FILTER = { review: 'reviewer_username', mine: 'author_username' };
+// Assigned leaves out what the other two already list, so no merge request shows twice.
+const FILTER = {
+  review: (me) => `reviewer_username=${me}`,
+  mine: (me) => `author_username=${me}`,
+  assigned: (me) => `assignee_username=${me}&not%5Bauthor_username%5D=${me}&not%5Breviewer_username%5D=${me}`,
+};
 
 export function createGitlabProvider({ run, host }) {
   const glab = async (endpoint) => parseJson(await run('glab', ['api', ...(host ? ['--hostname', host] : []), endpoint]), 'glab');
@@ -18,9 +23,9 @@ export function createGitlabProvider({ run, host }) {
     if (!fields) return null;
     // The link names the host glab actually talked to, which matters when no host is configured.
     return {
-      source: 'gitlab', kind, key: fields.key, title: fields.title, url: fields.url, repo: fields.repo, remote: normalizeRemote(`https://${new URL(fields.url).hostname}/${fields.repo}`),
+      source: 'gitlab', ...requestKind(kind), key: fields.key, title: fields.title, url: fields.url, repo: fields.repo, remote: normalizeRemote(`https://${new URL(fields.url).hostname}/${fields.repo}`),
       author: mr.author?.username ?? '', draft: (mr.draft ?? mr.work_in_progress) === true, updatedAt: mr.updated_at, headSha: mr.sha, ci: 'none',
-      projectId: String(mr.project_id ?? ''), conflicts: mr.has_conflicts === true, approvals: null, changesRequested: false, myReview: kind === 'review' ? 'none' : null,
+      projectId: String(mr.project_id ?? ''), conflicts: mr.has_conflicts === true, approvals: null, changesRequested: false, myReview: kind !== 'mine' ? 'none' : null,
     };
   }
 
@@ -46,7 +51,7 @@ export function createGitlabProvider({ run, host }) {
 
   async function fetchKind(kind) {
     if (kind === 'issue') return fetchIssues();
-    const list = await glab(`merge_requests?scope=all&state=opened&${FILTER[kind]}=${encodeURIComponent(me)}&per_page=50`);
+    const list = await glab(`merge_requests?scope=all&state=opened&${FILTER[kind](encodeURIComponent(me))}&per_page=50`);
     if (!Array.isArray(list)) throw new Error('glab returned an unexpected answer');
     const items = list.map((mr) => toItem(kind, mr)).filter(Boolean);
     await eachLimit(items.filter((i) => i.projectId), DETAILS_AT_ONCE, addDetails);

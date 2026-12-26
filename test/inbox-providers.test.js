@@ -33,7 +33,7 @@ const gh = (nodesByKind) => async (name, args) => {
   assert.deepEqual(args.slice(0, 3), ['api', 'graphql', '-f']);
   const query = args[3];
   assert.match(query, /^query=/);
-  const kind = query.includes('review-requested:@me') ? 'review' : query.includes('author:@me') ? 'mine' : query.includes('assignee:@me') ? 'issue' : assert.fail(query);
+  const kind = query.includes('is:pr assignee:@me') ? 'assigned' : query.includes('review-requested:@me') ? 'review' : query.includes('author:@me') ? 'mine' : query.includes('assignee:@me') ? 'issue' : assert.fail(query);
   const result = nodesByKind[kind] ?? [];
   if (result instanceof Error) throw result;
   return JSON.stringify({ data: { search: { nodes: result } } });
@@ -93,8 +93,8 @@ function glab(byPath) {
         return JSON.stringify(result);
       }
     }
-    // Most tests are about merge requests and have no issues.
-    return endpoint.startsWith('issues?') ? '[]' : assert.fail(endpoint);
+    // Most tests are about requests to review or my own, and have no issues and nothing else assigned.
+    return endpoint.startsWith('issues?') || endpoint.includes('&assignee_username=') ? '[]' : assert.fail(endpoint);
   };
   return { run, calls };
 }
@@ -117,7 +117,7 @@ test('github reviews say who approved, whether someone else asked for changes, a
     pr(1, { mergeable: 'CONFLICTING', repository: { nameWithOwner: 'o/w', databaseId: 77 }, viewerLatestReview: { state: 'APPROVED' }, latestOpinionatedReviews: { nodes: [review('APPROVED', 'me'), review('CHANGES_REQUESTED', 'bob')] } }),
     pr(2, { viewerLatestReview: { state: 'CHANGES_REQUESTED' }, latestOpinionatedReviews: { nodes: [review('CHANGES_REQUESTED', 'me')] } }),
   ];
-  const run = async (_name, args) => JSON.stringify({ data: { viewer: { login: 'me' }, search: { nodes: args[3].includes('is:issue') ? [] : nodes } } });
+  const run = async (_name, args) => JSON.stringify({ data: { viewer: { login: 'me' }, search: { nodes: args[3].includes('assignee:@me') ? [] : nodes } } });
   const { items } = await createGithubProvider({ run }).list();
   const facts = (i) => [i.projectId, i.conflicts, i.approvals.given, i.changesRequested, i.myReview];
   assert.deepEqual(items.map(facts), [['77', true, 1, true, 'approved'], ['', false, 0, false, 'changes'], ['77', true, 1, true, null], ['', false, 0, false, null]]);
@@ -193,6 +193,28 @@ test('issues assigned to me come from their own query, with none of a pull reque
     projectId: '77', conflicts: false, approvals: null, changesRequested: false, myReview: null,
   });
   assert.equal(items.filter((i) => i.kind === 'issue').length, 1);
+});
+
+test('pull requests assigned to me are to review and marked as assigned, without those I opened or am asked to review', async () => {
+  const queries = [];
+  const run = async (name, args) => { queries.push(args[3]); return gh({ mine: [pr(1)], assigned: [pr(2)], issue: [issue(5)] })(name, args); };
+  const { items, error } = await createGithubProvider({ run }).list();
+  assert.equal(error, undefined);
+  assert.ok(queries.some((q) => q.includes('is:pr assignee:@me -author:@me -review-requested:@me is:open') && q.includes('... on PullRequest {')));
+  assert.deepEqual(items.map((i) => [i.kind, i.key, i.assigned, i.myReview]), [['review', '2', true, 'none'], ['mine', '1', undefined, null], ['issue', '5', undefined, null]]);
+});
+
+test('gitlab merge requests assigned to me are to review and marked as assigned, with their details', async () => {
+  const { run } = glab({
+    user: { username: 'carol' },
+    'merge_requests?scope=all&state=opened&assignee_username=carol&not%5Bauthor_username%5D=carol&not%5Breviewer_username%5D=carol&per_page=50': [mr(4, { project_id: 9 })],
+    merge_requests: [],
+    'projects/9/merge_requests/4/': [],
+    'projects/9/merge_requests/4': { head_pipeline: { status: 'success' } },
+  });
+  const { items, error } = await createGitlabProvider({ run }).list();
+  assert.equal(error, undefined);
+  assert.deepEqual(items.map((i) => [i.kind, i.key, i.assigned, i.ci, i.myReview]), [['review', '4', true, 'success', 'none']]);
 });
 
 test('gitlab issues assigned to me keep their #key and project, and need no details', async () => {

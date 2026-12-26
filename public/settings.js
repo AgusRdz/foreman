@@ -14,8 +14,8 @@ import { createWorktreesSection } from './worktrees-settings.js';
 
 const TABS = [['repositories', 'Repositories'], ['actions', 'Actions'], ['schedules', 'Schedules'], ['auto-review', 'Auto-review'], ['sessions', 'Sessions'], ['appearance', 'Appearance'], ['notifications', 'Notifications'], ['integrations', 'Integrations']];
 const KINDS = [
-  ['github-review', 'GitHub: review requested'], ['github-mine', 'GitHub: mine'], ['github-issue', 'GitHub: assigned issues'],
-  ['gitlab-review', 'GitLab: review requested'], ['gitlab-mine', 'GitLab: mine'], ['gitlab-issue', 'GitLab: assigned issues'],
+  ['github-review', 'GitHub: review requested or assigned'], ['github-mine', 'GitHub: mine'], ['github-issue', 'GitHub: assigned issues'],
+  ['gitlab-review', 'GitLab: review requested or assigned'], ['gitlab-mine', 'GitLab: mine'], ['gitlab-issue', 'GitLab: assigned issues'],
 ];
 const PLACEHOLDER_HELP = '{key} PR, MR or issue number, {url} its link, {repo} owner/name or group/project, {title} its title.';
 

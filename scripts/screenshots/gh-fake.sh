@@ -16,6 +16,8 @@ if [ "$1" = api ] && [ "$2" = graphql ]; then
   }
   issue() { printf '{"number":%s,"title":"%s","url":"https://github.com/acme/%s/issues/%s","updatedAt":"%s","repository":{"nameWithOwner":"acme/%s","databaseId":%s},"author":{"login":"%s"}}' "$1" "$3" "$2" "$1" "$now" "$2" "$1" "$4"; }
   case "$*" in
+    *'is:pr assignee:@me'*)
+      nodes="" ;;
     *assignee:@me*)
       nodes="$(issue 512 billing-service 'Export invoices as CSV' ana-p),$(issue 88 docs-site 'Explain the API keys page' maria-dev)" ;;
     *review-requested*)

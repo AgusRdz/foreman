@@ -25,7 +25,10 @@ export function cleanItemFields({ key, url, repo, title }) {
   return { key, url: href, repo, title: cleanTitle(title) };
 }
 
-export const KINDS = ['review', 'mine', 'issue'];
+const QUERIES = ['review', 'assigned', 'mine', 'issue'];
+
+// A request assigned to me is one to review, marked so the page can say why it is there.
+export const requestKind = (query) => (query === 'assigned' ? { kind: 'review', assigned: true } : { kind: query });
 
 // An issue assigned to me: none of a pull request's facts, so the page and auto-review treat it like any item.
 export const issueItem = (source, { key, url, repo, title }, { author, updatedAt, projectId }) => ({
@@ -33,9 +36,9 @@ export const issueItem = (source, { key, url, repo, title }, { author, updatedAt
   updatedAt, headSha: null, ci: 'none', projectId: String(projectId ?? ''), conflicts: false, approvals: null, changesRequested: false, myReview: null,
 });
 
-// A provider fetches each kind on its own, so one failing query still leaves the other kind on the page.
+// A provider fetches each kind on its own, so one failing query still leaves the other kinds on the page.
 export async function listKinds(fetchKind) {
-  const results = await Promise.allSettled(KINDS.map(fetchKind));
+  const results = await Promise.allSettled(QUERIES.map(fetchKind));
   const errors = [...new Set(results.filter((r) => r.status === 'rejected').map((r) => r.reason.message))];
   return {
     items: results.flatMap((r) => (r.status === 'fulfilled' ? r.value : [])),

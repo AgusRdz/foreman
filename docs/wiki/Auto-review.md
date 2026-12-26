@@ -1,13 +1,13 @@
 # Auto-review
 
-Auto-review starts a review [action](Actions.md) of your choice on each pull request waiting for your review that:
+Auto-review starts a review [action](Actions.md) of your choice on each pull request waiting for your review, or assigned to you and not your own, that:
 
 - has a local clone in your repository folders,
 - is not a draft, and
 - whose CI has finished. It waits up to 90 minutes for a CI that still runs.
 
 Turn it on in Settings, Auto-review, and choose the action, which must apply to a review list such as GitHub, review
-requested.
+requested or assigned.
 
 ## Limits
 

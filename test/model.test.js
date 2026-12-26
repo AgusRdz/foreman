@@ -165,7 +165,7 @@ test('the inbox view has a chip per enabled source with its count and sections h
   const view = inboxView(SNAP, {});
   assert.deepEqual(view.chips, [{ source: 'github', label: 'GitHub', count: 3 }, { source: 'gitlab', label: 'GitLab', count: 0 }]);
   assert.deepEqual(view.blocks.map((b) => [b.source, b.error, b.sections.map((x) => [x.heading, x.items.map((i) => i.key)])]), [
-    ['github', undefined, [['GitHub: review requested (2)', ['2', '3']], ['GitHub: mine (1)', ['1']]]],
+    ['github', undefined, [['GitHub: review requested or assigned (2)', ['2', '3']], ['GitHub: mine (1)', ['1']]]],
     ['gitlab', 'glab failed', []],
   ]);
 });
@@ -257,6 +257,10 @@ test('Other needs a model name, and any other choice needs none', () => {
   for (const choice of ['', ...MODELS]) assert.equal(otherModelProblem(choice, ''), '');
 });
 
+test('a request assigned to me says so', () => {
+  assert.deepEqual(reviewTags({ assigned: true, myReview: 'none' }), [['assigned', ''], ['not reviewed', '']]);
+});
+
 test('launch needs a chosen place, a number when the action asks for one, and a plain session in a folder', () => {
   const review = { ...ACTION_LABELS[0], prompt: 'Review {key}' };
   const plain = { id: 'digest', label: 'Digest', prompt: 'Summarize', appliesTo: [], isolated: false };
@@ -325,7 +329,7 @@ test('snoozed items leave the list and its counts, and come last when shown', ()
   const view = (ui) => inboxView(snapshot, ui);
   assert.equal(view({}).chips[0].count, 1);
   const [section] = view({}).blocks[0].sections;
-  assert.deepEqual([section.heading, section.items.map((i) => i.key), section.snoozed], ['Review requested (1)', ['2'], 1]);
+  assert.deepEqual([section.heading, section.items.map((i) => i.key), section.snoozed], ['Review requested or assigned (1)', ['2'], 1]);
   assert.deepEqual(view({ showSnoozed: true }).blocks[0].sections[0].items.map((i) => i.key), ['2', '1']);
   assert.equal(inboxView({ ...snapshot, items: [it('1', { snoozed: true })] }, {}).blocks[0].sections.length, 1);
 });
@@ -396,7 +400,7 @@ test('an idle session says why its last turn stopped short, and an interrupted o
 
 test('assigned issues get their own section, after the pull requests, and GitLab writes them with #', () => {
   const snap = { enabled: ['github', 'gitlab'], errors: {}, items: [item('github', 'issue', '4'), item('github', 'review', '2'), item('gitlab', 'issue', '7')] };
-  assert.deepEqual(inboxView(snap, {}).blocks.map((b) => b.sections.map((x) => x.heading)), [['GitHub: review requested (1)', 'GitHub: assigned issues (1)'], ['GitLab: assigned issues (1)']]);
+  assert.deepEqual(inboxView(snap, {}).blocks.map((b) => b.sections.map((x) => x.heading)), [['GitHub: review requested or assigned (1)', 'GitHub: assigned issues (1)'], ['GitLab: assigned issues (1)']]);
   assert.equal(itemKey(item('gitlab', 'issue', '7')), '#7');
   assert.equal(itemKey(item('gitlab', 'review', '7')), '!7');
   assert.deepEqual(actionsFor([{ id: 'fix', appliesTo: ['github-issue'] }, { id: 'rev', appliesTo: ['github-review'] }], item('github', 'issue', '4')).map((a) => a.id), ['fix']);

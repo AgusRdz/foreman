@@ -202,7 +202,7 @@ export function sinceLooked(session, seen, now = Date.now()) {
 // ---- inbox -------------------------------------------------------------------------------------------------------
 
 const SOURCE_LABELS = { github: 'GitHub', gitlab: 'GitLab' };
-const SECTION_LABELS = [['review', 'Review requested'], ['mine', 'Mine'], ['issue', 'Assigned issues']];
+const SECTION_LABELS = [['review', 'Review requested or assigned'], ['mine', 'Mine'], ['issue', 'Assigned issues']];
 
 // GitLab writes a merge request as !12 and an issue as #12.
 export const itemKey = (item) => `${item.source === 'gitlab' && item.kind !== 'issue' ? '!' : '#'}${item.key}`;
@@ -214,10 +214,11 @@ const MY_REVIEW = {
 };
 
 // The state of an item's reviews, as [text, tone] tags.
-export function reviewTags({ myReview, approvals, changesRequested, conflicts }) {
+export function reviewTags({ assigned, myReview, approvals, changesRequested, conflicts }) {
   const given = approvals?.given ?? 0;
   const required = approvals?.required ?? null;
   return [
+    assigned && ['assigned', ''],
     conflicts && ['conflicts', 'bad'],
     MY_REVIEW[myReview],
     changesRequested && ['changes requested', 'warn'],

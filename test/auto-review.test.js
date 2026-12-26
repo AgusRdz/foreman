@@ -64,6 +64,12 @@ test('drafts, your own PRs, PRs with no local clone and PRs without a head are s
   assert.deepEqual(state.launches.map((l) => l.item.key), ['5']);
 });
 
+test('a PR that is only assigned to me is reviewed like one that asks for my review', async () => {
+  const { auto, state } = setup({ items: [item(1, { assigned: true })] });
+  await auto.evaluate();
+  assert.deepEqual(state.launches.map((l) => l.item.key), ['1']);
+});
+
 test('the oldest update goes first, and no more than maxParallel run at once', async () => {
   const { auto, state } = setup({ config: { maxParallel: 2 }, items: [item(3), item(1), item(2)] });
   await auto.evaluate();

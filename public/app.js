@@ -646,7 +646,7 @@ function paletteItems() {
       return { group: 'Session', label: cardTitle(s, config.actions), detail: `${s.parked ? `parked: ${s.parked.reason}` : s.state}, ${s.actualCwd ?? s.cwd}`, hint: at >= 0 && at < 9 && withKeys(`Alt+${at + 1}`), run: () => pick(s.id) };
     }),
     ...(inboxSnapshot?.items ?? []).map((item) => ({
-      group: 'Inbox', typedOnly: true, label: `${itemKey(item)} ${item.title}`, detail: `${item.repo}, ${{ mine: 'mine', issue: 'assigned issue' }[item.kind] ?? 'review requested'}`,
+      group: 'Inbox', typedOnly: true, label: `${itemKey(item)} ${item.title}`, detail: `${item.repo}, ${{ mine: 'mine', issue: 'assigned issue' }[item.kind] ?? (item.assigned ? 'assigned' : 'review requested')}`,
       run: () => { showInbox(); inbox.reveal(item); },
     })),
     ...keyOnlyActions(config.actions).map((a) => ({ group: 'Launch', label: a.label || a.id, run: () => openNew(a) })),

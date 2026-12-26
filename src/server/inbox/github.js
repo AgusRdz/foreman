@@ -1,7 +1,10 @@
 import { normalizeRemote } from '../repos.js';
-import { cleanItemFields, issueItem, listKinds, parseJson } from './item.js';
+import { cleanItemFields, issueItem, listKinds, parseJson, requestKind } from './item.js';
 
-const SEARCH = { review: 'is:pr review-requested:@me', mine: 'is:pr author:@me', issue: 'is:issue assignee:@me' };
+// Assigned leaves out what the other two already list, so no pull request shows twice.
+const SEARCH = {
+  review: 'is:pr review-requested:@me', mine: 'is:pr author:@me', assigned: 'is:pr assignee:@me -author:@me -review-requested:@me', issue: 'is:issue assignee:@me',
+};
 const CI = { SUCCESS: 'success', FAILURE: 'failed', ERROR: 'failed', PENDING: 'running', EXPECTED: 'running' };
 
 const PULL_REQUEST = `... on PullRequest {
@@ -20,13 +23,13 @@ function toItem(kind, node, me) {
   if (kind === 'issue') return issueItem('github', fields, { author: node.author?.login, updatedAt: node.updatedAt, projectId: node.repository.databaseId });
   const reviews = (node.latestOpinionatedReviews?.nodes ?? []).filter(Boolean);
   return {
-    source: 'github', kind, key: fields.key, title: fields.title, url: fields.url, repo: fields.repo, remote: normalizeRemote(`https://github.com/${fields.repo}`),
+    source: 'github', ...requestKind(kind), key: fields.key, title: fields.title, url: fields.url, repo: fields.repo, remote: normalizeRemote(`https://github.com/${fields.repo}`),
     author: node.author?.login ?? '', draft: node.isDraft === true, updatedAt: node.updatedAt, headSha: node.headRefOid,
     ci: CI[node.commits?.nodes?.[0]?.commit?.statusCheckRollup?.state] ?? 'none',
     projectId: String(node.repository.databaseId ?? ''), conflicts: node.mergeable === 'CONFLICTING',
     approvals: { given: reviews.filter((r) => r.state === 'APPROVED').length, required: null },
     changesRequested: reviews.some((r) => r.state === 'CHANGES_REQUESTED' && r.author?.login !== me),
-    myReview: kind === 'review' ? MY_REVIEW[node.viewerLatestReview?.state] ?? 'none' : null,
+    myReview: kind !== 'mine' ? MY_REVIEW[node.viewerLatestReview?.state] ?? 'none' : null,
   };
 }
 

@@ -4,7 +4,7 @@ import { reviewActions } from './model.js';
 
 export function autoReviewSection(draft, render) {
   const a = draft.autoReview;
-  return panel('Auto-review', 'Starts the action below on each pull request waiting for your review that has a local clone, when it is not a draft and its CI has finished.',
+  return panel('Auto-review', 'Starts the action below on each pull request waiting for your review or assigned to you that has a local clone, when it is not a draft and its CI has finished.',
     check('Review automatically', () => a.enabled, (on) => { a.enabled = on; }),
     field('Action', select([['', 'Choose an action'], ...reviewActions(draft.actions).map((x) => [x.id, x.label || x.id])], a.action ?? '', (v) => { a.action = v || null; }),
       'Only actions that apply to a review kind are listed.'),

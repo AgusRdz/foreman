@@ -26,7 +26,7 @@ the editor your system gives text files. A skill of a plugin or of the repositor
 
 ## Options
 
-- **Applies to**: the inbox lists the action appears on: GitHub or GitLab, review requested, mine or assigned issues.
+- **Applies to**: the inbox lists the action appears on: GitHub or GitLab, review requested or assigned, mine or assigned issues.
 - **Isolated**: the session runs in its own git worktree, named after the action and the number, so several reviews of
   one repository can run at once. A non-isolated action waits until the repository has no other live session.
 - **Folder**: the action always opens there, also from the Inbox (even with no local clone) and from schedules.
