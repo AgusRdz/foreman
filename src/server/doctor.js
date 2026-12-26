@@ -3,6 +3,7 @@ import http from 'node:http';
 import { settingsFileOf } from '../accounts.js';
 import { evaluate } from '../doctor.js';
 import { HOOK_EVENTS, hookStatus } from '../hook-settings.js';
+import { keyHeader } from '../paths.js';
 
 const PROBE_TIMEOUT_MS = 2000;
 const VERSION = /\d+\.\d+\.\d+\S*/;
@@ -10,7 +11,7 @@ const VERSION = /\d+\.\d+\.\d+\S*/;
 // 'foreman' when the port answers like foreman's own API, 'free' when nothing listens, 'busy' for anything else. Each probe
 // has its own connection, so a kept-alive socket from an earlier answer cannot make a closed port look busy.
 export const probePort = (port) => new Promise((resolve) => {
-  const req = http.get({ host: '127.0.0.1', port, path: '/api/sessions', agent: false, timeout: PROBE_TIMEOUT_MS }, (res) => {
+  const req = http.get({ host: '127.0.0.1', port, path: '/api/sessions', headers: keyHeader(), agent: false, timeout: PROBE_TIMEOUT_MS }, (res) => {
     let body = '';
     res.on('data', (chunk) => { body += chunk; });
     res.on('end', () => {

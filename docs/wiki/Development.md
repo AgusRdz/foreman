@@ -67,6 +67,13 @@ Started by hand from the Actions tab, it only builds, and keeps the archives as 
 
 The release key's private half is the secret `SIGNING_KEY` of the `release` environment, which only `v*` tags reach once the owner approves the run; its public half is in `src/commands/update.js`.
 
+The same environment holds `MANIFESTS_KEY`, the private half of a deploy key with write access: with it the release writes
+the Homebrew and Scoop manifests to `main`, which only the owner may change otherwise, by merging a pull request for one.
+Without that secret the release pushes with the workflow's own token, which works only while `main` is open to it.
+
+There is no `CODEOWNERS` on purpose: GitHub would ask the owner to review every pull request, a stranger's too, and that
+starts auto-review in the owner's foreman.
+
 ## The wiki
 
 The wiki's pages live in `docs/wiki`, its images in `docs/images`. `scripts/publish-wiki.sh` copies them to the GitHub

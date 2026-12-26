@@ -1,6 +1,6 @@
 // Opening foreman while its server does not answer shows foreman's own page, kept here when it was installed, instead of
 // the browser's error. Nothing else is cached: the page always comes from the server that answers.
-const CACHE = 'foreman-offline-1';
+const CACHE = 'foreman-offline-2';
 const OFFLINE = '/offline.html';
 
 self.addEventListener('install', (ev) => {

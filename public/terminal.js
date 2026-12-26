@@ -1,4 +1,5 @@
 import { imagePreview, isClaudeImage } from './image-preview.js';
+import { request } from './api.js';
 import { clipboardActionOf } from './keys.js';
 import { readTermTheme } from './themes.js';
 
@@ -88,7 +89,7 @@ export function createTerminal(host, { onInput, onResize, onError }) {
     ev.preventDefault();
     ev.stopPropagation();
     try {
-      const res = await fetch('/api/paste-image', { method: 'POST', headers: { 'content-type': image.type }, body: image.getAsFile() });
+      const res = await request('/api/paste-image', { method: 'POST', headers: { 'content-type': image.type }, body: image.getAsFile() });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       term.paste(data.path);

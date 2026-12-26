@@ -71,6 +71,7 @@ Everything is under `~/.foreman`, or `FOREMAN_HOME`:
 | `themes/` | your own themes |
 | `sounds/` | your own sounds |
 | `pastes/` | images pasted into a terminal; the next paste deletes those older than a day |
+| `page.key` | the key a browser, a hook or a command shows the server; delete it and start foreman again to lock every browser out |
 | `host.token` | the secret the server uses to talk to the pty-host |
 | `server.pid` | the running server |
 | `server.out.log`, `server.err.log` | output of an autostarted server; with `cleanup.serverLogs`, the part before 5 MB is in `.1` |

@@ -25,7 +25,7 @@
   </main>
   <script>
     // Looks for the server every two seconds and loads foreman the moment it answers.
-    setInterval(() => fetch('/api/sessions', { cache: 'no-store' }).then((res) => { if (res.ok) location.replace('/'); }, () => {}), 2000);
+    setInterval(() => fetch('/', { cache: 'no-store' }).then((res) => { if (res.ok) location.replace('/'); }, () => {}), 2000);
   </script>
 </body>
 </html>

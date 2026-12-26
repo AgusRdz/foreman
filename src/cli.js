@@ -8,6 +8,7 @@ usage: foreman [command]
 
   start                          run the server (the default)
   stop [--all]                   stop the server; --all also ends the pty-host and its sessions
+  open [--code]                  open the page in the browser, unlocked; --code prints a code to paste
   doctor                         check what foreman needs
   install-hooks [settings file]  add foreman's hooks to Claude Code's settings
   install-autostart [--desktop]  start the server at logon (macOS, Windows, WSL)
@@ -21,6 +22,7 @@ const COMMANDS = {
   'pty-host': async () => { await import('./pty-host/index.js'); return null; },
   hook: async () => { await (await import('../hook/foreman-hook.js')).main(); return 0; },
   stop: async (args) => (await import('./commands/stop.js')).run(args),
+  open: async (args) => (await import('./commands/open.js')).run(args),
   doctor: async () => (await import('./commands/doctor.js')).run(),
   'install-hooks': async (args) => (await import('./commands/install-hooks.js')).run(args),
   'install-autostart': async (args) => (await import('./commands/autostart.js')).run('install', args),

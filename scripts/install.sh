@@ -73,10 +73,11 @@ fi
 # FOREMAN_NO_OPEN=1 leaves the browser alone.
 url=http://127.0.0.1:7430
 i=0
-while [ $i -lt 40 ] && ! curl -fs -o /dev/null "$url/api/sessions"; do sleep 0.25; i=$((i + 1)); done
+while [ $i -lt 40 ] && ! curl -fs -o /dev/null "$url/"; do sleep 0.25; i=$((i + 1)); done
 echo
 if [ -z "${FOREMAN_NO_OPEN:-}" ]; then
-  if [ "$os" = darwin ]; then open "$url" 2> /dev/null || true
+  if "$DIR/foreman" open 2> /dev/null; then :
+  elif [ "$os" = darwin ]; then open "$url" 2> /dev/null || true
   elif grep -qi microsoft /proc/version 2> /dev/null; then cmd.exe /c start "" "http://localhost:7430" > /dev/null 2>&1 || true
   elif [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v xdg-open > /dev/null; then xdg-open "$url" > /dev/null 2>&1 || true
   fi

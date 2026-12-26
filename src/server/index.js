@@ -3,10 +3,12 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { accountEnv, defaultClaudeDir, processDirs, settingsFileOf } from '../accounts.js';
 import { autostartState } from '../autostart.js';
+import { openBrowser } from '../browser.js';
 import { hookCommand, installHooksFiles } from '../hook-settings.js';
-import { ensureToken, foremanHome, hostPipe, serverPort } from '../paths.js';
+import { ensurePageKey, ensureToken, foremanHome, hostPipe, keepPrivate, keyHeader, serverPort } from '../paths.js';
 import { hookEntry, hookSignature, isBinary, packageManager, publicDir, vendor, version } from '../runtime.js';
 import { createUpdateWatch } from './updates.js';
+import { createAccess } from './access.js';
 import { createApp } from './app.js';
 import { createAutoReview } from './auto-review.js';
 import { createChanges } from './changes.js';
@@ -42,6 +44,7 @@ const LOG_CHECK_MS = 60 * 60_000;
 const home = foremanHome();
 const port = serverPort();
 const pidFile = path.join(home, 'server.pid');
+keepPrivate(home);
 
 let app;
 const configStore = createConfigStore(path.join(home, 'config.json'));
@@ -141,7 +144,7 @@ const link = createHostLink({
 });
 const updates = createUpdateWatch({ current: version, binary: isBinary, manager: packageManager, exe: process.execPath, home, enabled: () => currentConfig().updates.check });
 updates.start();
-app = createApp({ manager, changes, worktrees, worktreeInclude: createWorktreeInclude({ getRepos: () => repos.list(), getSessions: () => manager.list() }), skills: createSkills({ dir: path.join(defaultClaudeDir(), 'skills') }), images: claudeImages, favorites: createFavorites(path.join(home, 'favorite-repos.json')), configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks: () => allHooksFacts(settingsFiles(), hookSignature), installHooks: () => installHooksFiles(settingsFiles(), hookCommand(hookEntry)), openHost: link.open, publicDir, vendor, home, updates, onQuit: () => shutdown() });
+app = createApp({ access: createAccess({ key: ensurePageKey(home), openBrowser }), manager, changes, worktrees, worktreeInclude: createWorktreeInclude({ getRepos: () => repos.list(), getSessions: () => manager.list() }), skills: createSkills({ dir: path.join(defaultClaudeDir(), 'skills') }), images: claudeImages, favorites: createFavorites(path.join(home, 'favorite-repos.json')), configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks: () => allHooksFacts(settingsFiles(), hookSignature), installHooks: () => installHooksFiles(settingsFiles(), hookCommand(hookEntry)), openHost: link.open, publicDir, vendor, home, updates, onQuit: () => shutdown() });
 
 // A foreman already on the port is not a failure: autostart restarts a server that fails, and would keep trying.
 app.server.on('error', async (err) => {
@@ -149,7 +152,7 @@ app.server.on('error', async (err) => {
     console.error(`foreman: ${err.message}`);
     process.exit(1);
   }
-  const foreman = await fetch(`http://127.0.0.1:${port}/api/sessions`, { signal: AbortSignal.timeout(2000) }).then((res) => res.ok, () => false);
+  const foreman = await fetch(`http://127.0.0.1:${port}/api/sessions`, { headers: keyHeader(home), signal: AbortSignal.timeout(2000) }).then((res) => res.ok, () => false);
   console.error(foreman ? `foreman: already running on port ${port}` : `foreman: port ${port} is already in use (set FOREMAN_PORT)`);
   process.exit(foreman ? 0 : 1);
 });

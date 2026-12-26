@@ -6,6 +6,7 @@ import { createImageStrip } from './image-preview.js';
 import { el } from './dom.js';
 import { createInbox } from './inbox.js';
 import { icon } from './icons.js';
+import { savedKey } from './key.js';
 import { isMac, setShortcutStyle, shortcutOf, withKeys } from './keys.js';
 import { accountFilters, accountLabel, cardTitle, hasNews, isDone, isLive, itemKey, keyOnlyActions, kindOf, needsKey, nextWaiting, sinceLooked, soundEvent, stateCounts, filterByAccount } from './model.js';
 import { busyButtons, openNewSession } from './new-session.js';
@@ -746,10 +747,13 @@ addEventListener('focus', () => reportPage(true));
 let boot = null;
 let stopped = null;
 const STOPPED_AFTER_MS = 1500;
+// How the server closes a page whose key it does not take; the page loaded again asks to be unlocked.
+const LOCKED = 4401;
 
 function connect() {
   socket = new WebSocket(`ws://${location.host}/ws`);
   socket.onopen = () => {
+    send({ type: 'key', key: savedKey() });
     clearTimeout(stopped);
     stopped = null;
     $('offline').hidden = true;
@@ -793,7 +797,11 @@ function connect() {
       term.receive(msg);
     }
   };
-  socket.onclose = () => {
+  socket.onclose = ({ code }) => {
+    if (code === LOCKED) {
+      location.reload();
+      return;
+    }
     stopped ??= setTimeout(() => {
       $('offline').hidden = false;
       badge = null;

@@ -1,6 +1,6 @@
 {
   "name": "foreman",
-  "version": "0.9.32",
+  "version": "0.9.33",
   "private": true,
   "description": "Local workspace for running and supervising parallel Claude Code sessions",
   "license": "MIT",
@@ -15,6 +15,7 @@
     "install-hooks": "node src/cli.js install-hooks",
     "test": "node --test --test-timeout=60000",
     "build": "node scripts/build.js",
+    "open": "node src/cli.js open",
     "doctor": "node src/cli.js doctor",
     "install-autostart": "node src/cli.js install-autostart",
     "uninstall-autostart": "node src/cli.js uninstall-autostart"

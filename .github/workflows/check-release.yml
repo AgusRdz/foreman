@@ -54,9 +54,9 @@ jobs:
             "$dir/foreman" version
             export FOREMAN_HOME="$dir/home" FOREMAN_PORT=7499 FOREMAN_PIPE="$dir/pipe" FAKE_MARK="$dir/mark"
             PATH="$fake:/usr/bin:/bin" "$dir/foreman" start > "$dir/server.log" 2>&1 &
-            for _ in $(seq 1 40); do curl -fs http://127.0.0.1:7499/api/sessions > /dev/null && break; sleep 0.25; done
+            for _ in $(seq 1 40); do curl -fs http://127.0.0.1:7499/ > /dev/null && break; sleep 0.25; done
             curl -fs -o /dev/null http://127.0.0.1:7499/vendor/xterm.js
-            curl -fs -X POST -H 'content-type: application/json' -d "{\"cwd\":\"$dir/work\",\"cols\":80,\"rows\":24}" http://127.0.0.1:7499/api/sessions > /dev/null
+            curl -fs -X POST -H 'content-type: application/json' -H "x-foreman-key: $(cat "$dir/home/page.key")" -d "{\"cwd\":\"$dir/work\",\"cols\":80,\"rows\":24}" http://127.0.0.1:7499/api/sessions > /dev/null
             for _ in $(seq 1 40); do [ -s "$FAKE_MARK" ] && break; sleep 0.25; done
             cat "$FAKE_MARK" || { cat "$dir/server.log"; exit 1; }
             "$dir/foreman" stop --all
@@ -80,7 +80,7 @@ jobs:
           ./scripts/install.ps1
           $exe = Join-Path $env:USERPROFILE '.foreman\bin\foreman.exe'
           & $exe version
-          Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:7430/api/sessions' | Out-Null
+          Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:7430/' | Out-Null
           & $exe doctor; if ($LASTEXITCODE -gt 1) { exit 1 }
           & $exe update --check
           ./scripts/install.ps1
@@ -122,14 +122,14 @@ jobs:
           for _ in $(seq 1 20); do systemctl --user show-environment > /dev/null 2>&1 && break; sleep 0.5; done
           sh scripts/install.sh
           ~/.foreman/bin/foreman version
-          for _ in $(seq 1 40); do curl -fs -o /dev/null http://127.0.0.1:7430/api/sessions && break; sleep 0.25; done
+          for _ in $(seq 1 40); do curl -fs -o /dev/null http://127.0.0.1:7430/ && break; sleep 0.25; done
           systemctl --user is-active foreman.service
           pid=$(systemctl --user show -p MainPID --value foreman.service)
           kill -9 "$pid"
           sleep 6
-          for _ in $(seq 1 40); do curl -fs -o /dev/null http://127.0.0.1:7430/api/sessions && break; sleep 0.25; done
+          for _ in $(seq 1 40); do curl -fs -o /dev/null http://127.0.0.1:7430/ && break; sleep 0.25; done
           [ "$(systemctl --user show -p MainPID --value foreman.service)" != "$pid" ]
-          curl -fs -o /dev/null http://127.0.0.1:7430/api/sessions
+          curl -fs -o /dev/null http://127.0.0.1:7430/
           ~/.foreman/bin/foreman update --check
           sh scripts/install.sh | grep -q 'already installed'
           ~/.foreman/bin/foreman stop

@@ -131,7 +131,7 @@ with `git pull` and `npm install`. To develop foreman without Node on your machi
 
 ## First run
 
-Open `http://127.0.0.1:7430`. A short tour points at each part of the page; run it again from the palette (`Alt+K`,
+Open `http://127.0.0.1:7430`. The first time in each browser, press **Unlock** ([why](Security-and-privacy.md#local-only)). A short tour points at each part of the page; run it again from the palette (`Alt+K`,
 **Show the tour**). A later version that adds steps shows only the new ones, once.
 
 1. If the header says **Hooks not installed**, click it and press **Install hooks**, or run `foreman install-hooks`.
@@ -185,6 +185,9 @@ foreman update --check  # only says whether there is a newer one
 `foreman update` refuses a release whose `SHA256SUMS` is not signed by foreman's release key, or whose archive does not
 match it, and changes nothing then. Your sessions keep running through an update: the pty-host that holds them keeps the
 earlier version until `foreman stop --all`. An open app window reloads by itself on the new version.
+
+After an update from 0.9.32 or earlier, the page asks each browser once to be unlocked: press **Unlock**
+([why](Security-and-privacy.md#local-only)).
 
 ## Uninstalling
 

@@ -34,14 +34,35 @@ export function hostPipe({
   return `\\\\.\\pipe\\foreman-pty-host-${createHash('sha256').update(username).digest('hex').slice(0, 12)}`;
 }
 
-// Whoever holds the pipe can start processes as this user, so every connection must present this token first.
-export function ensureToken(home = foremanHome()) {
-  const file = path.join(home, 'host.token');
-  fs.mkdirSync(home, { recursive: true });
+// A secret only this user can read, made the first time it is asked for.
+function ensureSecret(home, name) {
+  const file = path.join(home, name);
+  fs.mkdirSync(home, { recursive: true, mode: 0o700 });
   try {
     fs.writeFileSync(file, randomBytes(32).toString('hex'), { flag: 'wx', mode: 0o600 });
   } catch (err) {
     if (err.code !== 'EEXIST') throw err;
   }
   return fs.readFileSync(file, 'utf8').trim();
+}
+
+// Whoever holds the pipe can start processes as this user, so every connection must present this token first.
+export const ensureToken = (home = foremanHome()) => ensureSecret(home, 'host.token');
+
+// What every request to the server must carry: the page, the hooks and foreman's own commands (see server/access.js).
+export const ensurePageKey = (home = foremanHome()) => ensureSecret(home, 'page.key');
+
+// The header that carries it, or none before a server has made the key.
+export function keyHeader(home = foremanHome()) {
+  try {
+    return { 'x-foreman-key': fs.readFileSync(path.join(home, 'page.key'), 'utf8').trim() };
+  } catch {
+    return {};
+  }
+}
+
+// Conversations' names and prompts, logs and pasted images are in here, and nobody else's business.
+export function keepPrivate(home = foremanHome()) {
+  fs.mkdirSync(home, { recursive: true, mode: 0o700 });
+  if (process.platform !== 'win32') fs.chmodSync(home, 0o700);
 }
