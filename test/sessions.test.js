@@ -420,6 +420,41 @@ test('a claude that a SessionEnd hook runs between two conversations is not take
   }
 });
 
+test('a claude that a SessionEnd hook runs to go back to the conversation a /clear left is not taken for the next one', async () => {
+  for (const [inner, source] of [['id-1', 'resume'], ['n1', 'fork']]) {
+    const { dir, calls, manager } = setup();
+    const { id } = await manager.create({ cwd: dir });
+    const hook = (event, conversation, more) => manager.hook({ session: id, event, conversation, ...more });
+    hook('SessionStart', id, { source: 'startup', transcriptPath: path.join(dir, `${id}.jsonl`) });
+    hook('SessionEnd', id, { reason: 'clear' });
+    hook('SessionStart', inner, { source, transcriptPath: path.join(dir, `${inner}.jsonl`) });
+    hook('UserPromptSubmit', inner, { prompt: 'summarize it' });
+    hook('Stop', inner);
+    hook('SessionEnd', inner, { reason: 'other' });
+    assert.deepEqual([manager.list()[0].state, manager.list()[0].conversation, manager.list()[0].lastPrompt], ['idle', null, undefined]);
+    hook('SessionStart', 'c2', { source: 'clear', transcriptPath: path.join(dir, 'c2.jsonl') });
+    hook('Notification', 'c2', { notificationType: 'permission_prompt', message: 'May I?' });
+    const [s] = manager.list();
+    assert.deepEqual([s.state, s.conversation, s.inner, s.leftBy], ['waiting', 'c2', undefined, undefined]);
+    fs.writeFileSync(path.join(dir, 'c2.jsonl'), '');
+    manager.exited(id, 0);
+    await manager.resume(id);
+    assert.deepEqual(calls.at(-1)[1].args.slice(0, 2), ['--resume', 'c2']);
+  }
+});
+
+test('a /resume is followed also when the start of the conversation a /clear moved to was lost', async () => {
+  const { dir, manager } = setup();
+  const { id } = await manager.create({ cwd: dir });
+  const hook = (event, conversation, more) => manager.hook({ session: id, event, conversation, ...more });
+  hook('SessionStart', id, { source: 'startup' });
+  hook('SessionEnd', id, { reason: 'clear' });
+  hook('SessionEnd', 'c2', { reason: 'resume' });
+  hook('SessionStart', id, { source: 'resume' });
+  hook('UserPromptSubmit', id, { prompt: 'go on' });
+  assert.deepEqual([manager.list()[0].state, manager.list()[0].conversation], ['working', id]);
+});
+
 test('with the start of the next conversation lost too, my prompt still names it after a claude that a hook ran', async () => {
   const { dir, manager } = setup();
   const { id } = await manager.create({ cwd: dir });

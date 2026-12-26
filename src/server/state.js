@@ -34,6 +34,7 @@ export const conversationsOf = (session) => [session.id, ...(session.conversatio
 const movedTo = (session, conversation) => ({
   conversation,
   ...(session.inner && { inner: undefined }),
+  ...(session.leftBy && { leftBy: undefined }),
   ...(!conversationsOf(session).includes(conversation) && { conversations: [...(session.conversations ?? []), conversation] }),
 });
 
@@ -45,20 +46,24 @@ const SWITCHES = new Set(['clear', 'resume']);
 // conversation, or the fields that follow a switch: conversation is null from the end of one to the start of the next.
 // It is the session's id until claude says otherwise. The start of the next is lost when the server was down, so my next
 // prompt names it too. A claude that a SessionEnd hook runs comes in between: it starts with 'startup', which a switch never
-// does, and inner keeps its id so its prompts are not taken for mine. A hook of an earlier version names none, and is
-// taken as before.
+// does, or with 'resume' when it goes back to the conversation that ended, which a /clear, kept in leftBy, never does. After
+// a /resume the two look the same. inner keeps its id so its prompts are not taken for mine. A hook of an earlier version
+// names none, and is taken as before.
 export function followConversation(session, { event, conversation, source, reason }) {
   if (typeof conversation !== 'string') return {};
   const current = session.conversation === undefined ? session.id : session.conversation;
-  if (event === 'SessionStart' && current === null && source === 'startup') return { conversation: null, inner: [...(session.inner ?? []), conversation] };
+  const isInner = source === 'startup' || (session.leftBy === 'clear' && source !== undefined && source !== 'clear');
+  if (event === 'SessionStart' && current === null && isInner) return { conversation: null, inner: [...(session.inner ?? []), conversation] };
   if (event === 'SessionStart' && (session.state === 'starting' || current === null)) {
     return conversation === current ? {} : movedTo(session, conversation);
   }
   if (event === 'UserPromptSubmit' && current === null && !session.inner?.includes(conversation)) {
     return { ...movedTo(session, conversation), ...(session.transcript && { transcript: transcriptOf(session, conversation) }) };
   }
-  if (conversation !== current) return null;
-  return event === 'SessionEnd' && SWITCHES.has(reason) ? { conversation: null, state: 'idle', waitingSince: null, background: 0, stopped: null } : {};
+  // With its start lost, the end of the next conversation is the first sign of another switch.
+  const isUnnamed = event === 'SessionEnd' && current === null && !session.inner?.includes(conversation);
+  if (conversation !== current && !(isUnnamed && SWITCHES.has(reason))) return null;
+  return event === 'SessionEnd' && SWITCHES.has(reason) ? { conversation: null, leftBy: reason, state: 'idle', waitingSince: null, background: 0, stopped: null } : {};
 }
 
 // Returns the fields to change, or null when the event changes nothing. idle_prompt is a reminder that a finished turn
