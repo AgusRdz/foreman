@@ -10,9 +10,10 @@ const PROMPT_MAX = 300;
 const MESSAGE_MAX = 200;
 const PATH_MAX = 500;
 const SKILL_MAX = 80;
-const ERROR = /^[a-z_]{1,40}$/;
+const WORD = /^[a-z_]{1,40}$/;
 const BACKGROUND_TYPES = new Set(['subagent', 'shell', 'workflow']);
 
+const isWord = (value) => typeof value === 'string' && WORD.test(value);
 const isAbsolute = (value) => typeof value === 'string' && path.isAbsolute(value);
 
 const TEST = /^(?:(?:npm|pnpm|yarn)(?: run)? test\b|node\b.* --test\b|dotnet test\b|ng test\b|go test\b|cargo test\b|(?:python3? -m )?pytest\b|npx (?:vitest|jest)\b)/;
@@ -46,8 +47,9 @@ function toolFacts(raw) {
 // SessionStart the session's working directory and transcript path, on UserPromptSubmit the start of the prompt
 // (foreman shows it as the session's last prompt), on Notification the start of its message (foreman shows it as what
 // the session asks), on Stop how many background tasks still run, on StopFailure the
-// kind of error, never its text, and what toolFacts tells about a finished tool. Of a
-// session foreman did not start, its own id and working directory too.
+// kind of error, never its text, and what toolFacts tells about a finished tool. Claude's own id of the conversation goes
+// too, with why it started or ended: a claude run inside a session has the session's environment, but not its
+// conversation. Of a session foreman did not start, its own id and working directory too.
 export function hookPayload(raw, env) {
   const outside = !env.FOREMAN_SESSION;
   const session = outside ? raw?.session_id : env.FOREMAN_SESSION;
@@ -56,7 +58,9 @@ export function hookPayload(raw, env) {
   if (outside) {
     if (!isAbsolute(raw.cwd)) return null;
     Object.assign(payload, { external: true, cwd: raw.cwd });
-  }
+  } else if (typeof raw?.session_id === 'string') payload.conversation = raw.session_id;
+  if (raw?.hook_event_name === 'SessionStart' && isWord(raw.source)) payload.source = raw.source;
+  if (raw?.hook_event_name === 'SessionEnd' && isWord(raw.reason)) payload.reason = raw.reason;
   if (typeof raw?.notification_type === 'string') payload.notificationType = raw.notification_type;
   if (typeof raw?.tool_name === 'string') payload.toolName = raw.tool_name;
   if (raw?.hook_event_name === 'SessionStart') {
@@ -66,7 +70,7 @@ export function hookPayload(raw, env) {
   if (raw?.hook_event_name === 'UserPromptSubmit' && typeof raw.prompt === 'string') payload.prompt = raw.prompt.slice(0, PROMPT_MAX);
   if (raw?.hook_event_name === 'Notification' && typeof raw.message === 'string') payload.message = raw.message.slice(0, MESSAGE_MAX);
   if (raw?.hook_event_name === 'Stop' && Array.isArray(raw.background_tasks)) payload.background = raw.background_tasks.filter((t) => BACKGROUND_TYPES.has(t?.type)).length;
-  if (raw?.hook_event_name === 'StopFailure' && typeof raw.error === 'string' && ERROR.test(raw.error)) payload.error = raw.error;
+  if (raw?.hook_event_name === 'StopFailure' && isWord(raw.error)) payload.error = raw.error;
   return Object.assign(payload, toolFacts(raw));
 }
 

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { applyActivity, isMyPrompt } from './activity.js';
-import { applyExit, applyHookEvent } from './state.js';
+import { applyExit, applyHookEvent, conversationsOf, followConversation, transcriptOf } from './state.js';
 import { stamp } from '../stamp.js';
 import { launchPlan } from './actions.js';
 import { cleanLaunchOptions, newSessionArgs, resumeArgs, sessionEnv } from './launch.js';
@@ -91,7 +91,14 @@ const isLive = (s) => s.state !== 'ended';
 const isAtRest = (s) => s.state === 'idle' && (!s.stopped || s.stopped.why === 'interrupted');
 const samePath = (a, b) => (process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b);
 
-const withoutEnd = ({ endedAt, exitCode, waitingSince, parked, background, stopped, killed, cutShort, ...rest }) => rest;
+// The conversation a resume goes back to: the one the session was in, after a /clear or a /resume, while claude still has
+// it, and the one it was started with otherwise.
+function lastConversation(s) {
+  if (!s.conversation || !s.transcript) return s.id;
+  return fs.existsSync(transcriptOf(s, s.conversation)) ? s.conversation : s.id;
+}
+
+const withoutEnd = ({ endedAt, exitCode, waitingSince, parked, background, stopped, killed, cutShort, conversation, ...rest }) => rest;
 
 export function createSessionManager({ registry, getHost, getConfig, port, env, resolveClaude, newId, now, onChange, onWaiting = () => {}, running = async () => null, exitWait = EXIT_WAIT_MS, onDismissed = () => {} }) {
   // Sessions started outside foreman, known only by their hooks and only while they live.
@@ -127,13 +134,14 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
     if (fields?.state === 'waiting' && find(session.id)) onWaiting(view(find(session.id)));
   }
 
-  // One foreman knows from its own launches is not listed twice when it is resumed in another terminal.
+  // One foreman knows from its own launches is not listed twice when it is resumed in another terminal, by its own id or
+  // by that of the conversation it moved to.
   function hookOutside(event) {
     const { session: id, cwd } = event;
     if (!getConfig().showExternalSessions || registry.get(id)) return true;
     if (!EXTERNAL_ID.test(id) || typeof cwd !== 'string' || !path.isAbsolute(cwd)) return false;
     if (!outside.has(id)) {
-      if (event.event === 'SessionEnd') return true;
+      if (event.event === 'SessionEnd' || registry.all().some((s) => s.conversation === id)) return true;
       outside.set(id, { id, external: true, cwd, state: 'idle', createdAt: new Date(now()).toISOString() });
       onChange();
     }
@@ -233,7 +241,8 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
       if (!session) throw fail(404, 'unknown session');
       if (session.state !== 'ended') throw fail(409, 'session is still running');
       const cwd = existingDirectory(session.cwd);
-      const next = { ...withoutEnd(session), cwd, state: 'starting' };
+      const conversation = lastConversation(session);
+      const next = { ...withoutEnd(session), ...(conversation !== id && { conversation }), cwd, state: 'starting' };
       // claude finds a conversation by the directory it ran in, so a worktree session resumes there while it still exists.
       let runIn = cwd;
       if (session.actualCwd) {
@@ -247,7 +256,7 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
       // Stored before the spawn for the same reason as in create.
       registry.put(next);
       try {
-        await launch(next, resumeArgs(id, session), size, runIn);
+        await launch(next, resumeArgs(conversation, session), size, runIn);
       } catch (err) {
         registry.put(session);
         throw err;
@@ -295,13 +304,23 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
       if ((await host.list()).some((p) => p.id === id && !p.alive)) host.kill(id);
       registry.remove(id);
       onChange();
-      onDismissed(id);
+      // What claude kept of each of its conversations goes, but not of one another session is or was in too, nor of one
+      // open in another terminal, which may not be listed. With no way to tell what is open, all of it stays.
+      const open = await running();
+      if (!open) return;
+      const inUse = new Set([...open, ...[...registry.all(), ...outside.values()].flatMap(conversationsOf)]);
+      for (const conversation of conversationsOf(session)) if (!inUse.has(conversation)) onDismissed(conversation);
     },
 
     hook(event) {
       if (event.external === true) return hookOutside(event);
-      if (!registry.get(event.session)) return false;
-      apply(event);
+      const session = registry.get(event.session);
+      if (!session) return false;
+      if (!isLive(session)) return true;
+      const followed = followConversation(session, event);
+      if (!followed) return true;
+      if ('conversation' in followed) patch(session.id, followed);
+      if (followed.conversation !== null) apply(event);
       return true;
     },
 

@@ -8,9 +8,10 @@ const OUTSIDE_HOURS = 'outside active hours';
 
 const keyOf = (item) => `${item.source}:${item.remote}#${item.key}`;
 // A session that answered and is waiting for input has done its review, even though it is still open, and one I interrupted
-// is mine to go on with. One an API error stopped is not finished: freeing its place would send the next pull request into
-// the same error, a usage limit for one, and write each of them down as reviewed.
-const isFinished = (session) => !session || session.state === 'ended' || (session.state === 'idle' && (Boolean(session.lastAnsweredAt) || session.stopped?.why === 'interrupted'));
+// or moved to another conversation, with /clear for one, is mine to go on with. One an API error stopped is not finished:
+// freeing its place would send the next pull request into the same error, a usage limit for one, and write each of them
+// down as reviewed.
+const isFinished = (session) => !session || session.state === 'ended' || (session.state === 'idle' && (Boolean(session.lastAnsweredAt) || session.stopped?.why === 'interrupted' || Boolean(session.conversations?.length)));
 const isFailed = (session) => !isFinished(session) && session.state === 'idle' && Boolean(session.stopped);
 
 function load(file) {

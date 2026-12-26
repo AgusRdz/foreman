@@ -305,6 +305,100 @@ test('resume starts claude --resume in the same cwd and sets the session back to
   await assert.rejects(manager.resume('ghost'), { status: 404 });
 });
 
+test('a claude run inside a session neither ends it nor changes what it shows, and the session goes on', async () => {
+  const { dir, manager } = setup();
+  const { id } = await manager.create({ cwd: dir });
+  const hook = (event, conversation, more) => manager.hook({ session: id, event, conversation, ...more });
+  const own = path.join(dir, 'own.jsonl');
+  hook('SessionStart', id, { source: 'startup', transcriptPath: own });
+  hook('UserPromptSubmit', id, { prompt: 'run the script' });
+  hook('SessionStart', 'nested', { source: 'startup', transcriptPath: path.join(dir, 'nested.jsonl') });
+  hook('UserPromptSubmit', 'nested', { prompt: 'summarize' });
+  hook('Stop', 'nested');
+  assert.equal(hook('SessionEnd', 'nested', { reason: 'other' }), true, 'known, and left aside');
+  const [s] = manager.list();
+  assert.deepEqual([s.state, s.lastPrompt, s.transcript], ['working', 'run the script', own]);
+  hook('Stop', id);
+  assert.equal(manager.list()[0].state, 'idle');
+  hook('SessionEnd', id, { reason: 'prompt_input_exit' });
+  assert.equal(manager.list()[0].state, 'ended');
+});
+
+test('/clear and /resume move a session to another conversation without ending it, and only that one is heard then', async () => {
+  const { dir, manager } = setup();
+  const { id } = await manager.create({ cwd: dir });
+  const hook = (event, conversation, more) => manager.hook({ session: id, event, conversation, ...more });
+  const state = () => manager.list()[0].state;
+  hook('SessionStart', id, { source: 'startup' });
+  for (const [from, to, why] of [[id, 'c2', 'clear'], ['c2', id, 'resume']]) {
+    hook('SessionEnd', from, { reason: why });
+    assert.equal(state(), 'idle', why);
+    hook('SessionStart', to, { source: why });
+    hook('UserPromptSubmit', from, { prompt: 'late' });
+    assert.equal(state(), 'idle', `${why}: the one it left is not heard`);
+    hook('UserPromptSubmit', to, { prompt: 'go on' });
+    assert.equal(state(), 'working', why);
+    hook('Stop', to);
+  }
+  hook('SessionEnd', id, { reason: 'clear' });
+  manager.exited(id, 0);
+  assert.equal(state(), 'ended', 'the exit ends it between two conversations too');
+});
+
+test('resume, Restart and Resume them go back to the conversation a /clear moved to, or to the first one when claude has no other', async () => {
+  const { dir, calls, manager } = setup();
+  const { id } = await manager.create({ cwd: dir });
+  const hook = (event, conversation, more) => manager.hook({ session: id, event, conversation, ...more });
+  const file = (conversation) => path.join(dir, `${conversation}.jsonl`);
+  const start = (conversation, source) => hook('SessionStart', conversation, { source, transcriptPath: file(conversation) });
+  const resumed = () => calls.at(-1)[1].args;
+  start(id, 'startup');
+  hook('SessionEnd', id, { reason: 'clear' });
+  start('c2', 'clear');
+  manager.exited(id, 0);
+  await manager.resume(id);
+  assert.deepEqual(resumed(), ['--resume', id], 'claude kept nothing of c2');
+
+  start(id, 'resume');
+  hook('SessionEnd', id, { reason: 'clear' });
+  start('c2', 'clear');
+  fs.writeFileSync(file('c2'), '');
+  manager.lost(id);
+  assert.deepEqual((await manager.resumeCut()).map((r) => r.resumed), [true]);
+  assert.deepEqual(resumed(), ['--resume', 'c2']);
+  assert.equal(calls.at(-1)[1].env.FOREMAN_SESSION, id, 'still the same session');
+  start('c2', 'resume');
+  hook('UserPromptSubmit', 'c2', { prompt: 'go on' });
+  assert.equal(manager.list()[0].state, 'working');
+  manager.exited(id, 0);
+  await manager.resume(id);
+  assert.deepEqual(resumed(), ['--resume', 'c2'], 'and again the next time');
+});
+
+test('when the start of the next conversation was lost, my next prompt names it', async () => {
+  const { dir, manager } = setup();
+  const { id } = await manager.create({ cwd: dir });
+  const hook = (event, conversation, more) => manager.hook({ session: id, event, conversation, ...more });
+  hook('SessionStart', id, { source: 'startup', transcriptPath: path.join(dir, `${id}.jsonl`) });
+  hook('SessionEnd', id, { reason: 'clear' });
+  hook('PostToolUse', 'c2');
+  assert.equal(manager.list()[0].conversation, null, 'only a prompt is taken for it');
+  hook('UserPromptSubmit', 'c2', { prompt: 'go on' });
+  assert.deepEqual([manager.list()[0].state, manager.list()[0].transcript], ['working', path.join(dir, 'c2.jsonl')]);
+  hook('Notification', 'c2', { notificationType: 'permission_prompt', message: 'May I?' });
+  assert.equal(manager.list()[0].state, 'waiting');
+});
+
+test('a session takes the conversation it starts with, whatever its id, and a hook that names none is heard as before', async () => {
+  const { dir, manager } = setup();
+  const { id } = await manager.create({ cwd: dir });
+  manager.hook({ session: id, event: 'SessionStart', conversation: 'other', source: 'resume' });
+  manager.hook({ session: id, event: 'UserPromptSubmit', conversation: 'other', prompt: 'x' });
+  assert.equal(manager.list()[0].state, 'working');
+  manager.hook({ session: id, event: 'SessionEnd' });
+  assert.equal(manager.list()[0].state, 'ended');
+});
+
 test('a resume right after SessionEnd waits for the old process to exit, and says so when it does not', async () => {
   const ptys = [{ id: 'id-1', alive: true }];
   const { dir, manager, calls } = setup({ ptys, exitWait: 1000 });
@@ -613,11 +707,83 @@ test('a plain session takes options too, and one that is not allowed starts noth
 
 test('dismissing a session tells the server, which may clear what Claude kept for it', async () => {
   const dismissed = [];
-  const { dir, manager } = setup({ ptys: [{ id: 'id-1', alive: false }], onDismissed: (id) => dismissed.push(id) });
+  const { dir, manager } = setup({ ptys: [{ id: 'id-1', alive: false }], running: async () => new Set(), onDismissed: (id) => dismissed.push(id) });
   const { id } = await manager.create({ cwd: dir });
   manager.exited(id, 0);
   await manager.dismiss(id);
   assert.deepEqual(dismissed, [id]);
+});
+
+// Ends the conversation a session is in and starts another one there, as /clear and /resume do.
+function moveTo(manager, id, to, why = 'clear', from = manager.list().find((s) => s.id === id).conversation ?? id) {
+  manager.hook({ session: id, event: 'SessionEnd', conversation: from, reason: why });
+  manager.hook({ session: id, event: 'SessionStart', conversation: to, source: why });
+}
+
+test('dismissing a session gives up every conversation it was in, but not one another session is in too', async () => {
+  const dismissed = [];
+  const { dir, manager } = setup({ running: async () => new Set(), onDismissed: (id) => dismissed.push(id) });
+  const a = await manager.create({ cwd: dir });
+  const b = await manager.create({ cwd: dir });
+  for (const { id } of [a, b]) manager.hook({ session: id, event: 'SessionStart', conversation: id, source: 'startup' });
+  for (const to of ['c2', 'c3']) moveTo(manager, a.id, to);
+  moveTo(manager, a.id, a.id, 'resume');
+  moveTo(manager, b.id, 'c3', 'resume');
+  assert.deepEqual(manager.list()[0].conversations, ['c2', 'c3'], 'its own id is not one it moved to');
+  manager.exited(a.id, 0);
+  await manager.dismiss(a.id);
+  assert.deepEqual(dismissed, [a.id, 'c2']);
+});
+
+test('dismissing a session keeps what claude has of a conversation open in another terminal, and all of it when that is unknown', async () => {
+  for (const [open, gone] of [[['c2'], ['id-1']], [['id-1'], ['c2']], [[], ['id-1', 'c2']], [null, []]]) {
+    for (const showExternalSessions of [true, false]) {
+      const dismissed = [];
+      const { dir, manager } = setup({ showExternalSessions, running: async () => open && new Set(open), onDismissed: (id) => dismissed.push(id) });
+      const { id } = await manager.create({ cwd: dir });
+      manager.hook({ session: id, event: 'SessionStart', conversation: id, source: 'startup' });
+      moveTo(manager, id, 'c2');
+      manager.exited(id, 0);
+      manager.hook({ session: 'c2', event: 'SessionStart', external: true, cwd: dir });
+      await manager.dismiss(id);
+      assert.deepEqual(manager.list(), []);
+      assert.deepEqual(dismissed, gone);
+    }
+  }
+});
+
+test('a /clear in a claude run inside a session does not move the session', async () => {
+  const { dir, manager } = setup();
+  const { id } = await manager.create({ cwd: dir });
+  manager.hook({ session: id, event: 'SessionStart', conversation: id, source: 'startup' });
+  manager.hook({ session: id, event: 'SessionStart', conversation: 'n1', source: 'startup' });
+  moveTo(manager, id, 'n2', 'clear', 'n1');
+  manager.hook({ session: id, event: 'SessionEnd', conversation: 'n2', reason: 'other' });
+  const [session] = manager.list();
+  assert.deepEqual([session.state, session.conversation ?? id], ['idle', id]);
+});
+
+test('an error of the conversation a /clear left is not shown for the next one', async () => {
+  const { dir, manager } = setup();
+  const { id } = await manager.create({ cwd: dir });
+  manager.hook({ session: id, event: 'SessionStart', conversation: id, source: 'startup' });
+  manager.hook({ session: id, event: 'StopFailure', conversation: id, error: 'rate_limit' });
+  assert.equal(manager.list()[0].stopped.why, 'rate_limit');
+  moveTo(manager, id, 'c2');
+  assert.deepEqual([manager.list()[0].state, manager.list()[0].stopped], ['idle', null]);
+});
+
+test('the conversation a session moved to is not listed again when it is resumed in another terminal', async () => {
+  const { dir, manager } = setup();
+  const { id } = await manager.create({ cwd: dir });
+  manager.hook({ session: id, event: 'SessionStart', conversation: id, source: 'startup' });
+  moveTo(manager, id, 'c2');
+  manager.exited(id, 0);
+  const outside = (session) => manager.hook({ session, event: 'SessionStart', external: true, cwd: dir });
+  assert.equal(outside('c2'), true);
+  assert.deepEqual(manager.list().map((s) => s.id), [id]);
+  outside('c9');
+  assert.deepEqual(manager.list().map((s) => s.id), [id, 'c9']);
 });
 
 test('a restart that took the pty-host along marks its sessions, which come back together or are let be', async () => {
