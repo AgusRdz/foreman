@@ -186,6 +186,9 @@ foreman update --check  # only says whether there is a newer one
 match it, and changes nothing then. Your sessions keep running through an update: the pty-host that holds them keeps the
 earlier version until `foreman stop --all`. An open app window reloads by itself on the new version.
 
+After an update from 0.9.32 or earlier, the page asks each browser once to be unlocked: press **Unlock**
+([why](Security-and-privacy.md#local-only)).
+
 ## Uninstalling
 
 ```sh

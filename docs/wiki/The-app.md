@@ -12,6 +12,10 @@ app** in its header installs it.
   the menu does the same.
 - **Safari**: **File, Add to Dock**; **Install app** says so.
 
+An app of Chrome, Edge or Brave is unlocked together with its browser. A Safari web app keeps its own storage, so it asks
+once more: open **Using a private window or another browser?** in it, run `foreman open --code` in a terminal and paste
+the code ([why](Security-and-privacy.md#local-only)).
+
 Once installed, or turned down, the button goes away; the palette (`Alt+K`) still offers **Install foreman as an app**.
 
 A link to foreman opened from elsewhere, such as a notification's, brings the app's window forward and opens what it
