@@ -38,6 +38,9 @@ foreman itself runs on the host, since it starts `claude` and receives its hooks
 
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/): `feat:`, `fix:`, `docs:`,
   `chore:`, `test:`, and describe the change in words a user would understand.
+- Commits must be signed, with an SSH or a GPG key added to your GitHub account as a signing key, so they show as
+  **Verified**: anyone can write your name and email on a commit, but not your signature. GitHub explains
+  [how to set it up](https://docs.github.com/en/authentication/managing-commit-signature-verification).
 - A pull request says what changed, why, and how you checked it. Screenshots help for anything on screen.
 
 By contributing, you agree that your contribution is licensed under the [MIT License](LICENSE).
