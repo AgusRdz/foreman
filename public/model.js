@@ -29,7 +29,9 @@ export function usageLeft(usage) {
   return [['5h', 'Session', usage.fiveHour, usage.fiveHourResets], ['7d', 'Week', usage.sevenDay, usage.sevenDayResets]].map(([label, name, value, resets]) => {
     if (value === null) return { label, left: null, tone: '', detail: `${name}: not read` };
     const used = Math.round(value);
-    return { label, left: 100 - used, tone: contextTone({ percent: used }) || 'good', detail: `${name}: ${used}% used${resets ? `, resets ${resets}` : ''}` };
+    // The session starts over within five hours, so its time says it without the day.
+    const at = label === '5h' ? resets?.replace(/^.*\bat\s+/i, '') : resets;
+    return { label, ...(at && { resets: at }), left: 100 - used, tone: contextTone({ percent: used }) || 'good', detail: `${name}: ${used}% used${resets ? `, resets ${resets}` : ''}` };
   });
 }
 

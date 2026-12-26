@@ -4,10 +4,11 @@ import { usageLeft } from './model.js';
 
 const REFRESH_MS = 5 * 60_000;
 
-const gauge = ({ label, left, tone }) => el('span', { class: `gauge ${tone}` },
+const gauge = ({ label, left, tone, resets }) => el('span', { class: `gauge ${tone}` },
   label,
   left !== null && el('span', { class: 'gauge-bar', 'aria-hidden': 'true' }, el('span', { style: `width: ${left}%` })),
-  el('span', { class: 'left' }, left === null ? '?' : `${left}% left`));
+  el('span', { class: 'left' }, left === null ? '?' : `${left}% left`),
+  resets && el('span', { class: 'resets' }, `resets ${resets}`));
 
 // The server caches the reading, so asking again is cheap; the page asks at most every five minutes.
 export function startUsageMeter(node) {

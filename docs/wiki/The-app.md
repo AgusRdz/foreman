@@ -43,9 +43,9 @@ in the palette. From a checkout, update with `git pull` and `npm install` instea
 
 ## Claude usage
 
-The header shows how much is left of your plan's 5-hour session and of its week, such as **5h 35% left**, with a bar that
-empties as you use it. Each is green, amber from 20% left and red from 10%. Hover it for how much is used and when it
-starts over. It is read at most every five minutes.
+The header shows how much is left of your plan's 5-hour session and of its week, such as **5h 35% left resets
+3am**, with a bar that empties as you use it. Each is green, amber from 20% left and red from 10%. Hover it for how much
+is used; a narrow window shows the reset times only there. It is read at most every five minutes.
 
 ## Quitting
 

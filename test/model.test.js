@@ -45,6 +45,13 @@ test('the header meter shows what is left of both windows, rounded, and nothing 
   assert.deepEqual(details, ['Session: 65% used, resets 3am', 'Week: 19% used']);
 });
 
+test('the meter says when each window starts over: the session by its time, the week by its day too', () => {
+  const resets = (fiveHourResets, sevenDayResets) => usageLeft({ fiveHour: 65, sevenDay: 19, fiveHourResets, sevenDayResets }).map((w) => w.resets);
+  assert.deepEqual(resets('Dec 26 at 3am', 'Dec 28 at 9am'), ['3am', 'Dec 28 at 9am']);
+  assert.deepEqual(resets('3:30pm', 'Mon'), ['3:30pm', 'Mon']);
+  assert.deepEqual(resets(), [undefined, undefined]);
+});
+
 test('each window has its own color, by the number it shows: green, amber from 20% left and red from 10%', () => {
   const tones = (fiveHour, sevenDay) => usageLeft({ fiveHour, sevenDay }).map((w) => w.tone);
   assert.deepEqual(tones(65, 19), ['good', 'good']);
