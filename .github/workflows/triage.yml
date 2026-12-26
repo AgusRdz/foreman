@@ -1,0 +1,44 @@
+# Gives a new issue or pull request an owner and a label: the repository's owner when nobody is assigned, and the label
+# its Conventional Commits title stands for when it has none. The issue templates already set theirs.
+# pull_request_target is what lets it write on a pull request from a fork; it is safe only while this never checks out
+# or runs the pull request's code.
+name: triage
+
+on:
+  issues:
+    types: [opened, reopened]
+  pull_request_target:
+    types: [opened, reopened]
+
+permissions:
+  issues: write
+  pull-requests: write
+
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Assign and label what has no one and no label
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER: ${{ github.repository_owner }}
+          NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          # Issues and pull requests share this endpoint.
+          item="repos/$GITHUB_REPOSITORY/issues/$NUMBER"
+          json=$(gh api "$item")
+          if [ "$(jq '.assignees | length' <<< "$json")" = 0 ]; then
+            gh api --silent "$item/assignees" -f "assignees[]=$OWNER"
+          fi
+          if [ "$(jq '.labels | length' <<< "$json")" = 0 ]; then
+            type=$(jq -r '.title | (capture("^(?<type>[a-z]+)(\\([^)]*\\))?!?:") | .type) // ""' <<< "$json")
+            case "$type" in
+              feat) label=enhancement ;;
+              fix) label=bug ;;
+              docs) label=documentation ;;
+              *) label= ;;
+            esac
+            if [ -n "$label" ]; then gh api --silent "$item/labels" -f "labels[]=$label"; fi
+          fi
