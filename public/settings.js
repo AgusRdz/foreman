@@ -399,6 +399,7 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
 
   function render() {
     if (!draft) return;
+    const top = root.scrollTop;
     root.replaceChildren(
       el('nav', { class: 'subtabs', role: 'tablist', 'aria-label': 'Settings' }, TABS.map(([id, label]) => el('button', {
         type: 'button', role: 'tab', 'aria-selected': String(id === tab), onclick: () => { tab = id; render(); },
@@ -406,6 +407,7 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
       el('form', { class: 'page', onsubmit: (ev) => { ev.preventDefault(); save(); } },
         body[tab](),
         bar));
+    root.scrollTop = top;
     drawBar();
   }
 

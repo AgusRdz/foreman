@@ -32,6 +32,13 @@ export function createHealthSection({ onHooks = () => {} } = {}) {
     }
   }
 
+  // The last answer stays while the next one comes: an emptied panel would shorten the page and move it under the reader.
+  function checkAgain(ev) {
+    ev.currentTarget.disabled = true;
+    ev.currentTarget.textContent = 'Checking\u2026';
+    refresh();
+  }
+
   async function refresh() {
     try {
       const { checks, autostart, binary } = await api('GET', '/api/doctor');
@@ -41,7 +48,7 @@ export function createHealthSection({ onHooks = () => {} } = {}) {
           c.hint && el('div', { class: 'muted check-hint' }, `Fix: ${c.hint}`),
           c.id === 'hooks' && !c.ok && el('button', { type: 'button', class: 'btn sm primary', onclick: (ev) => installHooks(ev.currentTarget) }, 'Install hooks')))),
         autostartLine(autostart, binary),
-        el('button', { type: 'button', onclick: () => { body.replaceChildren(el('p', { class: 'muted' }, 'Checking\u2026')); refresh(); } }, 'Check again'));
+        el('button', { type: 'button', onclick: checkAgain }, 'Check again'));
     } catch (err) {
       body.replaceChildren(el('p', { class: 'status-error', role: 'alert' }, `Health check failed: ${err.message}`));
     }
