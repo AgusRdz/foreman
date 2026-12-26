@@ -5,7 +5,7 @@ import {
   actionsFor, autoReviewLine, cardTitle, isDone, shownState, clonesUnder, commandPreview, contextLine, contextPercent, filterRepos, filterSessions, inboxView, itemKey,
   keyOnlyActions, kindOf, lastActivityAt, launchBlocker, launchKinds, needsKey, nextWaiting, plainActions, branchLine, diffLineKind, rankItems, reviewTags, soundEvent, contextTone, hasNews, isStale, sinceLooked, stateLabel, cronWords, repoName, reviewActions, sessionFor, splitSessions,
   stateCounts, syncLabel, tokenDetail, usageLeft, groupByWorkspace, groupState, sessionsHere, holdsCheckout, worktreeLoss,
-  EFFORTS, MODELS, OTHER_MODEL, PERMISSION_MODES, accountChoices, clockChoices, launchOptions, modelChoice, otherModelProblem,
+  EFFORTS, MODELS, OTHER_MODEL, PERMISSION_MODES, accountChoices, accountLabel, clockChoices, launchOptions, modelChoice, otherModelProblem,
 } from '../public/model.js';
 import { EFFORTS as SERVER_EFFORTS, PERMISSION_MODES as SERVER_MODES, cleanLaunchOptions, newSessionArgs } from '../src/server/launch.js';
 
@@ -457,4 +457,13 @@ test('the accounts to choose from start with the default one, and keep one an ac
   assert.deepEqual(accountChoices([], 'Old'), [['', 'Default'], ['Old', 'Old (not in Settings)']]);
   const options = { ...launchOptions(null), account: 'Work' };
   assert.equal(commandPreview(null, '', false, options, accounts), 'CLAUDE_CONFIG_DIR=/h/.claude-work claude --session-id <id>');
+});
+
+test('with accounts in Settings every session of foreman says its own, and with none nothing shows', () => {
+  const accounts = [{ name: 'Work', folder: '/h/.claude-work' }];
+  assert.equal(accountLabel({ account: 'Work' }, accounts), 'Work');
+  assert.equal(accountLabel({}, accounts), 'Default');
+  assert.equal(accountLabel({ external: true }, accounts), null, 'one started outside does not say');
+  assert.equal(accountLabel({}, []), null);
+  assert.equal(accountLabel({ account: 'Work' }, []), 'Work', 'one whose account left Settings still says it');
 });

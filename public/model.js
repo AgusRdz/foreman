@@ -285,6 +285,10 @@ export const otherModelProblem = (choice, name) => (choice === OTHER_MODEL && !n
 // What a launch starts from: the options of its action, or the defaults, which are empty.
 export const launchOptions = (action) => ({ model: action?.model ?? '', effort: action?.effort ?? '', permissionMode: action?.permissionMode ?? '', account: action?.account ?? '' });
 
+// The account a session runs with, said only when there is more than one to tell apart. One started outside foreman does
+// not say which it has.
+export const accountLabel = (s, accounts = []) => s.account ?? (accounts.length && !s.external ? 'Default' : null);
+
 // The accounts to choose from; one an action still names after it left Settings stays in sight.
 export const accountChoices = (accounts, chosen) => {
   const names = accounts.map((a) => a.name.trim()).filter(Boolean);

@@ -498,10 +498,10 @@ function renderAll() {
   renderCut();
   const shown = withDone();
   renderSessions({ kindsRoot: $('kinds'), cardsRoot: $('cards') }, {
-    sessions: shown, actions: config.actions, tokens, selectedId: { session: selectedId, desk: desk.focused }[view] ?? null, kind, hasNews: (s) => hasNews(s, seen.of(s.id)), onKind: (id) => { kind = id; renderAll(); }, onSelect: pick, onRename: rename, onEditEnd: backToWork,
+    sessions: shown, actions: config.actions, accounts: config.accounts, tokens, selectedId: { session: selectedId, desk: desk.focused }[view] ?? null, kind, hasNews: (s) => hasNews(s, seen.of(s.id)), onKind: (id) => { kind = id; renderAll(); }, onSelect: pick, onRename: rename, onEditEnd: backToWork,
   });
   const session = shown.find((s) => s.id === selectedId);
-  if (view === 'session' && session) detail.render(session, config.actions, tokens, sinceLooked(session, seen.of(session.id)));
+  if (view === 'session' && session) detail.render(session, config.actions, tokens, sinceLooked(session, seen.of(session.id)), config.accounts);
   imageStrip.update(view === 'session' ? session ?? null : null);
   desk.render(shown, config.actions);
   inbox.update({ snapshot: inboxSnapshot, autoReview: autoReviewStatus, actions: config.actions, sessions });

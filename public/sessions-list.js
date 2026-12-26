@@ -1,7 +1,7 @@
 import { deferWhilePressed, el } from './dom.js';
 import { icon } from './icons.js';
 import { ageLabel, withKeys } from './keys.js';
-import { cardTitle, contextPercent, contextTone, filterSessions, groupByWorkspace, groupState, isStale, lastActivityAt, launchKinds, repoName, shownState, splitSessions, stateLabel, tokenDetail, workspaceOf } from './model.js';
+import { accountLabel, cardTitle, contextPercent, contextTone, filterSessions, groupByWorkspace, groupState, isStale, lastActivityAt, launchKinds, repoName, shownState, splitSessions, stateLabel, tokenDetail, workspaceOf } from './model.js';
 
 const SHORTCUTS = 9;
 
@@ -99,9 +99,10 @@ function nameInput(s, title) {
   return input;
 }
 
-function card(s, { position, actions, tokens, selected, news, onSelect, extra }) {
+function card(s, { position, actions, accounts, tokens, selected, news, onSelect, extra }) {
   const title = cardTitle(s, actions);
   const percent = contextPercent(tokens[s.id]);
+  const account = accountLabel(s, accounts);
   return el('div', {
     class: `session ${s.state}${selected ? ' selected' : ''}${extra}`, tabIndex: 0, role: 'button', title: `${s.cwd}\nF2 to rename`, 'data-id': s.id,
     onclick: () => onSelect(s.id),
@@ -129,7 +130,7 @@ function card(s, { position, actions, tokens, selected, news, onSelect, extra })
       ...(s.parked
         ? [el('span', { class: 'repo', title: s.parked.reason }, s.parked.reason), el('span', {}, `parked ${ageLabel(s.parked.at)}`), isStale(s.parked.at) && el('span', { class: 'tag' }, 'stale')]
         : [el('span', { class: 'repo' }, repoName(s)), el('span', {}, stateLabel(s)), el('span', {}, ageLabel(lastActivityAt(s)))]),
-      s.account && el('span', { class: 'account', title: 'Claude account' }, s.account),
+      account && el('span', { class: `account${s.account ? ' other' : ''}`, title: 'Claude account' }, account),
       percent && el('span', { class: `ctx ${contextTone(tokens[s.id])}`, title: tokenDetail(tokens[s.id]) }, percent))),
   position < SHORTCUTS && el('span', { class: 'rail-pos' }, String(position + 1)));
 }
@@ -142,7 +143,7 @@ export function renderSessions(roots, props) {
 }
 
 function draw() {
-  const { roots: { kindsRoot, cardsRoot }, props: { sessions, actions, tokens, selectedId, kind, hasNews, onKind, onSelect } } = latest;
+  const { roots: { kindsRoot, cardsRoot }, props: { sessions, actions, accounts, tokens, selectedId, kind, hasNews, onKind, onSelect } } = latest;
   if (editing && !sessions.some((s) => s.id === editing)) editing = null;
   const kinds = launchKinds(sessions, actions);
   // With one kind of session, All and that kind are the same list: no chips.
@@ -150,7 +151,7 @@ function draw() {
   peekAtSelected(sessions, selectedId);
   const { live, parked, ended, all } = listedSessions(sessions, kind);
   const news = (s) => s.id !== selectedId && hasNews(s);
-  const drawCard = (s, extra = '') => card(s, { position: all.indexOf(s), actions, tokens, selected: s.id === selectedId, news: news(s), onSelect, extra });
+  const drawCard = (s, extra = '') => card(s, { position: all.indexOf(s), actions, accounts, tokens, selected: s.id === selectedId, news: news(s), onSelect, extra });
   // A repository with one live session needs no heading. A folded one opens when a session in it is selected.
   const drawGroup = ([folder, group]) => {
     if (group.length < 2) return group.map((s) => drawCard(s));

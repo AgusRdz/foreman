@@ -84,7 +84,7 @@ each in a folder of its own. To use them in foreman:
    the Inbox, schedules and auto-review too. The first session of an account asks you to log in.
 
 **Default** is the account you already use, in `~/.claude`. Sessions of different accounts can be open at the same time,
-and the card of each says its account. A session never changes account. foreman passes only the folder, as
+and the card of each says its account; one started outside foreman does not. A session never changes account. foreman passes only the folder, as
 `CLAUDE_CONFIG_DIR`, and never reads a login.
 
 Settings, skills and `CLAUDE.md` in `~/.claude` are those of Default: another account has its own, in its folder.
