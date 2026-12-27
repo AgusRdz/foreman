@@ -324,7 +324,7 @@ body.sidebar-collapsed .session.selected .rail-pos { color: var(--text); }
 .tile-head .state { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tile-head .btn[aria-pressed="true"] { color: var(--accent); }
 /* Beside a large tile there may be little room: the name keeps some of it. */
-@container (max-width: 260px) { .tile-head { gap: 5px; } .tile-head .btn { padding-inline: 3px; } }
+@container (max-width: 260px) { .tile-head { gap: 5px; } .tile-head .btn, .tile-head .btn.sm.icon { padding-inline: 3px; } }
 /* A terminal takes its new size a moment after its tile, and must not stretch the page until then. */
 .tile-host { flex: 1; min-height: 0; position: relative; overflow: hidden; margin: 6px; background: var(--term-bg); border-radius: 6px; }
 .tile-term { position: absolute; inset: 4px; }
