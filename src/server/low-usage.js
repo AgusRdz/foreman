@@ -17,10 +17,12 @@ export function createLowUsage({ getLimit, nameOf, tell }) {
       const id = `${window}:${key}`;
       const left = Math.max(0, 100 - Math.round(reading[window]));
       const last = told.get(id);
-      if (left > limit) told.delete(id);
-      else if (last && left <= last.left + NEW_WINDOW && !(at - last.at >= length)) last.left = Math.min(last.left, left);
+      if (left > limit) {
+        // A point above the limit may be a figure that wavers, not another window.
+        if (last && (left > last.left + NEW_WINDOW || last.limit !== limit)) told.delete(id);
+      } else if (last && left <= last.left + NEW_WINDOW && !(at - last.at >= length)) last.left = Math.min(last.left, left);
       else {
-        told.set(id, { left, at });
+        told.set(id, { left, at, limit });
         const account = nameOf(key);
         const resets = reading[`${window}Resets`];
         tell({ title: `${account ? `${account}: ` : ''}${left}% of the ${label} left`, body: resets ? `It resets ${resets}.` : 'Claude did not say when it resets.' });

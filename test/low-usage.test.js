@@ -33,6 +33,14 @@ test('a window that starts over is told again, also when it is low by the next r
   assert.equal(missed.used(91).length, 1, 'it began again and went down between two readings');
 });
 
+test('a figure that wavers across the limit is told once, and a limit that was changed is told again', () => {
+  const { state, used } = setup();
+  assert.deepEqual([90, 89, 90, 89, 91].flatMap((u) => used(u)), ['10% of the 5-hour window left']);
+  state.limit = 5;
+  assert.deepEqual(used(92), []);
+  assert.deepEqual(used(95), ['5% of the 5-hour window left']);
+});
+
 test('a window that began with no reading in between is told again, even as low as the last one', () => {
   const { used } = setup();
   const after = (hours) => ({ readAt: new Date(Date.UTC(2026, 11, 27) + hours * 3_600_000).toISOString() });
