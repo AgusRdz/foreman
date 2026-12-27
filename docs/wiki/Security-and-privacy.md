@@ -21,6 +21,9 @@ The page shows the images you pasted into a session from the copies Claude keeps
 over a file only when it is an image in the images folder of a session foreman knows, inside a temp folder, and not
 larger than 30 MB; a link that leads anywhere else is refused.
 
+[Searching the conversations](Shortcuts-and-palette.md#searching-the-conversations) reads the transcripts of the sessions
+listed, on this computer and only when you search. foreman keeps no copy or index of them.
+
 `foreman doctor` never prints account names or tokens.
 
 ## The hooks

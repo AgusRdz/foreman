@@ -13,7 +13,7 @@ import { nextRuns } from './schedules.js';
 
 const PUBLIC_FILES = new Set([
   'index.html', 'favicon.svg', 'manifest.webmanifest', 'sw.js', 'offline.html', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'style.css', 'start.js', 'key.js', 'app.js', 'api.js', 'dom.js', 'form.js', 'icons.js', 'keys.js', 'model.js', 'themes.js', 'toast.js', 'tour.js', 'theme-template.css', 'tokens.js', 'usage.js',
-  'sessions-list.js', 'terminal.js', 'desk.js', 'detail.js', 'changes.js', 'seen.js', 'palette.js', 'sounds.js', 'inbox.js', 'new-session.js', 'folder-chooser.js', 'settings.js', 'accounts-settings.js', 'schedules-settings.js', 'auto-review-settings.js', 'health-settings.js', 'worktrees-settings.js', 'image-preview.js', 'comfort.js', 'comfort-settings.js',
+  'sessions-list.js', 'terminal.js', 'desk.js', 'detail.js', 'changes.js', 'seen.js', 'palette.js', 'search.js', 'sounds.js', 'inbox.js', 'new-session.js', 'folder-chooser.js', 'settings.js', 'accounts-settings.js', 'schedules-settings.js', 'auto-review-settings.js', 'health-settings.js', 'worktrees-settings.js', 'image-preview.js', 'comfort.js', 'comfort-settings.js',
 ]);
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml',
@@ -62,7 +62,7 @@ function sendFile(res, file) {
   });
 }
 
-export function createApp({ access, manager, changes, worktrees, worktreeInclude, skills, images, favorites, configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks, installHooks, openHost, publicDir, vendor, home, onQuit = () => {}, updates = null, fonts = { installed: installedFamilies, install: installFont }, bodyLimit = 64 * 1024, imageLimit = 15 * 1024 * 1024 }) {
+export function createApp({ access, manager, changes, search, worktrees, worktreeInclude, skills, images, favorites, configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks, installHooks, openHost, publicDir, vendor, home, onQuit = () => {}, updates = null, fonts = { installed: installedFamilies, install: installFont }, bodyLimit = 64 * 1024, imageLimit = 15 * 1024 * 1024 }) {
   const server = http.createServer();
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4 * INPUT_MAX });
   const themesDir = path.join(home, 'themes');
@@ -133,6 +133,7 @@ export function createApp({ access, manager, changes, worktrees, worktreeInclude
         return fs.createReadStream(file).pipe(res);
       }
       if (pathname === '/api/folders') return sendJson(res, 200, await listFolders(url.searchParams.get('path') ?? ''));
+      if (pathname === '/api/search') return sendJson(res, 200, await search.find(url.searchParams.get('q')));
       if (pathname === '/api/inbox') return sendJson(res, 200, inbox.snapshot());
       if (pathname === '/api/schedules') return sendJson(res, 200, scheduler.list());
       if (pathname === '/api/usage') return sendJson(res, 200, await usageOf(url.searchParams.get('session')));
