@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { closeQuestion, gridOf, nextDeskIndex, nextDeskName, normalizeDesks, swapped, tileOrder, withoutEmptied } from '../public/desk.js';
+import { closeQuestion, gridOf, nextDeskIndex, nextDeskName, nextTile, normalizeDesks, swapped, tileOrder, withoutEmptied } from '../public/desk.js';
 
 test('what a browser kept is made whole: one desktop at least, named, sixteen sessions each at most, and a current one', () => {
   assert.deepEqual(normalizeDesks(null), { desks: [{ id: 'd1', name: 'Desktop 1', ids: [] }], current: 'd1' });
@@ -56,6 +56,12 @@ test('the large session goes first, and swapping with it exchanges the two on sc
     const after = swapped({ ids, large }, a, b);
     assert.deepEqual(tileOrder(after.ids, after.large), swapped({ ids: tileOrder(ids, large) }, a, b).ids, `${a} and ${b}, ${large} large`);
   }
+});
+
+test('the next session of a desktop is the one after that in focus, the first after the last or with none in focus', () => {
+  const ids = ['a', 'b', 'c'];
+  assert.deepEqual(['a', 'b', 'c', null, 'gone'].map((id) => nextTile(ids, id)), ['b', 'c', 'a', 'a', 'a']);
+  assert.deepEqual([nextTile(['a'], 'a'), nextTile([], null)], ['a', null]);
 });
 
 test('the browser keeps which session is large while it is on that desktop', () => {

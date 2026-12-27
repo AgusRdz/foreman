@@ -52,7 +52,7 @@ test('the age of a session reads as seconds, minutes, hours or days', async () =
   assert.equal(ageLabel(undefined, now), '');
 });
 
-test('Alt plus S, I, M, comma, N, J and K are the sidebar, inbox, desktop, settings, new-session, next-waiting and palette shortcuts, and Alt+1 to 9 pick a session', () => {
+test('Alt plus S, I, M, comma, N, J, K and G are the sidebar, inbox, desktop, settings, new-session, next-waiting, palette and next-tile shortcuts, and Alt+1 to 9 pick a session', () => {
   const alt = (code) => shortcutOf(key(code, { altKey: true }));
   assert.deepEqual(alt('KeyS'), { action: 'sidebar' });
   assert.deepEqual(alt('KeyI'), { action: 'inbox' });
@@ -61,6 +61,7 @@ test('Alt plus S, I, M, comma, N, J and K are the sidebar, inbox, desktop, setti
   assert.deepEqual(alt('KeyN'), { action: 'new' });
   assert.deepEqual(alt('KeyK'), { action: 'palette' });
   assert.deepEqual(alt('KeyJ'), { action: 'next-waiting' });
+  assert.deepEqual(alt('KeyG'), { action: 'next-tile' });
   assert.deepEqual(alt('Digit1'), { action: 'session', index: 0 });
   assert.deepEqual(alt('Digit9'), { action: 'session', index: 8 });
   assert.equal(alt('Digit0'), null);
