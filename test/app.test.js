@@ -589,6 +589,9 @@ test('a waiting session is told by one page only, the one used last among those 
   await until(() => b.messages.some((m) => m.type === 'notify'));
   assert.deepEqual(b.messages.find((m) => m.type === 'notify'), { type: 'notify', id: 'abc', title: 'Billing', asks: 'Allow?' });
   assert.ok(![...a.messages, ...c.messages].some((m) => m.type === 'notify'));
+  assert.equal(s.app.noticeInPage({ title: '8% left', body: 'It resets 3pm.' }), true);
+  await until(() => b.messages.some((m) => m.type === 'notice'));
+  assert.deepEqual(b.messages.find((m) => m.type === 'notice'), { type: 'notice', title: '8% left', body: 'It resets 3pm.' });
   b.ws.close();
   await new Promise((r) => setTimeout(r, 50));
   s.app.notifyInPage(session);

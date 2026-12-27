@@ -38,12 +38,18 @@ export function notifyCommand({ title, body, url }, platform, wsl = false) {
 export function createNotifier({ port, isOn, platform = process.platform, wsl = isWsl(), resolve = resolveExecutable, run = execFile, mac = null }) {
   return {
     waiting(session) {
-      if (!isOn()) return;
-      const message = {
+      this.show({
         title: `${session.title.slice(0, TITLE_MAX)} needs you`,
         body: (session.asks ?? 'It waits for your answer in the terminal.').slice(0, BODY_MAX),
         url: `http://127.0.0.1:${port}/#session=${session.id}`,
-      };
+      });
+    },
+    // One about no session: a click opens foreman.
+    tell({ title, body }) {
+      this.show({ title: title.slice(0, TITLE_MAX), body: body.slice(0, BODY_MAX), url: `http://127.0.0.1:${port}/` });
+    },
+    show(message) {
+      if (!isOn()) return;
       if (platform === 'darwin' && mac) {
         mac.notify(message).catch(() => this.plain(message));
         return;

@@ -762,6 +762,13 @@ function notifyHere({ id, title, asks }) {
     select(id);
   };
 }
+// One that is not about a session, such as little usage left: a window in front of you says it itself.
+function noticeHere({ title, body }) {
+  if (document.hasFocus()) return toaster.show({ title, body });
+  const note = new Notification(title, { body, icon: '/icon-192.png' });
+  note.onclick = () => { window.focus(); note.close(); };
+  return undefined;
+}
 addEventListener('focus', () => reportPage(true));
 
 // The server this page loaded from. One with another id is a newer start, after an update or a crash: its page is loaded
@@ -787,6 +794,8 @@ function connect() {
     const msg = JSON.parse(ev.data);
     if (msg.type === 'notify') {
       notifyHere(msg);
+    } else if (msg.type === 'notice') {
+      noticeHere(msg);
     } else if (msg.type === 'hello') {
       if (boot && msg.boot !== boot && !settings.isDirty()) location.reload();
       boot = msg.boot;

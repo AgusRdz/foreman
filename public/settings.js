@@ -43,6 +43,9 @@ const DISMISS_CHOICES = [['', 'Keep it until I dismiss it'], ['0', 'Remove it at
 // A number typed into config.json by hand is offered too, so the choice shown is the one saved.
 const dismissChoices = (minutes) => (minutes === null || DISMISS_CHOICES.some(([v]) => v === String(minutes)) ? DISMISS_CHOICES : [...DISMISS_CHOICES, [String(minutes), `Remove it after ${minutes} minutes`]]);
 
+const LOW_USAGE = [5, 10, 15, 20, 25, 30, 40, 50];
+const lowUsageChoices = (percent) => [['', 'Never'], ...[...new Set([...LOW_USAGE, ...(percent ? [percent] : [])])].sort((a, b) => a - b).map((n) => [String(n), `With ${n}% left`])];
+
 const newAction = () => ({ id: '', label: '', prompt: '', appliesTo: [], isolated: true });
 // A column with no title, the buttons', is named for screen readers.
 const table = (headers, rows) => el('div', { class: 'table-wrap' }, el('table', { class: 'grid' }, el('thead', {}, el('tr', {}, headers.map((h) => el('th', {}, h || el('span', { class: 'sr-only' }, 'Actions'))))), el('tbody', {}, rows)));
@@ -351,7 +354,9 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
 
   const notificationsTab = () => el('div', {}, panel('Notifications', null,
     check('System notification when a session waits for you, even with no page open', () => draft.notifications.system, (on) => { draft.notifications.system = on; }),
-    notificationPermission()),
+    notificationPermission(),
+    field('Tell me when little Claude usage is left', select(lowUsageChoices(draft.notifications.lowUsage), String(draft.notifications.lowUsage ?? ''), (v) => { draft.notifications.lowUsage = v === '' ? null : Number(v); }),
+      'Told once for the 5-hour window and once for the week, until each starts over. It uses what the header reads, so it needs a foreman window open and covers the account shown there, and the one auto-review uses when it has a usage limit.')),
     panel('Sounds', null,
       check('Sound in this page when a session waits for you or finishes a turn', () => draft.notifications.sound, (on) => { draft.notifications.sound = on; }),
       soundField('When a session waits for you', 'waitingSound'),

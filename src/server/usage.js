@@ -42,7 +42,8 @@ export function parseUsage(text) {
 // One shared answer per account and five minutes: the page's meter and the auto-review both read it, and each read starts
 // claude. envOf gives the environment for the folder of an account, or for the default one without it; the folder it names
 // is what tells the answers apart, so an account and the folder foreman was started with are one when they are the same.
-export function createUsageReader({ run, envOf = () => process.env, now, ttlMs = TTL_MS }) {
+// onReading gets that folder, '' for none, with each answer claude gave, not with one from the cache.
+export function createUsageReader({ run, envOf = () => process.env, onReading = () => {}, now, ttlMs = TTL_MS }) {
   const cached = new Map();
   const pending = new Map();
 
@@ -56,6 +57,7 @@ export function createUsageReader({ run, envOf = () => process.env, now, ttlMs =
     }
     const reading = { ...answer, readAt: new Date(now()).toISOString() };
     cached.set(key, reading);
+    onReading(key, reading);
     return reading;
   }
 

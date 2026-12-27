@@ -361,6 +361,14 @@ export function createApp({ access, manager, changes, worktrees, worktreeInclude
     pages.set(ws, { canNotify: canNotify === true, activeAt: active === true ? Date.now() : known.activeAt });
   }
 
+  function tellPage(message) {
+    const open = [...pages].filter(([ws, p]) => p.canNotify && ws.readyState === ws.OPEN);
+    if (!open.length) return false;
+    const [ws] = open.reduce((a, b) => (b[1].activeAt > a[1].activeAt ? b : a));
+    ws.send(JSON.stringify(message));
+    return true;
+  }
+
   return {
     server,
     broadcastSessions: () => sendAll(sessionsMessage()),
@@ -370,13 +378,9 @@ export function createApp({ access, manager, changes, worktrees, worktreeInclude
     broadcastToast: ({ title, body, url }) => sendAll(JSON.stringify({ type: 'toast', title, body, url })),
     // A session that waits is told by one page, the one used last among those that can, so it shows as foreman and a
     // click opens it. False when no page can: then the system tells it, once.
-    notifyInPage({ id, title, asks }) {
-      const open = [...pages].filter(([ws, p]) => p.canNotify && ws.readyState === ws.OPEN);
-      if (!open.length) return false;
-      const [ws] = open.reduce((a, b) => (b[1].activeAt > a[1].activeAt ? b : a));
-      ws.send(JSON.stringify({ type: 'notify', id, title, asks: asks ?? null }));
-      return true;
-    },
+    notifyInPage: ({ id, title, asks }) => tellPage({ type: 'notify', id, title, asks: asks ?? null }),
+    // The same for something that is not about a session.
+    noticeInPage: ({ title, body }) => tellPage({ type: 'notice', title, body }),
     close() {
       for (const ws of wss.clients) ws.terminate();
       server.close();

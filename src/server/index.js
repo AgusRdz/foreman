@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { accountEnv, defaultClaudeDir, processDirs, settingsFileOf } from '../accounts.js';
+import { accountEnv, accountName, defaultClaudeDir, processDirs, settingsFileOf } from '../accounts.js';
 import { autostartState } from '../autostart.js';
 import { openBrowser } from '../browser.js';
 import { hookCommand, installHooksFiles } from '../hook-settings.js';
@@ -30,6 +30,7 @@ import { createRepoIndex } from './repos.js';
 import { resolveExecutable } from './resolve.js';
 import { createScheduler } from './schedules.js';
 import { rotateLogs } from './logs.js';
+import { createLowUsage } from './low-usage.js';
 import { screenLocked } from './screen.js';
 import { createSessionManager } from './sessions.js';
 import { createSkills } from './skills.js';
@@ -114,7 +115,17 @@ const doctor = createDoctor({
   self: true,
   autostart: autostartState,
 });
-const usage = createUsageReader({ run: createRunner({ batchViaShell: true }), envOf: (claudeDir) => accountEnv(process.env, { claudeDir, accounts: currentConfig().accounts }), now: Date.now });
+// Told by a page that can notify, else by the system, with a message in the open pages; with notifications off, only there.
+const lowUsage = createLowUsage({
+  getLimit: () => currentConfig().notifications.lowUsage,
+  nameOf: (folder) => accountName(currentConfig().accounts, folder),
+  tell: (notice) => {
+    if (currentConfig().notifications.system && app?.noticeInPage(notice)) return;
+    toast(notice);
+    notifier.tell(notice);
+  },
+});
+const usage = createUsageReader({ run: createRunner({ batchViaShell: true }), envOf: (claudeDir) => accountEnv(process.env, { claudeDir, accounts: currentConfig().accounts }), onReading: lowUsage, now: Date.now });
 const scheduler = createScheduler({
   getConfig: currentConfig,
   launch: (request) => manager.launchScheduled(request),

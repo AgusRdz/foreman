@@ -28,6 +28,7 @@ hand while foreman runs; a value foreman cannot use is refused with the reason.
 | `notifications.system` | `true` | [notifications](Notifications-and-sounds.md) |
 | `notifications.sound` | `true` | sounds in the page |
 | `notifications.waitingSound`, `notifications.doneSound` | `"nudge"`, `"settle"` | a built-in sound, or `own:<name>` |
+| `notifications.lowUsage` | `null` | percentage left at which [little usage](Notifications-and-sounds.md#little-usage-left) is told, 1 to 50; `null` never does |
 | `terminal.fontFamily` | `""` | a CSS font list |
 | `terminal.fontSize` | `14` | 8 to 32 |
 | `terminal.lineHeight` | `1` | 1 to 2 |

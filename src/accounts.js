@@ -25,3 +25,6 @@ export const settingsFileOf = (dir) => path.join(dir, 'settings.json');
 export const processDirs = ({ accounts = [], sessions = [] }, home = os.homedir()) => [
   ...new Set([defaultClaudeDir(home), ...accounts.map((a) => a.folder), ...sessions.map((s) => s.claudeDir).filter(Boolean)]),
 ].map((dir) => path.join(dir, 'sessions'));
+
+// What to call the account of a folder, '' for the default one; null while there is only one, with nothing to tell apart.
+export const accountName = (accounts, folder) => (accounts.length ? accounts.find((a) => a.folder === folder)?.name ?? (folder ? path.basename(folder) : 'Default') : null);
