@@ -482,7 +482,8 @@ test('the usage shown is that of the account of the session on screen, and of De
   const accounts = [{ name: 'Work', folder: '/w' }];
   const work = { id: 'a', account: 'Work', claudeDir: '/w' };
   assert.deepEqual(usageAccount(work, accounts), { session: 'a', key: '/w', label: 'Work' });
-  for (const s of [undefined, { id: 'b' }, { id: 'c', external: true }]) assert.deepEqual(usageAccount(s, accounts), { session: null, key: '', label: 'Default' });
-  // With no accounts in Settings nothing new shows, also for a session that keeps the folder foreman was started with.
-  for (const s of [undefined, { id: 'd', claudeDir: '/started' }]) assert.equal(usageAccount(s, []).label, null);
+  for (const s of [undefined, { id: 'b' }, { id: 'c', external: true }]) assert.deepEqual(usageAccount(s, accounts), { session: null, key: 'default', label: 'Default' });
+  // With no accounts in Settings nothing new shows, also for a session that keeps the folder foreman was started with. The
+  // key is not that of Default, so the reading of that folder is not shown as Default's after the first account is added.
+  for (const s of [undefined, { id: 'd', claudeDir: '/started' }]) assert.deepEqual(usageAccount(s, []), { session: null, key: '', label: null });
 });
