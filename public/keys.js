@@ -19,6 +19,8 @@ export function ageLabel(iso, now = Date.now()) {
 }
 
 const ALT_ACTIONS = { KeyS: 'sidebar', KeyI: 'inbox', KeyM: 'desk', Comma: 'settings', KeyN: 'new', KeyJ: 'next-waiting', KeyK: 'palette', KeyG: 'next-tile' };
+// The ones that go on to the next of several, and back with Shift.
+const CYCLES = new Set(['KeyM', 'KeyG']);
 const DIGIT = /^Digit([1-9])$/;
 
 // On a Mac, Option types characters (Option+N then n is ñ, Option+1 is ¡), so Settings can move foreman's shortcuts to
@@ -29,12 +31,12 @@ export function setShortcutStyle(on) {
   controlOption = on;
 }
 
-// A shortcut as the page shows it: "Alt+N" and "Ctrl+Alt+1" in any text, written for the shortcuts in use.
+// A shortcut as the page shows it: "Alt+N", "Alt+Shift+M" and "Ctrl+Alt+1" in any text, written for the shortcuts in use.
 export const withKeys = (text) => (controlOption && typeof text === 'string'
-  ? text.replace(/Ctrl\+Alt\+(\S)/g, '\u2303\u2325\u21e7$1').replace(/Alt\+(\S)/g, '\u2303\u2325$1')
+  ? text.replace(/Ctrl\+Alt\+(\S)/g, '\u2303\u2325\u21e7$1').replace(/Alt\+Shift\+(\S)/g, '\u2303\u2325\u21e7$1').replace(/Alt\+(\S)/g, '\u2303\u2325$1')
   : text);
 
-// Alt alone, or Ctrl+Alt with a digit for a desktop: every other modifier mix is left to the page or the terminal. AltGr
+// Alt alone, with Shift to go back, or Ctrl+Alt with a digit for a desktop: every other modifier mix is left to the page or the terminal. AltGr
 // reaches the page as Ctrl+Alt on Windows and types @ or # on many layouts, so it is left to the terminal too.
 export function shortcutOf(ev) {
   if (controlOption) return controlOptionShortcut(ev);
@@ -42,17 +44,20 @@ export function shortcutOf(ev) {
     const digit = DIGIT.exec(ev.code);
     return digit ? { action: 'desktop', index: Number(digit[1]) - 1 } : null;
   }
-  if (ev.type !== 'keydown' || !ev.altKey || ev.ctrlKey || ev.shiftKey || ev.metaKey) return null;
+  if (ev.type !== 'keydown' || !ev.altKey || ev.ctrlKey || ev.metaKey) return null;
+  if (ev.shiftKey) return backOf(ev);
   if (ALT_ACTIONS[ev.code]) return { action: ALT_ACTIONS[ev.code] };
   const digit = DIGIT.exec(ev.code);
   return digit ? { action: 'session', index: Number(digit[1]) - 1 } : null;
 }
 
-// Control+Option for what Alt does, Control+Option+Shift with a digit for a desktop; Option alone types.
+const backOf = (ev) => (CYCLES.has(ev.code) ? { action: ALT_ACTIONS[ev.code], back: true } : null);
+
+// Control+Option for what Alt does, Control+Option+Shift with a digit for a desktop or to go back; Option alone types.
 function controlOptionShortcut(ev) {
   if (ev.type !== 'keydown' || !ev.ctrlKey || !ev.altKey || ev.metaKey) return null;
   const digit = DIGIT.exec(ev.code);
-  if (ev.shiftKey) return digit ? { action: 'desktop', index: Number(digit[1]) - 1 } : null;
+  if (ev.shiftKey) return digit ? { action: 'desktop', index: Number(digit[1]) - 1 } : backOf(ev);
   if (ALT_ACTIONS[ev.code]) return { action: ALT_ACTIONS[ev.code] };
   return digit ? { action: 'session', index: Number(digit[1]) - 1 } : null;
 }

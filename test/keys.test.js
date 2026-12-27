@@ -76,6 +76,22 @@ test('a shortcut needs Alt alone: without it, or with Ctrl, Shift or Meta, the k
   assert.equal(shortcutOf({ ...key('KeyS', { altKey: true }), type: 'keyup' }), null);
 });
 
+test('Shift goes back through the desktops and the sessions of one, and does nothing with the other shortcuts', () => {
+  const back = [['KeyM', { action: 'desk', back: true }], ['KeyG', { action: 'next-tile', back: true }], ['KeyN', null], ['KeyX', null]];
+  const press = (mods) => back.map(([code]) => shortcutOf(key(code, { altKey: true, shiftKey: true, ...mods })));
+  const expected = back.map(([, shortcut]) => shortcut);
+  assert.deepEqual(press(), expected);
+  assert.deepEqual([press({ ctrlKey: true }), press({ metaKey: true })], [[null, null, null, null], [null, null, null, null]]);
+  setShortcutStyle(true);
+  try {
+    assert.deepEqual(press({ ctrlKey: true }), expected);
+    assert.deepEqual(press(), [null, null, null, null], 'Option+Shift types');
+    assert.equal(withKeys('Alt+Shift+M, Alt+M'), '\u2303\u2325\u21e7M, \u2303\u2325M');
+  } finally {
+    setShortcutStyle(false);
+  }
+});
+
 test('with Control+Option chosen, Option alone types, Control+Option does what Alt did, and Shift picks a desktop', () => {
   setShortcutStyle(true);
   try {

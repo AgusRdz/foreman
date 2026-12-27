@@ -19,6 +19,7 @@ holds four sessions by default; Settings, Sessions sets it from 1 to 16.
   its place, as large as the rest. The palette has both for the tile in focus, and each desktop can have one large tile.
 - Only the tile you clicked takes the keyboard, and it has an accent border. A tile waiting for you has an amber one.
 - `Alt+G` takes the keyboard to the next tile, in the order they are on screen, and from the last to the first.
+  `Alt+Shift+G` goes back.
 - On the desktop, `Alt+1` to `Alt+9`, `Alt+J` and a click on a card focus the session's tile when it has one, and open the
   session on its own otherwise. **Open** on a tile does that too.
 - A session shows in one place at a time, and its terminal takes the size of where it is: it narrows in a tile and widens
@@ -31,7 +32,7 @@ There can be up to nine desktops, as tabs above the tiles:
 
 - **+** adds one. Double-click a tab, or `F2` on it, to rename it. Its × closes it, after asking when it holds
   sessions: they go on, and the last desktop stays.
-- `Alt+M` goes to the next one, and from the last to the first.
+- `Alt+M` goes to the next one, and from the last to the first. `Alt+Shift+M` goes back.
 - `Ctrl+Alt+1` to `Ctrl+Alt+9` (not with AltGr), or the palette, go to one.
 - A tab shows how many sessions it holds, and an amber dot when one of them waits for you.
 - On a desktop, `Alt+J` and a click on a card go to the desktop the session is on, the current one first. A session can
