@@ -14,6 +14,9 @@ holds four sessions by default; Settings, Sessions sets it from 1 to 16.
   tile takes it off.
 - Drag a tile by its top bar onto another and they swap places. From the keyboard, the palette (`Alt+K`) has **Move this
   session back** and **forward on the desktop** for the tile in focus.
+- The arrows on a tile make it large: it takes the left side, twice as wide as each of the others, which stack beside
+  it. Drag another onto it, or press them there, to make that one large instead. Press them again and it goes back to
+  its place, as large as the rest. The palette has both for the tile in focus, and each desktop can have one large tile.
 - Only the tile you clicked takes the keyboard, and it has an accent border. A tile waiting for you has an amber one.
 - On the desktop, `Alt+1` to `Alt+9`, `Alt+J` and a click on a card focus the session's tile when it has one, and open the
   session on its own otherwise. **Open** on a tile does that too.
@@ -33,4 +36,5 @@ There can be up to nine desktops, as tabs above the tiles:
 - On a desktop, `Alt+J` and a click on a card go to the desktop the session is on, the current one first. A session can
   be on more than one.
 
-The browser keeps the desktops, their names, the order of their tiles and which one was last on screen.
+The browser keeps the desktops, their names, the order of their tiles, the large ones and which desktop was last on
+screen.
