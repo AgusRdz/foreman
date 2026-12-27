@@ -45,8 +45,8 @@ export function nextDeskName(desks) {
   return `Desktop ${n}`;
 }
 
-// The place of the desktop after the current one, the first after the last.
-export const nextDeskIndex = (desks) => (desks.findIndex((d) => d.current) + 1) % desks.length;
+// The place of the desktop after the current one, the first after the last; or of the one before, with step -1.
+export const nextDeskIndex = (desks, step = 1) => (desks.findIndex((d) => d.current) + step + desks.length) % desks.length;
 
 // What closing a desktop asks first, given how many sessions it shows; null when it is empty and there is no layout to lose.
 export function closeQuestion(name, count) {
@@ -60,8 +60,13 @@ export function closeQuestion(name, count) {
 // The sessions in the order of their tiles: the large one goes first, and has its own place back when it stops being it.
 export const tileOrder = (ids, large) => (ids.includes(large) ? [large, ...ids.filter((id) => id !== large)] : ids);
 
-// The session after the one in focus, the first after the last and when none is.
-export const nextTile = (order, focused) => order[(order.indexOf(focused) + 1) % order.length] ?? null;
+// The session after the one in focus, the first after the last and when none is; or the one before, with step -1, the
+// last when none is.
+export function nextTile(order, focused, step = 1) {
+  const at = order.indexOf(focused);
+  if (at < 0) return order.at(step < 0 ? -1 : 0) ?? null;
+  return order[(at + step + order.length) % order.length];
+}
 
 // A desktop with two of its sessions in each other's place, the large one included; as it was when one is not there.
 export function swapped(desk, a, b) {
@@ -388,9 +393,9 @@ export function createDesk(root, { send, onOpen, onFocus, onError, onConfirm, li
       const other = beside(focused, step);
       if (other) swap(focused, other);
     },
-    // How many tiles there are to go through, and the move of the keyboard to the next one.
+    // How many tiles there are to go through, and the move of the keyboard to the next one, or to the one before (-1).
     get count() { return shown ? tiles.size : 0; },
-    next() { tiles.get(nextTile(onScreen(), focused))?.term?.focus(); },
+    next(step = 1) { tiles.get(nextTile(onScreen(), focused, step))?.term?.focus(); },
     // Whether the tile in focus is the large one; null with no tile in focus, or none beside it.
     get isLarge() { return shown && focused && tiles.size > 1 ? current().large === focused : null; },
     resize: () => resize(focused),

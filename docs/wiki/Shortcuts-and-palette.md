@@ -7,8 +7,8 @@
 | `Alt+1` to `Alt+9` | select the session listed in that position |
 | `Alt+J` | select the next session waiting for you, or else the next one done |
 | `Alt+I` / `Alt+,` | Inbox / Settings; `Alt+,` again goes back to where you were |
-| `Alt+M` | the desktop; on one, the next desktop |
-| `Alt+G` | on a desktop, the next session of it |
+| `Alt+M` / `Alt+Shift+M` | the desktop; on one, the next desktop / the one before |
+| `Alt+G` / `Alt+Shift+G` | on a desktop, the next session of it / the one before |
 | `Ctrl+Alt+1` to `Ctrl+Alt+9` | go to the desktop in that position (not with AltGr) |
 | `Alt+N` | New session |
 | `Alt+K` | the command palette |
@@ -24,7 +24,8 @@ The [Inbox](Inbox.md#keys) and the [Changes tab](Sessions.md#the-changes-tab) ha
 
 Alt is Option, which also types characters: Option+N then n is `ñ`, Option+1 is `¡`. Settings, Sessions, Keyboard moves
 foreman's shortcuts to Control+Option, so Option types again in the terminal: `⌃⌥N`, `⌃⌥J`, `⌃⌥1` to `⌃⌥9`, and the
-desktops to Control+Option+Shift with their number. Every hint in the page then shows the keys in use.
+desktops to Control+Option+Shift with their number: `⌃⌥⇧1`. Going back takes Shift there too: `⌃⌥⇧M`, `⌃⌥⇧G`. Every hint
+in the page then shows the keys in use.
 
 ## Keyboard and screen readers
 

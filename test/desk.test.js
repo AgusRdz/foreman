@@ -38,7 +38,8 @@ test('a new desktop takes the lowest "Desktop N" not in use, from 1', () => {
 
 test('the next desktop is the one after the current, the first after the last, and itself when alone', () => {
   const at = (n, current) => Array.from({ length: n }, (_, i) => ({ current: i === current }));
-  assert.deepEqual([at(3, 0), at(3, 1), at(3, 2), at(1, 0)].map(nextDeskIndex), [1, 2, 0, 0]);
+  assert.deepEqual([at(3, 0), at(3, 1), at(3, 2), at(1, 0)].map((d) => nextDeskIndex(d)), [1, 2, 0, 0]);
+  assert.deepEqual([at(3, 0), at(3, 1), at(3, 2), at(1, 0)].map((d) => nextDeskIndex(d, -1)), [2, 0, 1, 0], 'and back');
 });
 
 test('two sessions of a desktop swap places and the others stay, and one that is not there changes nothing', () => {
@@ -61,7 +62,8 @@ test('the large session goes first, and swapping with it exchanges the two on sc
 test('the next session of a desktop is the one after that in focus, the first after the last or with none in focus', () => {
   const ids = ['a', 'b', 'c'];
   assert.deepEqual(['a', 'b', 'c', null, 'gone'].map((id) => nextTile(ids, id)), ['b', 'c', 'a', 'a', 'a']);
-  assert.deepEqual([nextTile(['a'], 'a'), nextTile([], null)], ['a', null]);
+  assert.deepEqual(['a', 'b', 'c', null, 'gone'].map((id) => nextTile(ids, id, -1)), ['c', 'a', 'b', 'c', 'c'], 'and back');
+  for (const step of [1, -1]) assert.deepEqual([nextTile(['a'], 'a', step), nextTile([], null, step)], ['a', null]);
 });
 
 test('the browser keeps which session is large while it is on that desktop', () => {

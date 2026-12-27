@@ -648,7 +648,7 @@ function deskCommands() {
   const here = view === 'desk' ? desk.list().find((d) => d.current) : null;
   return [
     ['New desktop', () => { desk.create(); showDesk(); }],
-    ...(here && desk.count > 1 ? [['Go to the next session of the desktop', () => desk.next(), 'Alt+G']] : []),
+    ...(here && desk.count > 1 ? [['Go to the next session of the desktop', () => desk.next(), 'Alt+G'], ['Go to the previous session of the desktop', () => desk.next(-1), 'Alt+Shift+G']] : []),
     ...(here && desk.canMove(-1) ? [['Move this session back on the desktop', () => desk.move(-1)]] : []),
     ...(here && desk.canMove(1) ? [['Move this session forward on the desktop', () => desk.move(1)]] : []),
     ...(here && desk.isLarge !== null ? [[desk.isLarge ? 'Make this session as large as the others on the desktop' : 'Make this session large on the desktop', () => desk.resize()]] : []),
@@ -668,10 +668,11 @@ function showDesk() {
   if (leaving(showDesk)) showView('desk');
 }
 
-// The shortcut opens the desktop last on screen and, once there, goes to the next one; a key held down does not go on.
-function cycleDesks(held) {
+// The shortcut opens the desktop last on screen and, once there, goes to the next one, or to the one before; a key held
+// down does not go on.
+function cycleDesks(held, step) {
   if (view !== 'desk') showDesk();
-  else if (!held) goToDesk(nextDeskIndex(desk.list()));
+  else if (!held) goToDesk(nextDeskIndex(desk.list(), step));
 }
 $('open-desk').onclick = showDesk;
 
@@ -718,6 +719,7 @@ const typing = (node) => ['INPUT', 'TEXTAREA', 'SELECT'].includes(node.tagName);
 document.addEventListener('keydown', (ev) => {
   if (document.querySelector('dialog[open]')) return;
   const shortcut = shortcutOf(ev);
+  const step = shortcut?.back ? -1 : 1;
   // Only a desktop has tiles to go through: anywhere else the key is the terminal's.
   if (shortcut && (shortcut.action !== 'next-tile' || view === 'desk')) {
     ev.preventDefault();
@@ -727,8 +729,8 @@ document.addEventListener('keydown', (ev) => {
     else if (shortcut.action === 'settings') toggleSettings();
     else if (shortcut.action === 'new') openNew();
     else if (shortcut.action === 'next-waiting') goToWaiting();
-    else if (shortcut.action === 'desk') cycleDesks(ev.repeat);
-    else if (shortcut.action === 'next-tile') { if (!ev.repeat) desk.next(); }
+    else if (shortcut.action === 'desk') cycleDesks(ev.repeat, step);
+    else if (shortcut.action === 'next-tile') { if (!ev.repeat) desk.next(step); }
     else if (shortcut.action === 'desktop') goToDesk(shortcut.index);
     else if (shortcut.action === 'palette') openPalette($('palette-dialog'), paletteItems(), { onSearch: searchConversations });
     else {
