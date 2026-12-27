@@ -1,6 +1,6 @@
 import { api } from './api.js';
 import { createChanges } from './changes.js';
-import { createDesk } from './desk.js';
+import { createDesk, nextDeskIndex } from './desk.js';
 import { createDetail } from './detail.js';
 import { createImageStrip } from './image-preview.js';
 import { el } from './dom.js';
@@ -603,7 +603,7 @@ function showTour(onlyNew = false) {
     { target: '#new-session', title: 'New session', text: 'Starts Claude Code in a repository, on its own or with one of your actions, and shows the sessions already there (Alt+N).' },
     { target: '.sessions', version: 4, title: 'Sessions', text: 'Every session with its state, those of one repository together; done, in green, means it finished while you looked elsewhere. Alt+1 to Alt+9 open one by its place, Alt+J goes to the next one waiting for you or else done, and F2 renames a card.' },
     { target: '#open-inbox', title: 'Inbox', text: 'Your pull and merge requests and the issues assigned to you, with buttons that start an action on them. Turn GitHub or GitLab on in Settings, Integrations.' },
-    { target: '#open-desk', version: 2, title: 'Desktops', text: 'Sessions side by side, each in its own terminal, as many as Settings, Sessions allows. Several desktops are tabs: Ctrl+Alt+1 to 9 move between them (Alt+M).' },
+    { target: '#open-desk', version: 2, title: 'Desktops', text: 'Sessions side by side, each in its own terminal, as many as Settings, Sessions allows. Several desktops are tabs: Alt+M, or Ctrl+Alt+1 to 9, move between them.' },
     { target: '#open-settings', version: 3, title: 'Settings', text: 'Actions, schedules, notifications and sounds of your own, themes and terminal fonts, Find your size for text that suits your eyes and screen, updates, the health checklist, and Quit foreman (Alt+,).' },
     { target: '#brand', version: 2, title: 'Everything else', text: 'Alt+K finds any session, item or command from a few letters, this tour included. Install foreman as an app from the browser to have it in a window of its own.' },
   ];
@@ -659,6 +659,12 @@ function goToDesk(index) {
 function showDesk() {
   if (leaving(showDesk)) showView('desk');
 }
+
+// The shortcut opens the desktop last on screen and, once there, goes to the next one; a key held down does not go on.
+function cycleDesks(held) {
+  if (view !== 'desk') showDesk();
+  else if (!held) goToDesk(nextDeskIndex(desk.list()));
+}
 $('open-desk').onclick = showDesk;
 
 function paletteItems() {
@@ -705,7 +711,7 @@ document.addEventListener('keydown', (ev) => {
     else if (shortcut.action === 'settings') toggleSettings();
     else if (shortcut.action === 'new') openNew();
     else if (shortcut.action === 'next-waiting') goToWaiting();
-    else if (shortcut.action === 'desk') showDesk();
+    else if (shortcut.action === 'desk') cycleDesks(ev.repeat);
     else if (shortcut.action === 'desktop') goToDesk(shortcut.index);
     else if (shortcut.action === 'palette') openPalette($('palette-dialog'), paletteItems());
     else {
