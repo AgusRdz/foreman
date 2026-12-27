@@ -11,6 +11,7 @@ import { isMac, setShortcutStyle, shortcutOf, withKeys } from './keys.js';
 import { accountFilters, accountLabel, cardTitle, hasNews, isDone, isLive, itemKey, keyOnlyActions, kindOf, needsKey, nextWaiting, sinceLooked, soundEvent, stateCounts, filterByAccount, usageAccount } from './model.js';
 import { busyButtons, openNewSession } from './new-session.js';
 import { openPalette } from './palette.js';
+import { openSearch } from './search.js';
 import { createSeen } from './seen.js';
 import { listedSessions, renderSessions } from './sessions-list.js';
 import { createSettings } from './settings.js';
@@ -670,6 +671,13 @@ function cycleDesks(held) {
 }
 $('open-desk').onclick = showDesk;
 
+function searchConversations(query) {
+  openSearch($('palette-dialog'), {
+    query, onPick: pick,
+    titleOf: (id) => { const s = sessions.find((x) => x.id === id); return s ? cardTitle(s, config.actions) : null; },
+  });
+}
+
 function paletteItems() {
   const here = view === 'session' && sessions.some((s) => s.id === selectedId);
   const other = tabOf(selectedId) === 'changes' ? TABS[0] : TABS[1];
@@ -687,7 +695,7 @@ function paletteItems() {
     ...keyOnlyActions(config.actions).map((a) => ({ group: 'Launch', label: a.label || a.id, run: () => openNew(a) })),
     ...[
       ['New session', 'Alt+N', () => openNew()], ['Open the inbox', 'Alt+I', showInbox], ['Open the desktop', 'Alt+M', showDesk], ['Go to the next session waiting or done', 'Alt+J', goToWaiting],
-      ['Open settings', 'Alt+,', () => showView('settings')], ['Show the tour', null, showTour], ...(installed() ? [] : [['Install foreman as an app', null, installApp]]), ['Check for updates', null, () => api('POST', '/api/update/check').then((next) => { update = next; renderPills(); settings.setUpdate(update); if (update.available) offerUpdate(); else if (update.problem) showError(update.problem); else toaster.show({ title: `foreman ${update.current} is the latest version` }); })], ['Collapse or expand the sidebar', 'Alt+S', () => $('sidebar-toggle').click()],
+      ['Search the conversations', null, () => searchConversations('')], ['Open settings', 'Alt+,', () => showView('settings')], ['Show the tour', null, showTour], ...(installed() ? [] : [['Install foreman as an app', null, installApp]]), ['Check for updates', null, () => api('POST', '/api/update/check').then((next) => { update = next; renderPills(); settings.setUpdate(update); if (update.available) offerUpdate(); else if (update.problem) showError(update.problem); else toaster.show({ title: `foreman ${update.current} is the latest version` }); })], ['Collapse or expand the sidebar', 'Alt+S', () => $('sidebar-toggle').click()],
       ['Quit foreman (sessions keep running)', null, () => quitForeman(false)], ['Quit foreman and end every session', null, () => quitForeman(true)],
     ].map(([label, hint, run]) => ({ group: 'Command', label, hint, run })),
     ...desk.list().filter((d) => !(view === 'desk' && d.current)).map((d) => ({ group: 'Desktop', label: `Go to desktop: ${d.name}`, hint: d.index < 9 && withKeys(`Ctrl+Alt+${d.index + 1}`), run: () => goToDesk(d.index) })),
@@ -716,7 +724,7 @@ document.addEventListener('keydown', (ev) => {
     else if (shortcut.action === 'next-waiting') goToWaiting();
     else if (shortcut.action === 'desk') cycleDesks(ev.repeat);
     else if (shortcut.action === 'desktop') goToDesk(shortcut.index);
-    else if (shortcut.action === 'palette') openPalette($('palette-dialog'), paletteItems());
+    else if (shortcut.action === 'palette') openPalette($('palette-dialog'), paletteItems(), { onSearch: searchConversations });
     else {
       const target = listedSessions(ofAccount(), kind).all[shortcut.index];
       if (target) pick(target.id);

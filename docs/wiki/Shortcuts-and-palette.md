@@ -43,4 +43,12 @@ Initials work too: `nw` finds "Go to the next waiting session".
 
 ![The command palette](../images/palette.png)
 
+### Searching the conversations
+
+What you type is also offered as **Search the conversations for "..."**, after everything it matches: `↑` goes
+straight to it. **Search the conversations** opens it empty. `Enter` searches your prompts and Claude's answers, not tools or their output, in every
+session listed, ended ones too, whatever the case or the accents. It shows the last three matches of each session, and
+`Enter` on one opens the session, where an ended one has **Resume**. After a `/clear` it looks at the new
+conversation only, once that has a prompt.
+
 Some things are only there: **Show the tour**, **Quit foreman**, and **Quit and end every session**.

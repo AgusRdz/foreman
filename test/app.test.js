@@ -488,6 +488,15 @@ test('GET /api/usage and GET /api/auto-review answer what the reader and the run
   s.stop();
 });
 
+test('GET /api/search passes on what was typed, and a refusal comes back as one', async () => {
+  const search = { find: async (q) => { if (!q) throw Object.assign(new Error('too short'), { status: 400 }); return [{ session: 'abc', count: 1, q }]; } };
+  const s = await start({ search });
+  assert.deepEqual(await (await s.call('GET', `/api/search?q=${encodeURIComponent('a b&c')}`)).json(), [{ session: 'abc', count: 1, q: 'a b&c' }]);
+  assert.equal((await s.call('GET', '/api/search')).status, 400);
+  assert.equal((await s.call('GET', '/api/search?q=x', { headers: { 'x-foreman-key': 'no' } })).status, 401);
+  s.stop();
+});
+
 test('GET /api/usage with a session reads the account of that session, and refuses an unknown one', async () => {
   const manager = { ...fakeManager(), list: () => [{ id: 'a', claudeDir: '/h/.claude-work' }, { id: 'b' }] };
   const reads = [];

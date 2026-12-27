@@ -3,7 +3,8 @@ import { withKeys } from './keys.js';
 import { rankItems } from './model.js';
 
 // Items are { group, label, detail, hint, typedOnly, run }, in the order an empty palette lists them.
-export function openPalette(dialog, items) {
+// onSearch takes what was typed to the conversations, offered after everything it matches here.
+export function openPalette(dialog, items, { onSearch } = {}) {
   let shown = [];
   let cursor = 0;
 
@@ -31,7 +32,8 @@ export function openPalette(dialog, items) {
   }
 
   function search() {
-    shown = rankItems(items, input.value);
+    const typed = input.value.trim();
+    shown = [...rankItems(items, typed), ...(onSearch && typed.length > 1 ? [{ group: 'Search', label: `Search the conversations for \u201c${typed}\u201d`, run: () => onSearch(typed) }] : [])];
     draw();
   }
 
