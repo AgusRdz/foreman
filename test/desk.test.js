@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { closeQuestion, gridOf, nextDeskIndex, nextDeskName, normalizeDesks, withoutEmptied } from '../public/desk.js';
+import { closeQuestion, gridOf, nextDeskIndex, nextDeskName, normalizeDesks, swapped, withoutEmptied } from '../public/desk.js';
 
 test('what a browser kept is made whole: one desktop at least, named, sixteen sessions each at most, and a current one', () => {
   assert.deepEqual(normalizeDesks(null), { desks: [{ id: 'd1', name: 'Desktop 1', ids: [] }], current: 'd1' });
@@ -39,6 +39,12 @@ test('a new desktop takes the lowest "Desktop N" not in use, from 1', () => {
 test('the next desktop is the one after the current, the first after the last, and itself when alone', () => {
   const at = (n, current) => Array.from({ length: n }, (_, i) => ({ current: i === current }));
   assert.deepEqual([at(3, 0), at(3, 1), at(3, 2), at(1, 0)].map(nextDeskIndex), [1, 2, 0, 0]);
+});
+
+test('two sessions of a desktop swap places and the others stay, and one that is not there changes nothing', () => {
+  assert.deepEqual(swapped(['a', 'b', 'c', 'd'], 'a', 'c'), ['c', 'b', 'a', 'd']);
+  assert.deepEqual(swapped(['a', 'b'], 'b', 'b'), ['a', 'b']);
+  assert.deepEqual(swapped(['a', 'b'], 'a', 'gone'), ['a', 'b']);
 });
 
 test('tiles fill the desktop: one alone, two side by side, then as square a grid as fits', () => {

@@ -8,6 +8,8 @@ export const DESK_CEILING = 16;
 export const DESKS_MAX = 9;
 const DESKS_KEY = 'foreman.desks';
 const NAME_MAX = 40;
+// Of its own, so what is dragged is taken for text by no terminal or box.
+const TILE_TYPE = 'application/x-foreman-tile';
 
 const cleanName = (name) => (typeof name === 'string' ? name.trim().slice(0, NAME_MAX) : '');
 
@@ -51,6 +53,9 @@ export function closeQuestion(name, count) {
   };
 }
 
+// The sessions of a desktop with two of them in each other's place; as they were when one is not there.
+export const swapped = (ids, a, b) => (ids.includes(a) && ids.includes(b) ? ids.map((id) => (id === a ? b : id === b ? a : id)) : ids);
+
 // Columns and rows for n tiles: one fills the desktop, two sit side by side, then as square a grid as fits.
 export function gridOf(n) {
   const columns = n <= 1 ? 1 : n <= 4 ? 2 : Math.ceil(Math.sqrt(n));
@@ -74,6 +79,7 @@ export function createDesk(root, { send, onOpen, onFocus, onError, onConfirm, li
   let shown = false;
   let font = null;
   let editing = null;
+  let dragged = null;
   let last = { sessions: [], actions: [] };
   const tiles = new Map();
   const tabs = new Map();
@@ -97,6 +103,13 @@ export function createDesk(root, { send, onOpen, onFocus, onError, onConfirm, li
     for (const tile of tiles.values()) tile.node.classList.toggle('focused', tile.id === focused);
   }
 
+  // The tile a drop would swap with. Told by dragover, which goes on while the pointer stays: a terminal that prints takes
+  // away the text under the pointer, and leaving that is told to no one.
+  function aim(target) {
+    for (const { id, node } of tiles.values()) node.classList.toggle('drop-here', node === target && id !== dragged);
+  }
+  for (const event of ['dragenter', 'dragover']) addEventListener(event, (ev) => { if (dragged) aim(ev.target.closest?.('.tile') ?? null); });
+
   // A tile's parts are made once and only their text changes: replacing them under the pointer would swallow a click,
   // and moving the tile would take the focus from its terminal. Tabs are kept the same way.
   function tileFor(id) {
@@ -104,14 +117,33 @@ export function createDesk(root, { send, onOpen, onFocus, onError, onConfirm, li
     const dot = el('span', { class: 'dot' });
     const name = el('span', { class: 'name' });
     const info = el('span', { class: 'muted state' });
-    const head = el('div', { class: 'tile-head' }, dot, name, info,
+    const head = el('div', {
+      class: 'tile-head', draggable: true,
+      ondragstart: (ev) => { dragged = id; ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData(TILE_TYPE, id); node.classList.add('dragged'); },
+      ondragend: () => { dragged = null; node.classList.remove('dragged'); aim(null); },
+    }, dot, name, info,
       el('button', { type: 'button', class: 'btn ghost sm', title: 'Open this session on its own', onclick: () => onOpen(id) }, 'Open'),
       el('button', { type: 'button', class: 'btn ghost sm', title: 'Take it off the desktop', 'aria-label': 'Remove from desktop', onclick: () => remove(id) }, '×'));
     const body = el('div', { class: 'tile-term' });
-    const node = el('div', { class: 'tile', onfocusin: () => { if (focused === id) return; focused = id; mark(); onFocus(id); } }, head, el('div', { class: 'tile-host' }, body));
+    const node = el('div', {
+      class: 'tile', onfocusin: () => { if (focused === id) return; focused = id; mark(); onFocus(id); },
+      ondragover: (ev) => { if (dragged && dragged !== id) ev.preventDefault(); },
+      ondrop: (ev) => {
+        if (!dragged || dragged === id) return;
+        ev.preventDefault();
+        swap(dragged, id);
+      },
+    }, head, el('div', { class: 'tile-host' }, body));
     const tile = { id, node, dot, name, info, body, term: null };
     tiles.set(id, tile);
     return tile;
+  }
+
+  // A tile that changes its place in the page loses how far its terminal was scrolled, so it is put back.
+  function place(nodes) {
+    const tops = [...grid.querySelectorAll('.xterm-viewport')].map((v) => [v, v.scrollTop]);
+    grid.replaceChildren(...nodes);
+    for (const [viewport, top] of tops) viewport.scrollTop = top;
   }
 
   // xterm measures its characters when it opens, so a tile gets its terminal once it is in the page.
@@ -132,6 +164,7 @@ export function createDesk(root, { send, onOpen, onFocus, onError, onConfirm, li
     tile.node.remove();
     tiles.delete(id);
     if (focused === id) focused = null;
+    if (dragged === id) dragged = null;
   }
 
   function remove(id) {
@@ -140,6 +173,20 @@ export function createDesk(root, { send, onOpen, onFocus, onError, onConfirm, li
     drop(id);
     draw();
   }
+
+  // The session moved keeps the keyboard, or gets it from the drag.
+  function swap(a, b) {
+    current().ids = swapped(current().ids, a, b);
+    save();
+    draw();
+    tiles.get(a)?.term?.focus();
+  }
+
+  // The tiles as they are on screen, without those of sessions not listed.
+  const beside = (id, step) => {
+    const at = current().ids.filter((x) => tiles.has(x));
+    return at.includes(id) ? at[at.indexOf(id) + step] ?? null : null;
+  };
 
   function switchTo(id) {
     if (id === state.current || !state.desks.some((d) => d.id === id)) return;
@@ -265,7 +312,7 @@ export function createDesk(root, { send, onOpen, onFocus, onError, onConfirm, li
       tile.info.textContent = `${repoName(s)}, ${s.state === 'waiting' && s.asks ? `asks: ${s.asks}` : stateLabel(s)}`;
       return tile.node;
     });
-    if (nodes.some((node, i) => grid.children[i] !== node) || grid.children.length !== nodes.length) grid.replaceChildren(...nodes);
+    if (nodes.some((node, i) => grid.children[i] !== node) || grid.children.length !== nodes.length) place(nodes);
     empty.hidden = on.length > 0;
     empty.textContent = withKeys('Nothing on this desktop yet. Open a session and choose Add to desktop, or find it in the palette (Alt+K).');
     mark();
@@ -297,6 +344,12 @@ export function createDesk(root, { send, onOpen, onFocus, onError, onConfirm, li
     },
     remove,
     switchTo,
+    // Whether the tile in focus has another before it (-1) or after it (1), and the move that swaps the two.
+    canMove: (step) => Boolean(shown && focused && beside(focused, step)),
+    move(step) {
+      const other = beside(focused, step);
+      if (other) swap(focused, other);
+    },
     create,
     close: askClose,
     rename: () => { if (shown) startRename(state.current); },
