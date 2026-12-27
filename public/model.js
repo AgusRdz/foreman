@@ -309,15 +309,27 @@ export function accountFilters(sessions, accounts = []) {
 
 export const filterByAccount = (sessions, account, accounts) => (account === null ? sessions : sessions.filter((s) => accountLabel(s, accounts) === account));
 
-// The accounts to choose from; one an action still names after it left Settings stays in sight.
-export const accountChoices = (accounts, chosen) => {
+// The account whose folders of repositories hold dir, the closest one when several do, as accountFor on the server.
+export function accountFor(accounts, dir) {
+  if (!dir) return undefined;
+  const plain = (p) => { const s = p.replaceAll('\\', '/').replace(/\/+$/, ''); return /^(?:[a-z]:|\/\/)/i.test(s) ? s.toLowerCase() : s; };
+  const inner = `${plain(dir)}/`;
+  const found = accounts.flatMap((account) => (account.repos ?? []).map((r) => `${plain(r)}/`).filter((r) => inner.startsWith(r)).map((r) => ({ account, length: r.length })));
+  return found.sort((a, b) => b.length - a.length)[0]?.account;
+}
+
+// The accounts to choose from; one an action still names after it left Settings stays in sight. Once an account has
+// repositories, none chosen means that of the repository, and Default has to be said.
+export const accountChoices = (accounts, chosen, dir = null) => {
   const names = accounts.map((a) => a.name.trim()).filter(Boolean);
-  return [['', 'Default'], ...names.map((n) => [n, n]), ...(chosen && !names.includes(chosen) ? [[chosen, `${chosen} (not in Settings)`]] : [])];
+  const byRepository = accounts.some((a) => a.repos?.length);
+  const first = byRepository ? [['', `By repository${dir ? `: ${accountFor(accounts, dir)?.name ?? 'Default'}` : ''}`], ['Default', 'Default']] : [[chosen === 'Default' ? 'Default' : '', 'Default']];
+  return [...first, ...names.map((n) => [n, n]), ...(chosen && chosen !== 'Default' && !names.includes(chosen) ? [[chosen, `${chosen} (not in Settings)`]] : [])];
 };
 
 // An action that needs no number takes the time of the launch where a number would have named its worktree.
-export function commandPreview(action, key, worktree = false, options = launchOptions(action), accounts = []) {
-  const folder = accounts.find((a) => a.name === options.account)?.folder;
+export function commandPreview(action, key, worktree = false, options = launchOptions(action), accounts = [], dir = null) {
+  const folder = (options.account ? accounts.find((a) => a.name === options.account) : accountFor(accounts, dir))?.folder;
   const parts = [...(folder ? [`CLAUDE_CONFIG_DIR=${folder}`] : []), 'claude', '--session-id', '<id>'];
   const flags = [['--model', options.model.trim()], ['--effort', options.effort], ['--permission-mode', options.permissionMode]]
     .filter(([, value]) => value).map(([name, value]) => `${name}=${value}`);

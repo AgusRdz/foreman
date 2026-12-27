@@ -326,6 +326,17 @@ test('an account has a name of its own and a folder of its own, which is never t
   bad({ accounts: [{ ...work, name: 'default' }] }, /cannot be Default/);
 });
 
+test('an account lists the folders of its repositories, each on one account only, and an action can name Default', () => {
+  const work = { name: 'Work', folder: '~/.claude-work' };
+  const home = os.homedir();
+  assert.deepEqual(validateConfig({ accounts: [{ ...work, repos: ['~/work/', ' ~/work ', '~/own/x'] }] }).accounts[0].repos, [path.join(home, 'work'), path.join(home, 'own', 'x')]);
+  assert.equal('repos' in validateConfig({ accounts: [{ ...work, repos: [] }] }).accounts[0], false);
+  bad({ accounts: [{ ...work, repos: ['work'] }] }, /accounts\[0\]\.repos\[0\] must be an absolute path/);
+  bad({ accounts: [{ ...work, repos: '~/work' }] }, /accounts\[0\]\.repos must be a list/);
+  bad({ accounts: [{ ...work, repos: ['~/work'] }, { name: 'B', folder: '~/.b', repos: ['~/work'] }] }, /accounts\[1\]\.repos has a folder of another account/);
+  assert.equal(validateConfig({ actions: [action({ account: 'Default' })] }).actions[0].account, 'Default');
+});
+
 test('an action names one of the accounts, and auto-review takes one of another account, also with a usage limit', () => {
   const accounts = [{ name: 'Work', folder: '~/.claude-work' }];
   const actions = [action({ account: 'Work' })];

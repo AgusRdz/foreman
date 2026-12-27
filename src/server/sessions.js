@@ -4,6 +4,7 @@ import path from 'node:path';
 import { applyActivity, isMyPrompt } from './activity.js';
 import { applyExit, applyHookEvent, conversationsOf, followConversation, transcriptOf } from './state.js';
 import { stamp } from '../stamp.js';
+import { DEFAULT_ACCOUNT, launchAccount } from '../accounts.js';
 import { launchPlan } from './actions.js';
 import { cleanLaunchOptions, newSessionArgs, resumeArgs, sessionEnv } from './launch.js';
 import { excludeWorktrees, freeWorktree, isCheckout } from './worktrees.js';
@@ -118,11 +119,11 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
   }
   const view = (s) => ({ ...s, title: titleOf(s), workspace: workspaceOf(s), ...(s.claudeDir && { account: accountOf(s) }) });
 
-  function withFolder(options) {
-    if (!options?.account) return options;
-    const account = (getConfig().accounts ?? []).find((a) => a.name === options.account);
-    if (!account) throw fail(400, `unknown account: ${options.account}`);
-    return { ...options, claudeDir: account.folder };
+  // The options of a launch in dir with the account it runs with, which is that of the repository when they name none.
+  function withFolder({ account: name, ...options } = {}, dir) {
+    const account = launchAccount(getConfig().accounts, name, dir);
+    if (name && name !== DEFAULT_ACCOUNT && !account) throw fail(400, `unknown account: ${name}`);
+    return { ...options, ...(account && { account: account.name, claudeDir: account.folder }) };
   }
 
   // With no accounts in Settings a session runs in the folder foreman was started with, if any. It is kept too: once there
@@ -219,8 +220,9 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
   // One checkout holds one working session: an action without a worktree waits until the repo is free. The refusal names
   // the session in the way, and whether a worktree could go around it. For auto-review, one left open after the same work
   // is not in the way: the new session gets a worktree of its own next to it.
-  async function launchPlanned(plan, repo, size, name, options = withFolder(cleanLaunchOptions(plan.action)), auto = false) {
+  async function launchPlanned(plan, repo, size, name, options = cleanLaunchOptions(plan.action), auto = false) {
     const resolved = existingDirectory(plan.action.cwd ?? repo);
+    const chosen = withFolder(options, resolved);
     const here = liveIn(resolved);
     const holder = here.find((s) => !s.worktree);
     const sameWork = here.filter((s) => s.action === plan.action.id && s.key === plan.key);
@@ -231,7 +233,7 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
     if (same) throw fail(409, `worktree ${worktree} is already in use by a live session`, { session: same.id });
     return start({
       cwd: resolved, prompt: plan.prompt, size,
-      extra: { ...(name && { name }), action: plan.action.id, key: plan.key, repo: plan.repo ?? path.basename(resolved), ...(worktree && { worktree }), ...(auto && { auto }), ...options },
+      extra: { ...(name && { name }), action: plan.action.id, key: plan.key, repo: plan.repo ?? path.basename(resolved), ...(worktree && { worktree }), ...(auto && { auto }), ...chosen },
     });
   }
 
@@ -240,7 +242,7 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
 
     async create({ cwd, prompt, name, worktree, options, cols, rows }) {
       const clean = cleanName(name);
-      const chosen = withFolder(ownOptions(options));
+      const chosen = withFolder(ownOptions(options), existingDirectory(cwd));
       const id = newId();
       const own = worktree === true && newWorktree(existingDirectory(cwd), `session-${id.slice(0, 8)}`);
       return start({ id, cwd, prompt, size: { cols, rows }, extra: { ...(clean && { name: clean }), ...(own && { worktree: own }), ...chosen } });
@@ -249,7 +251,7 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
     // With neither an item nor a key only a prompt without placeholders can run; it is stamped like a scheduled launch.
     async launchAction({ action, item, key, repo, name, worktree, options, cols, rows }, { auto } = {}) {
       const clean = cleanName(name);
-      const chosen = withFolder(ownOptions(options));
+      const chosen = ownOptions(options);
       const suffix = item === undefined && key === undefined ? stamp(new Date(now())) : undefined;
       return launchPlanned(launchPlan({ actions: getConfig().actions, action, item, key, suffix, inWorktree: worktree === true }), repo, { cols, rows }, clean, chosen, auto);
     },

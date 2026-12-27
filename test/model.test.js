@@ -459,6 +459,18 @@ test('the accounts to choose from start with the default one, and keep one an ac
   assert.equal(commandPreview(null, '', false, options, accounts), 'CLAUDE_CONFIG_DIR=/h/.claude-work claude --session-id <id>');
 });
 
+test('once an account has repositories, none chosen is that of the repository, and Default is said', () => {
+  const accounts = [{ name: 'Work', folder: '/h/.claude-work', repos: ['/h/work'] }];
+  assert.deepEqual(accountChoices(accounts, 'Default'), [['', 'By repository'], ['Default', 'Default'], ['Work', 'Work']]);
+  assert.equal(accountChoices(accounts, '', '/h/work/api')[0][1], 'By repository: Work');
+  assert.equal(accountChoices(accounts, '', '/h/own')[0][1], 'By repository: Default');
+  assert.deepEqual(accountChoices([{ name: 'Work', folder: '/w' }], 'Default'), [['Default', 'Default'], ['Work', 'Work']], 'one saved while there were some is still Default');
+  const preview = (account, dir) => commandPreview(null, '', false, { ...launchOptions(null), account }, accounts, dir);
+  assert.equal(preview('', '/h/work/api'), 'CLAUDE_CONFIG_DIR=/h/.claude-work claude --session-id <id>');
+  assert.equal(preview('Default', '/h/work/api'), 'claude --session-id <id>');
+  assert.equal(preview('', '/h/own'), 'claude --session-id <id>');
+});
+
 test('with accounts in Settings every session of foreman says its own, and with none nothing shows', () => {
   const accounts = [{ name: 'Work', folder: '/h/.claude-work' }];
   assert.equal(accountLabel({ account: 'Work' }, accounts), 'Work');

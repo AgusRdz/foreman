@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { folderOf } from '../accounts.js';
+import { DEFAULT_ACCOUNT, folderOf } from '../accounts.js';
 
 const NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
@@ -21,7 +21,7 @@ function launch(command, args) {
 // folder, and only a plain name. getAccounts are those in Settings; dir is the folder of the default one.
 export function createSkills({ dir, getAccounts = () => [], platform = process.platform, run = launch }) {
   function folderFor(account) {
-    if (!account) return dir;
+    if (!account || account === DEFAULT_ACCOUNT) return dir;
     const folder = folderOf(getAccounts(), account);
     if (!folder) throw fail(400, `there is no account ${account} in the saved settings`);
     return path.join(folder, 'skills');
