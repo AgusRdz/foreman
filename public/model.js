@@ -33,6 +33,13 @@ export function usageLeft(usage) {
   });
 }
 
+// Whose usage the header shows: that of the account of the session on screen, or of the default one with no session there or
+// one that does not say its account. The label is null while there is only one account, and the key is another one then: that
+// account is the folder foreman was started with, if any, which Default drops once Settings has accounts.
+export const usageAccount = (session, accounts = []) => (session?.account && session.claudeDir
+  ? { session: session.id, key: session.claudeDir, label: session.account }
+  : { session: null, ...(accounts.length ? { key: 'default', label: 'Default' } : { key: '', label: null }) });
+
 // 131800 reads "131.8k" and a million "1M"; a figure that rounds up to the next unit moves to it.
 function compactCount(n) {
   const trimmed = (value) => String(Number(value.toFixed(1)));

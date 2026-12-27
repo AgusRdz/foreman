@@ -38,6 +38,12 @@ test('a command that outlives the timeout is killed and reported as timed out', 
   assert.equal(Date.now() - started < 15_000, true);
 });
 
+test('the command gets the environment it is given, without the API keys', async () => {
+  const env = { ...process.env, CLAUDE_CONFIG_DIR: 'work', ANTHROPIC_API_KEY: 'key' };
+  const out = await runShell({ command: node('console.log(process.env.CLAUDE_CONFIG_DIR, process.env.ANTHROPIC_API_KEY)'), cwd: dir, timeoutMs: 20_000, maxBytes: 1000, env });
+  assert.match(out.output, /^work undefined/);
+});
+
 test('a folder that does not exist rejects with the reason', async () => {
   await assert.rejects(runShell({ command: node('1'), cwd: path.join(dir, 'missing'), timeoutMs: 5000, maxBytes: 1000 }), /ENOENT|missing/);
 });

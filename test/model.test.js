@@ -4,7 +4,7 @@ import { launchPlan } from '../src/server/actions.js';
 import {
   actionsFor, autoReviewLine, cardTitle, isDone, shownState, clonesUnder, commandPreview, contextLine, contextPercent, filterRepos, filterSessions, inboxView, itemKey,
   keyOnlyActions, kindOf, lastActivityAt, launchBlocker, launchKinds, needsKey, nextWaiting, plainActions, branchLine, diffLineKind, rankItems, reviewTags, soundEvent, contextTone, hasNews, isStale, sinceLooked, stateLabel, cronWords, repoName, reviewActions, sessionFor, splitSessions,
-  stateCounts, syncLabel, tokenDetail, usageLeft, groupByWorkspace, groupState, sessionsHere, holdsCheckout, worktreeLoss,
+  stateCounts, syncLabel, tokenDetail, usageAccount, usageLeft, groupByWorkspace, groupState, sessionsHere, holdsCheckout, worktreeLoss,
   EFFORTS, MODELS, OTHER_MODEL, PERMISSION_MODES, accountChoices, accountFilters, accountLabel, filterByAccount, clockChoices, launchOptions, modelChoice, otherModelProblem,
 } from '../public/model.js';
 import { EFFORTS as SERVER_EFFORTS, PERMISSION_MODES as SERVER_MODES, cleanLaunchOptions, newSessionArgs } from '../src/server/launch.js';
@@ -476,4 +476,14 @@ test('the list narrows to the sessions of one account, offered only when they ru
   assert.deepEqual(accountFilters([own], []), []);
   const ids = (account) => filterByAccount([own, work, outside], account, accounts).map((s) => s.id);
   assert.deepEqual([ids(null), ids('Default'), ids('Work')], [['a', 'b', 'd'], ['a'], ['b']]);
+});
+
+test('the usage shown is that of the account of the session on screen, and of Default without one', () => {
+  const accounts = [{ name: 'Work', folder: '/w' }];
+  const work = { id: 'a', account: 'Work', claudeDir: '/w' };
+  assert.deepEqual(usageAccount(work, accounts), { session: 'a', key: '/w', label: 'Work' });
+  for (const s of [undefined, { id: 'b' }, { id: 'c', external: true }]) assert.deepEqual(usageAccount(s, accounts), { session: null, key: 'default', label: 'Default' });
+  // With no accounts in Settings nothing new shows, also for a session that keeps the folder foreman was started with. The
+  // key is not that of Default, so the reading of that folder is not shown as Default's after the first account is added.
+  for (const s of [undefined, { id: 'd', claudeDir: '/started' }]) assert.deepEqual(usageAccount(s, []), { session: null, key: '', label: null });
 });

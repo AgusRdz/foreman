@@ -108,6 +108,14 @@ export function createApp({ access, manager, changes, worktrees, worktreeInclude
     return res.end(text);
   }
 
+  // The meter asks for the session on screen, by its id: the page names no folder of its own.
+  function usageOf(id) {
+    if (!id) return usage.read();
+    const session = manager.list().find((s) => s.id === id);
+    if (!session) throw fail(404, 'unknown session');
+    return usage.read({ claudeDir: session.claudeDir });
+  }
+
   async function route(req, res) {
     const url = new URL(req.url, 'http://x');
     const { pathname } = url;
@@ -117,7 +125,7 @@ export function createApp({ access, manager, changes, worktrees, worktreeInclude
       if (pathname === '/api/repos') return sendJson(res, 200, await repoList(url.searchParams.has('refresh')));
       if (pathname === '/api/worktrees') return sendJson(res, 200, await worktrees.list());
       if (pathname === '/api/worktree-include') return sendJson(res, 200, await worktreeInclude.check(url.searchParams.get('repo')));
-      if (pathname === '/api/skill') return sendJson(res, 200, skills.find(url.searchParams.get('name')));
+      if (pathname === '/api/skill') return sendJson(res, 200, skills.find(url.searchParams.get('name'), url.searchParams.get('account')));
       if (pathname === '/api/claude-images') return sendJson(res, 200, images.list(url.searchParams.get('session')).map((image) => ({ ...image, src: access.sign(`/api/claude-image?url=${encodeURIComponent(image.url)}`) })));
       if (pathname === '/api/claude-image') {
         const { file, type, bytes } = images.find(url.searchParams.get('url'));
@@ -127,7 +135,7 @@ export function createApp({ access, manager, changes, worktrees, worktreeInclude
       if (pathname === '/api/folders') return sendJson(res, 200, await listFolders(url.searchParams.get('path') ?? ''));
       if (pathname === '/api/inbox') return sendJson(res, 200, inbox.snapshot());
       if (pathname === '/api/schedules') return sendJson(res, 200, scheduler.list());
-      if (pathname === '/api/usage') return sendJson(res, 200, await usage.read());
+      if (pathname === '/api/usage') return sendJson(res, 200, await usageOf(url.searchParams.get('session')));
       if (pathname === '/api/tokens') return sendJson(res, 200, await tokens.read());
       if (pathname === '/api/doctor') return sendJson(res, 200, await doctor.check());
       if (pathname === '/api/hooks') return sendJson(res, 200, hooks());
@@ -175,7 +183,10 @@ export function createApp({ access, manager, changes, worktrees, worktreeInclude
       favorites.set(repo, favorite === true);
       return sendJson(res, 200, { ok: true });
     }
-    if (pathname === '/api/skill/open') return sendJson(res, 200, skills.open((await jsonBody(req)).name));
+    if (pathname === '/api/skill/open') {
+      const { name, account } = await jsonBody(req);
+      return sendJson(res, 200, skills.open(name, account));
+    }
     if (pathname === '/api/hooks/install') {
       try {
         installHooks();

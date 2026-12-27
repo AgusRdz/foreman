@@ -75,3 +75,19 @@ test('reads that overlap share one run', async () => {
   assert.equal(a, b);
   assert.equal(calls.length, 1);
 });
+
+test('each account is read with its own environment and cached apart, and the folder foreman was started with is not read twice', async () => {
+  const calls = [];
+  const usage = createUsageReader({
+    run: async (name, args, { env }) => { calls.push(env.CLAUDE_CONFIG_DIR); return `Current session: ${calls.length}% used`; },
+    envOf: (claudeDir) => ({ CLAUDE_CONFIG_DIR: claudeDir ?? '/h/.claude-started' }),
+    now: () => 1_000_000,
+  });
+  const [own, work] = await Promise.all([usage.read(), usage.read({ claudeDir: '/h/.claude-work' })]);
+  assert.deepEqual([own.fiveHour, work.fiveHour], [1, 2]);
+  assert.equal(await usage.read({ claudeDir: '/h/.claude-started' }), own);
+  assert.equal(await usage.read({ claudeDir: '/h/.claude-work' }), work);
+  assert.equal((await usage.read({ claudeDir: '/h/.claude-work', fresh: true })).fiveHour, 3);
+  assert.equal(await usage.read(), own);
+  assert.deepEqual(calls, ['/h/.claude-started', '/h/.claude-work', '/h/.claude-work']);
+});

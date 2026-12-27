@@ -17,9 +17,9 @@ function killTree(child) {
 }
 
 // The command is typed by the user in their own settings, so it goes through their shell. Output past maxBytes is dropped.
-export function runShell({ command, cwd, timeoutMs, maxBytes, spawn = nodeSpawn }) {
+export function runShell({ command, cwd, timeoutMs, maxBytes, env = process.env, spawn = nodeSpawn }) {
   return new Promise((resolve, reject) => {
-    const child = spawn(command, { cwd, env: withoutApiKeys(process.env), shell: true, windowsHide: true, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(command, { cwd, env: withoutApiKeys(env), shell: true, windowsHide: true, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'] });
     const chunks = [];
     let size = 0;
     let truncated = false;

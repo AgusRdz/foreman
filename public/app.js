@@ -8,7 +8,7 @@ import { createInbox } from './inbox.js';
 import { icon } from './icons.js';
 import { savedKey } from './key.js';
 import { isMac, setShortcutStyle, shortcutOf, withKeys } from './keys.js';
-import { accountFilters, accountLabel, cardTitle, hasNews, isDone, isLive, itemKey, keyOnlyActions, kindOf, needsKey, nextWaiting, sinceLooked, soundEvent, stateCounts, filterByAccount } from './model.js';
+import { accountFilters, accountLabel, cardTitle, hasNews, isDone, isLive, itemKey, keyOnlyActions, kindOf, needsKey, nextWaiting, sinceLooked, soundEvent, stateCounts, filterByAccount, usageAccount } from './model.js';
 import { busyButtons, openNewSession } from './new-session.js';
 import { openPalette } from './palette.js';
 import { createSeen } from './seen.js';
@@ -20,7 +20,7 @@ import { applyTheme, pickTheme } from './themes.js';
 import { createToaster } from './toast.js';
 import { startTour } from './tour.js';
 import { startTokenMeter } from './tokens.js';
-import { startUsageMeter } from './usage.js';
+import { createUsageMeter } from './usage.js';
 
 const $ = (id) => document.getElementById(id);
 const COLLAPSED_KEY = 'foreman.sidebar-collapsed';
@@ -200,6 +200,7 @@ function backToWork() {
 }
 const rename = guard((s, name) => api('POST', `/api/sessions/${s.id}/rename`, { name }));
 const imageStrip = createImageStrip($('image-strip'));
+const usageMeter = createUsageMeter($('usage'));
 const detail = createDetail($('detail-card'), {
   onRename: rename,
   onEditEnd: backToWork,
@@ -514,6 +515,7 @@ function renderAll() {
   });
   const session = shown.find((s) => s.id === selectedId);
   if (view === 'session' && session) detail.render(session, config.actions, tokens, sinceLooked(session, seen.of(session.id)), config.accounts);
+  usageMeter.show(usageAccount(shown.find((s) => s.id === viewingId()), config.accounts));
   imageStrip.update(view === 'session' ? session ?? null : null);
   desk.render(shown, config.actions);
   inbox.update({ snapshot: inboxSnapshot, autoReview: autoReviewStatus, actions: config.actions, sessions });
@@ -815,7 +817,7 @@ function connect() {
 navigator.serviceWorker?.register('/sw.js').catch(() => {});
 
 connect();
-startUsageMeter($('usage'));
+usageMeter.start();
 startTokenMeter({
   onTokens: (next) => {
     if (JSON.stringify(next) === JSON.stringify(tokens)) return;

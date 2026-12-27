@@ -200,35 +200,40 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
     render();
   }
 
-  const actionEditor = (a) => el('div', { class: 'editor' },
-    el('div', { class: 'row' },
-      field('Id', text(() => a.id, (v) => { a.id = v; }, { placeholder: 'review' }), 'a-z, 0-9 and "-"'),
-      field('Label', text(() => a.label, (v) => { a.label = v; }, { placeholder: 'Review' }))),
-    field('Prompt', (() => {
-      const box = el('textarea', { class: 'prompt', rows: 3, spellcheck: false, value: a.prompt, oninput: (ev) => { a.prompt = ev.target.value; fitHeight(ev.target); } });
-      requestAnimationFrame(() => fitHeight(box));
-      return box;
-    })(), PLACEHOLDER_HELP),
-    skillOf(a.prompt) && skillLine(skillOf(a.prompt)),
-    el('fieldset', {},
-      el('legend', {}, 'Applies to'),
-      KINDS.map(([kind, label]) => check(label, () => a.appliesTo.includes(kind), (on) => {
-        a.appliesTo = on ? [...a.appliesTo, kind] : a.appliesTo.filter((k) => k !== kind);
-      }))),
-    field('Folder (empty to choose a repository at launch)', text(() => a.cwd, (v) => { a.cwd = v; }, { placeholder: '~/projects/notes' }), 'The action always opens here, also from the inbox and from schedules.'),
-    launchOptionFields(a, undefined, draft.accounts),
-    el('p', { class: 'muted' }, 'Default leaves each to Claude Code. dontAsk denies what is not already allowed instead of asking, which suits schedules and auto-review.'),
-    check('Isolated: run in its own git worktree', () => a.isolated, (on) => { a.isolated = on; }),
-    el('button', { type: 'button', class: 'btn sm', onclick: (ev) => editAction(ev, null) }, 'Done editing'));
+  const actionEditor = (a) => {
+    const skill = el('div', {});
+    const drawSkill = () => skill.replaceChildren(...(skillOf(a.prompt) ? [skillLine(skillOf(a.prompt), a.account)] : []));
+    drawSkill();
+    return el('div', { class: 'editor' },
+      el('div', { class: 'row' },
+        field('Id', text(() => a.id, (v) => { a.id = v; }, { placeholder: 'review' }), 'a-z, 0-9 and "-"'),
+        field('Label', text(() => a.label, (v) => { a.label = v; }, { placeholder: 'Review' }))),
+      field('Prompt', (() => {
+        const box = el('textarea', { class: 'prompt', rows: 3, spellcheck: false, value: a.prompt, oninput: (ev) => { a.prompt = ev.target.value; fitHeight(ev.target); } });
+        requestAnimationFrame(() => fitHeight(box));
+        return box;
+      })(), PLACEHOLDER_HELP),
+      skill,
+      el('fieldset', {},
+        el('legend', {}, 'Applies to'),
+        KINDS.map(([kind, label]) => check(label, () => a.appliesTo.includes(kind), (on) => {
+          a.appliesTo = on ? [...a.appliesTo, kind] : a.appliesTo.filter((k) => k !== kind);
+        }))),
+      field('Folder (empty to choose a repository at launch)', text(() => a.cwd, (v) => { a.cwd = v; }, { placeholder: '~/projects/notes' }), 'The action always opens here, also from the inbox and from schedules.'),
+      launchOptionFields(a, drawSkill, draft.accounts),
+      el('p', { class: 'muted' }, 'Default leaves each to Claude Code. dontAsk denies what is not already allowed instead of asking, which suits schedules and auto-review.'),
+      check('Isolated: run in its own git worktree', () => a.isolated, (on) => { a.isolated = on; }),
+      el('button', { type: 'button', class: 'btn sm', onclick: (ev) => editAction(ev, null) }, 'Done editing'));
+  };
 
-  const openSkill = (name) => api('POST', '/api/skill/open', { name }).catch((err) => say(err.message, 'error'));
+  const openSkill = (name, account) => api('POST', '/api/skill/open', { name, account }).catch((err) => say(err.message, 'error'));
 
   // Where the skill an action runs lives, filled in once the server has looked, with a button to edit it.
-  function skillLine(name) {
+  function skillLine(name, account) {
     const where = el('span', { class: 'muted' }, `Runs the skill /${name}.`);
-    api('GET', `/api/skill?name=${encodeURIComponent(name)}`).then(({ file, exists }) => {
+    api('GET', `/api/skill?name=${encodeURIComponent(name)}${account ? `&account=${encodeURIComponent(account)}` : ''}`).then(({ file, exists }) => {
       where.textContent = exists ? `Runs the skill /${name}, in ${file}.` : `Runs /${name}, which is not in ${file}: a skill of a plugin or of the repository, or one still to write.`;
-      if (exists) where.after(el('button', { type: 'button', class: 'btn sm', onclick: () => openSkill(name) }, 'Open skill'));
+      if (exists) where.after(el('button', { type: 'button', class: 'btn sm', onclick: () => openSkill(name, account) }, 'Open skill'));
     }).catch(() => {});
     return el('div', { class: 'row skill-line' }, where);
   }
@@ -251,7 +256,7 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
           el('td', { class: 'end' },
             el('button', { type: 'button', class: 'btn ghost sm', disabled: i === 0, title: 'Move up', 'aria-label': `Move up: ${a.label}`, onclick: (ev) => moveAction(ev, i, -1) }, '\u2191'),
             el('button', { type: 'button', class: 'btn ghost sm', disabled: i === draft.actions.length - 1, title: 'Move down', 'aria-label': `Move down: ${a.label}`, onclick: (ev) => moveAction(ev, i, 1) }, '\u2193'),
-            skillOf(a.prompt) && el('button', { type: 'button', class: 'btn ghost sm', title: `Open the skill /${skillOf(a.prompt)} in your editor`, onclick: () => openSkill(skillOf(a.prompt)) }, 'Open skill'),
+            skillOf(a.prompt) && el('button', { type: 'button', class: 'btn ghost sm', title: `Open the skill /${skillOf(a.prompt)} in your editor`, onclick: () => openSkill(skillOf(a.prompt), a.account) }, 'Open skill'),
             el('button', { type: 'button', class: 'btn ghost sm', onclick: (ev) => editAction(ev, editingAction === i ? null : i) }, editingAction === i ? 'Close' : 'Edit'),
             el('button', { type: 'button', class: 'btn ghost sm', onclick: (ev) => deleteAction(ev, i) }, 'Delete'))),
         ...(editingAction === i ? [el('tr', {}, el('td', { colSpan: 5 }, actionEditor(a)))] : []),

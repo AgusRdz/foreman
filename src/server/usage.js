@@ -39,28 +39,34 @@ export function parseUsage(text) {
   };
 }
 
-// One shared answer per five minutes: the page's meter and the auto-review both read it, and each read starts claude.
-export function createUsageReader({ run, now, ttlMs = TTL_MS }) {
-  let cached = null;
-  let pending = null;
+// One shared answer per account and five minutes: the page's meter and the auto-review both read it, and each read starts
+// claude. envOf gives the environment for the folder of an account, or for the default one without it; the folder it names
+// is what tells the answers apart, so an account and the folder foreman was started with are one when they are the same.
+export function createUsageReader({ run, envOf = () => process.env, now, ttlMs = TTL_MS }) {
+  const cached = new Map();
+  const pending = new Map();
 
-  async function fetchOnce() {
+  async function fetchOnce(key, env) {
     let answer;
     try {
-      const parsed = parseUsage(await run('claude', ['-p', '/usage']));
+      const parsed = parseUsage(await run('claude', ['-p', '/usage'], { env }));
       answer = parsed.fiveHour === null && parsed.sevenDay === null ? { ...parsed, error: 'could not read the usage numbers from claude' } : parsed;
     } catch (err) {
       answer = { fiveHour: null, sevenDay: null, error: err.message };
     }
-    cached = { ...answer, readAt: new Date(now()).toISOString() };
-    return cached;
+    const reading = { ...answer, readAt: new Date(now()).toISOString() };
+    cached.set(key, reading);
+    return reading;
   }
 
   return {
-    read({ fresh = false } = {}) {
-      if (!pending && !fresh && cached && now() - Date.parse(cached.readAt) < ttlMs) return Promise.resolve(cached);
-      pending ??= fetchOnce().finally(() => { pending = null; });
-      return pending;
+    read({ fresh = false, claudeDir } = {}) {
+      const env = envOf(claudeDir);
+      const key = env.CLAUDE_CONFIG_DIR ?? '';
+      const last = cached.get(key);
+      if (!pending.has(key) && !fresh && last && now() - Date.parse(last.readAt) < ttlMs) return Promise.resolve(last);
+      if (!pending.has(key)) pending.set(key, fetchOnce(key, env).finally(() => pending.delete(key)));
+      return pending.get(key);
     },
   };
 }

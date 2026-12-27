@@ -197,9 +197,6 @@ function validateAutoReview(raw = {}, actions) {
   const limit = (value, name) => (value === undefined || value === null ? null : whole(value, name, null, 1, 100));
   const usageMax5h = limit(raw.usageMax5h, 'autoReview.usageMax5h');
   const usageMax7d = limit(raw.usageMax7d, 'autoReview.usageMax7d');
-  // The usage foreman reads is that of the default account, so it says nothing about the one this action would use.
-  const account = actions.find((a) => a.id === id)?.account;
-  if (enabled && account && (usageMax5h !== null || usageMax7d !== null)) throw fail(`autoReview.action ${id} runs with the account ${account}, and the usage limits only know the default one: clear the limits, or choose another action`);
   return {
     enabled, action: id,
     maxParallel: whole(raw.maxParallel, 'autoReview.maxParallel', 2, 1, 10),

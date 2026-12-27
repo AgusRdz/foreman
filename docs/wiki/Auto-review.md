@@ -20,6 +20,8 @@ requested or assigned.
 | Pause above a 5-hour or a 7-day usage percentage | none |
 | When to review: always, or only during some hours by weekday | always |
 
+The usage is that of the [Claude account](Launching-sessions.md#another-claude-account) the action runs with.
+
 With **Review again** on and an isolated action, a push after a review whose session is still open, but has finished,
 starts a new session in a worktree of its own, such as `review-11-2`. While that one works or waits for you, the new review waits too.
 

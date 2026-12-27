@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Cron } from 'croner';
+import { accountEnv } from '../accounts.js';
 import { stamp } from '../stamp.js';
 import { OUTPUT_MAX_BYTES, runShell } from './command-run.js';
 
@@ -35,8 +36,10 @@ export function nextRuns(cron, timezone, count, from) {
 
 const defaultJob = (cron, options, fn) => new Cron(cron, options, fn);
 
+// A command runs with the default account, unless it sets CLAUDE_CONFIG_DIR itself.
 export function createScheduler({
-  getConfig, launch, runCommand = ({ command, cwd, timeoutMs }) => runShell({ command, cwd, timeoutMs, maxBytes: OUTPUT_MAX_BYTES }),
+  getConfig, launch, env = process.env,
+  runCommand = ({ command, cwd, timeoutMs }) => runShell({ command, cwd, timeoutMs, maxBytes: OUTPUT_MAX_BYTES, env: accountEnv(env, { accounts: getConfig().accounts }) }),
   historyFile, logsDir, now, toast, onChange, createJob = defaultJob,
 }) {
   const jobs = new Map();
