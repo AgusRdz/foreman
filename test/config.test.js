@@ -324,7 +324,7 @@ test('an account has a name of its own and a folder of its own, which is never t
   bad({ accounts: [{ ...work, name: 'default' }] }, /cannot be Default/);
 });
 
-test('an action names one of the accounts, and auto-review refuses one of another account with a usage limit', () => {
+test('an action names one of the accounts, and auto-review takes one of another account, also with a usage limit', () => {
   const accounts = [{ name: 'Work', folder: '~/.claude-work' }];
   const actions = [action({ account: 'Work' })];
   assert.equal(validateConfig({ accounts, actions }).actions[0].account, 'Work');
@@ -332,7 +332,6 @@ test('an action names one of the accounts, and auto-review refuses one of anothe
   const autoReview = { enabled: true, action: 'review' };
   assert.equal(validateConfig({ accounts, actions, autoReview }).autoReview.enabled, true);
   for (const limit of [{ usageMax5h: 80 }, { usageMax7d: 80 }]) {
-    bad({ accounts, actions, autoReview: { ...autoReview, ...limit } }, /account Work.*usage limits/);
-    assert.equal(validateConfig({ accounts, actions: [action()], autoReview: { ...autoReview, ...limit } }).autoReview.enabled, true);
+    assert.equal(validateConfig({ accounts, actions, autoReview: { ...autoReview, ...limit } }).autoReview.enabled, true);
   }
 });

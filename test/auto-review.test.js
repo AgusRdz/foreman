@@ -28,7 +28,7 @@ function setup({ config = {}, items = [item(1)], sessions = [], usage = OK_USAGE
     getItems: () => state.items,
     getSessions: () => state.sessions,
     launch: async (req) => { state.launches.push(req); if (state.launchError) throw state.launchError; return { id: `s${state.launches.length}` }; },
-    usage: { read: async ({ fresh } = {}) => { state.usageReads += fresh ? 1 : 0; return state.usage; } },
+    usage: { read: async ({ fresh, claudeDir } = {}) => { state.usageReads += fresh ? 1 : 0; state.usageDir = claudeDir; return state.usage; } },
     toast: (t) => state.toasts.push(t),
     ledgerFile, now: () => state.now,
     onChange: (status) => state.statuses.push(status),
@@ -186,6 +186,19 @@ test('a limit that is reached blocks every launch and raises one toast per disti
   state.items = [item(2)];
   await auto.evaluate();
   assert.equal(state.toasts.filter((t) => t.title === 'Auto review paused').length, 3);
+});
+
+test('the limits look at the usage of the account the action runs with, and say which it is', async () => {
+  const { auto, state } = setup({ config: { usageMax5h: 80 }, usage: { fiveHour: 82, sevenDay: 20 } });
+  state.config.accounts = [{ name: 'Work', folder: '/h/.claude-work' }];
+  state.config.actions = [{ id: 'review', account: 'Work' }];
+  await auto.evaluate();
+  assert.equal(state.usageDir, '/h/.claude-work');
+  assert.equal(state.launches.length, 0);
+  state.config.actions = [{ id: 'review' }];
+  await auto.evaluate();
+  assert.equal(state.usageDir, undefined);
+  assert.deepEqual(state.toasts.map((t) => t.body), ['5h usage of Work 82% (limit 80%)', '5h usage 82% (limit 80%)']);
 });
 
 test('unreadable usage launches nothing and says so once; a window with no limit does not need to be readable', async () => {

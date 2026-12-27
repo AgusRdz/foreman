@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { folderOf } from '../accounts.js';
 import { withinActiveHours } from './active-hours.js';
 
 const TICK_MS = 60_000;
@@ -75,15 +76,18 @@ export function createAutoReview({ getConfig, getItems, getSessions, launch, usa
     return now() - Date.parse(pr.pending.at) >= CI_WAIT_MS;
   }
 
-  // Null when the usage is below every limit that is set, else why not.
+  // Null when the usage of the account the action runs with is below every limit that is set, else why not.
   async function usageBlock(cfg) {
     if (cfg.usageMax5h === null && cfg.usageMax7d === null) return null;
-    const reading = await usage.read({ fresh: true });
+    const { actions = [], accounts } = getConfig();
+    const account = actions.find((a) => a.id === cfg.action)?.account;
+    const of = account ? ` of ${account}` : '';
+    const reading = await usage.read({ fresh: true, claudeDir: folderOf(accounts, account) });
     const reached = [];
     for (const [label, value, limit] of [['5h', reading.fiveHour, cfg.usageMax5h], ['7d', reading.sevenDay, cfg.usageMax7d]]) {
       if (limit === null) continue;
-      if (value === null || value === undefined) return { short: 'usage unreadable', detail: `usage unreadable${reading.error ? `: ${reading.error}` : ''}` };
-      if (value >= limit) reached.push({ short: `${label} usage ${value}%`, detail: `${label} usage ${value}% (limit ${limit}%)` });
+      if (value === null || value === undefined) return { short: 'usage unreadable', detail: `usage${of} unreadable${reading.error ? `: ${reading.error}` : ''}` };
+      if (value >= limit) reached.push({ short: `${label} usage ${value}%`, detail: `${label} usage${of} ${value}% (limit ${limit}%)` });
     }
     return reached.length ? { short: reached.map((r) => r.short).join(', '), detail: reached.map((r) => r.detail).join('; ') } : null;
   }

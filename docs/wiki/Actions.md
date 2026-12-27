@@ -21,7 +21,7 @@ An action with no placeholders, or with only `{key}`, can also start from New se
 
 A prompt can be a slash command, such as `/review-pr {url}`: the session then starts by running that Claude Code skill
 with the link as its arguments. A skill has no length limit, can carry files of its own, and works in any terminal too.
-When it lives in `~/.claude/skills`, the action's row and its editor have **Open skill**, which opens its `SKILL.md` in
+When it lives in `~/.claude/skills`, or in `skills` in the folder of the action's account, the action's row and its editor have **Open skill**, which opens its `SKILL.md` in
 the editor your system gives text files. A skill of a plugin or of the repository runs the same, without the button.
 
 ## Options

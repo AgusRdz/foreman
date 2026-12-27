@@ -488,6 +488,16 @@ test('GET /api/usage and GET /api/auto-review answer what the reader and the run
   s.stop();
 });
 
+test('GET /api/usage with a session reads the account of that session, and refuses an unknown one', async () => {
+  const manager = { ...fakeManager(), list: () => [{ id: 'a', claudeDir: '/h/.claude-work' }, { id: 'b' }] };
+  const reads = [];
+  const s = await start({ manager, usage: { read: async (options) => { reads.push(options?.claudeDir ?? null); return {}; } } });
+  for (const query of ['?session=a', '?session=b', '']) assert.equal((await s.call('GET', `/api/usage${query}`)).status, 200);
+  assert.deepEqual(reads, ['/h/.claude-work', null, null]);
+  assert.equal((await s.call('GET', '/api/usage?session=gone')).status, 404);
+  s.stop();
+});
+
 test('GET /api/tokens answers the per-session counts and GET /api/doctor answers the checklist', async () => {
   const s = await start();
   assert.deepEqual(await (await s.call('GET', '/api/tokens')).json(), { abc: { input: 1, output: 2, cacheRead: 3, cacheCreation: 4, context: 8, window: 1000000, percent: 0, model: 'm' } });
@@ -622,11 +632,13 @@ test('Install hooks writes them as the command does and answers with their state
 
 test('the skill an action runs is looked up and opened through the server', async () => {
   const opened = [];
-  const skills = { find: (name) => ({ name, file: `/h/.claude/skills/${name}/SKILL.md`, exists: name === 'deliver' }), open: (name) => { opened.push(name); return { name }; } };
+  const skills = { find: (name, account) => ({ name, file: `/h/.claude/skills/${name}/SKILL.md`, exists: name === 'deliver', ...(account && { account }) }), open: (name, account) => { opened.push([name, account]); return { name }; } };
   const s = await start({ skills });
   assert.deepEqual(await (await s.call('GET', '/api/skill?name=deliver')).json(), { name: 'deliver', file: '/h/.claude/skills/deliver/SKILL.md', exists: true });
   assert.equal((await s.call('POST', '/api/skill/open', { body: JSON.stringify({ name: 'deliver' }) })).status, 200);
-  assert.deepEqual(opened, ['deliver']);
+  assert.equal((await (await s.call('GET', '/api/skill?name=deliver&account=Work')).json()).account, 'Work');
+  await s.call('POST', '/api/skill/open', { body: JSON.stringify({ name: 'deliver', account: 'Work' }) });
+  assert.deepEqual(opened, [['deliver', undefined], ['deliver', 'Work']]);
   s.stop();
 });
 

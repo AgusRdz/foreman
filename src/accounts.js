@@ -15,6 +15,9 @@ export function accountEnv(base, { claudeDir, accounts = [] } = {}) {
   return rest;
 }
 
+// The folder of an account by its name in Settings, none for the default one.
+export const folderOf = (accounts = [], name) => accounts.find((a) => a.name === name)?.folder;
+
 export const settingsFileOf = (dir) => path.join(dir, 'settings.json');
 
 // Where claude writes a file for each of its processes: the default account, those in Settings, and those sessions still

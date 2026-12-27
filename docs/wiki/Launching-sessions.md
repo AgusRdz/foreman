@@ -90,9 +90,10 @@ Settings it drops one foreman was started with.
 
 Settings, skills and `CLAUDE.md` in `~/.claude` are those of Default: another account has its own, in its folder.
 
-For now the usage in the header, the usage limits of auto-review and **Open skill** only know Default, so auto-review
-refuses an action of another account while a usage limit is set. Separate folders do not keep two Claude Console logins
-without an API key apart.
+The [usage in the header](The-app.md#claude-usage) is that of the account of the session on screen, the usage limits of
+[auto-review](Auto-review.md#limits) look at the account of its action, and **Open skill** at the folder of that account.
+A [scheduled command](Schedules.md) runs with Default, unless it sets `CLAUDE_CONFIG_DIR` itself. Separate folders do not
+keep two Claude Console logins without an API key apart.
 
 ## The plan, not the API
 

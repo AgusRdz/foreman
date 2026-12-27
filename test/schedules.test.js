@@ -205,3 +205,20 @@ test('log names are checked strictly: only a timestamp name inside the schedule 
   assert.throws(() => scheduler.readLog('sync', '20250101-000000-000.log'), { status: 404 });
   assert.deepEqual(scheduler.logs('nothing-yet'), []);
 });
+
+test('a command drops the account foreman was started from once Settings has accounts, and can still set its own', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'foreman-sched-env-'));
+  const print = 'node -e "console.log(String(process.env.CLAUDE_CONFIG_DIR))"';
+  async function output(accounts, script = print) {
+    const logsDir = fs.mkdtempSync(path.join(dir, 'runs-'));
+    const schedules = [command({ run: { type: 'command', command: script, cwd: dir, timeoutMinutes: 1 } })];
+    const scheduler = createScheduler({ getConfig: () => ({ schedules, accounts }), env: { ...process.env, CLAUDE_CONFIG_DIR: 'inherited' }, historyFile: path.join(logsDir, 'h.json'), logsDir, now: () => T0, toast: () => {}, onChange: () => {} });
+    await scheduler.runNow('sync').finished;
+    return scheduler.readLog('sync', scheduler.logs('sync')[0].file).split(/\r?\n/)[0].trim();
+  }
+  const accounts = [{ name: 'Work', folder: '/h/.claude-work' }];
+  assert.equal(await output([]), 'inherited');
+  assert.equal(await output(accounts), 'undefined');
+  const set = process.platform === 'win32' ? 'set "CLAUDE_CONFIG_DIR=own"&& ' : 'CLAUDE_CONFIG_DIR=own ';
+  assert.equal(await output(accounts, `${set}${print}`), 'own');
+});

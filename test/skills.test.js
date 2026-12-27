@@ -27,6 +27,20 @@ test('a skill is found by its plain name in the folder, and opens in the editor 
   }
 });
 
+test('the skill of an action with an account is looked for in the folder of that account', () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'foreman-account-'));
+  const file = path.join(folder, 'skills', 'deliver', 'SKILL.md');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, '');
+  const runs = [];
+  const skills = createSkills({ dir: path.join(folder, 'default'), getAccounts: () => [{ name: 'Work', folder }], platform: 'darwin', run: (command, args) => runs.push([command, ...args]) });
+  assert.deepEqual(skills.find('deliver', 'Work'), { name: 'deliver', file, exists: true });
+  assert.equal(skills.find('deliver').exists, false);
+  skills.open('deliver', 'Work');
+  assert.deepEqual(runs, [['open', '-t', file]]);
+  assert.throws(() => skills.open('deliver', 'Home'), { status: 400, message: /no account Home/ });
+});
+
 test('a missing skill is not opened, and a name that could leave the folder is refused', () => {
   const { runs, skills } = setup('darwin');
   assert.throws(() => skills.open('deliver'), { status: 404 });

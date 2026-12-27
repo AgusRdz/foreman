@@ -52,6 +52,10 @@ empties as you use it. Each is green, amber from 20% left and red from 10%. Hove
 of it is used and when it starts over. With less room it drops the bars, then the word. It is read at most every five
 minutes.
 
+With other [Claude accounts](Launching-sessions.md#another-claude-account) in Settings, it is that of the account of the
+session on screen, whose name it shows, and that of Default elsewhere, such as in the Inbox, or on a session started
+outside foreman.
+
 ## Quitting
 
 Closing the window does not stop foreman: the server keeps running, and so do your sessions and their notifications.
