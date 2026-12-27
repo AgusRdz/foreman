@@ -44,13 +44,23 @@ function said(line) {
   return { mine, at: typeof entry.timestamp === 'string' ? entry.timestamp : '', text: oneLine(mine && typeof content === 'string' ? typed(text) : text) };
 }
 
+// Where the part of a text that has the first match begins, so a long one is not folded letter by letter. The parts
+// overlap by more than the longest query takes.
+const PART = 4000;
+const OVERLAP = 1000;
+function partWith(text, needle) {
+  for (let at = 0; at < text.length; at += PART - OVERLAP) if (fold(text.slice(at, at + PART)).includes(needle)) return at;
+  return null;
+}
+
 // The match with some text around it. Folding changes the length of some letters, so it is done one by one to know
 // where each came from.
 function excerpt(text, needle) {
+  const part = partWith(text, needle);
   const from = [];
   let folded = '';
-  let at = 0;
-  for (const char of text) {
+  let at = part ?? 0;
+  for (const char of part === null ? text : text.slice(part, part + PART)) {
     const plain = fold(char);
     for (let i = 0; i < plain.length; i++) from.push(at);
     folded += plain;
@@ -58,7 +68,7 @@ function excerpt(text, needle) {
   }
   const found = Math.max(0, folded.indexOf(needle));
   const start = from[found] ?? 0;
-  const end = from[found + needle.length] ?? text.length;
+  const end = from[found + needle.length] ?? at;
   const [head, tail] = [Math.max(0, start - BEFORE), Math.min(text.length, end + AFTER)];
   return { before: `${head ? '\u2026' : ''}${text.slice(head, start)}`, match: text.slice(start, end), after: `${text.slice(end, tail)}${tail < text.length ? '\u2026' : ''}` };
 }
@@ -88,10 +98,10 @@ export function createSearch({ getSessions }) {
       const message = said(line);
       if (!message || !fold(message.text).includes(needle)) continue;
       count += 1;
-      matches.push({ at: message.at, mine: message.mine, ...excerpt(message.text, needle) });
+      matches.push({ at: message.at, mine: message.mine, text: message.text });
       if (matches.length > PER_SESSION) matches.shift();
     }
-    return { count, matches: matches.reverse() };
+    return { count, matches: matches.reverse().map(({ text, ...m }) => ({ ...m, ...excerpt(text, needle) })) };
   }
 
   // After a /clear nothing is written until the next prompt, and Resume goes back to the conversation it was started with.

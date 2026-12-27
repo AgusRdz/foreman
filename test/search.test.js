@@ -87,6 +87,14 @@ test('the last three matches of a session are shown and all are counted, each wi
   assert.ok(matches.every((m) => m.before.length <= 51 && m.before.startsWith('\u2026') && m.after.length <= 141 && m.after.endsWith('\u2026')));
 });
 
+test('a match far into a long message is shown with the text around it, also across the parts it is read in', async () => {
+  for (const before of [2_995, 3_998, 50_000]) {
+    const { find } = setup({ s: [mine(1, `${'\u00e9'.repeat(before)} the n\u00e9edle is here`)] });
+    const [{ matches: [m] }] = await find('needle is');
+    assert.deepEqual([m.before.slice(-5), m.match, m.after], [' the ', 'n\u00e9edle is', ' here'], String(before));
+  }
+});
+
 test('letters that change length without case or accents do not shift the match', async () => {
   const { find } = setup({ s: [mine(1, '\u0130\u0130 \ud83d\ude80 \ufb01n e\u0301te\u0301 here')] });
   const [{ matches: [m] }] = await find('ete');
