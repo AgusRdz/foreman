@@ -18,11 +18,13 @@ const fold = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(
 const REMINDER = /<system-reminder>[\s\S]*?<\/system-reminder>/g;
 const tagged = (text, tag) => new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`).exec(text)?.[1] ?? '';
 
-// What I typed, with a slash command as I wrote it; '' for what Claude Code sends in my name.
+// What I typed, with a slash command as I wrote it and one run with ! without its tags; '' for what Claude Code writes in
+// my name.
 function typed(raw) {
   const text = raw.replace(REMINDER, '');
   if (/^\s*<command-/.test(text)) return `${tagged(text, 'command-name')} ${tagged(text, 'command-args')}`;
-  return isMyPrompt(text) && !/^\s*<bash-std/.test(text) ? text : '';
+  if (/^\s*<bash-input>/.test(text)) return tagged(text, 'bash-input');
+  return isMyPrompt(text) && !/^\s*(?:<bash-std|\[Request interrupted by user)/.test(text) ? text : '';
 }
 
 // The text of a transcript line I or Claude wrote; null for tools, their output, thinking and what subagents said. What I

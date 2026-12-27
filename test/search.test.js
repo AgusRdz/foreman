@@ -56,6 +56,16 @@ test('a slash command is found as it was typed, and so is the text next to an im
   assert.deepEqual(await find('command-args'), []);
 });
 
+test('a command run with ! is found without its tags, and the note of an interruption is no prompt', async () => {
+  const { find } = setup({ s: [
+    mine(1, '<bash-input>git status</bash-input>'), mine(2, '[Request interrupted by user]'), mine(3, [{ type: 'text', text: '[Request interrupted by user for tool use]' }]),
+    mine(4, 'why was it interrupted?'),
+  ] });
+  assert.deepEqual(texts(await find('git status')), ['git status']);
+  assert.deepEqual(await find('bash'), []);
+  assert.deepEqual(texts(await find('interrupted')), ['why was it interrupted?']);
+});
+
 test('a prompt is found when it was typed while Claude worked, after a reminder, or with a line separator in it', async () => {
   const { find } = setup({ s: [
     { type: 'attachment', timestamp: at(1), attachment: { type: 'queued_command', commandMode: 'prompt', prompt: 'login one' } },
