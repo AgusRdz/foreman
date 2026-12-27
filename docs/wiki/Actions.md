@@ -33,7 +33,8 @@ the editor your system gives text files. A skill of a plugin or of the repositor
 - **Model**, **Effort** and **Permission mode**: how `claude` starts, wherever the action starts: Inbox, New session,
   schedules and auto-review. Default leaves each to Claude Code.
 - **Account**, when Settings has any: the [Claude account](Launching-sessions.md#another-claude-account) it runs with,
-  `account` in `config.json`.
+  `account` in `config.json`. Left out, it is Default, or that of the repository once an account lists folders; then
+  `"Default"` names the default one.
 
 | Option | In `config.json` | Flag | Values |
 | - | - | - | - |

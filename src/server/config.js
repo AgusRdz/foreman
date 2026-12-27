@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { defaultClaudeDir } from '../accounts.js';
+import { DEFAULT_ACCOUNT, defaultClaudeDir } from '../accounts.js';
 import { expandHome } from '../paths.js';
 import { isReviewAction, placeholdersOf } from './actions.js';
 import { ACCOUNT_MAX, cleanLaunchOptions } from './launch.js';
@@ -80,10 +80,11 @@ function validateRoots(input) {
 }
 
 // Other Claude accounts, each in the folder CLAUDE_CONFIG_DIR gives it. The default one is not among them: it is used by
-// not naming any.
+// not naming any. repos are the folders whose repositories use the account when a launch names none.
 function validateAccounts(input) {
   const names = new Set(['default']);
   const folders = new Set([defaultClaudeDir()]);
+  const taken = new Set();
   return list(input.accounts, 'accounts').map((raw, i) => {
     const at = `accounts[${i}]`;
     if (!isObject(raw)) throw fail(`${at} must be an object`);
@@ -97,7 +98,16 @@ function validateAccounts(input) {
     if (folder === defaultClaudeDir()) throw fail(`${at}.folder is that of the default account, which needs no entry`);
     if (folders.has(folder)) throw fail(`${at}.folder is a duplicate: ${folder}`);
     folders.add(folder);
-    return { name, folder };
+    const repos = [...new Set(list(raw.repos, `${at}.repos`).map((dir, j) => {
+      const full = typeof dir === 'string' ? expandHome(dir.trim()) : '';
+      if (!path.isAbsolute(full)) throw fail(`${at}.repos[${j}] must be an absolute path or start with ~`);
+      return path.resolve(full);
+    }))];
+    for (const dir of repos) {
+      if (taken.has(dir)) throw fail(`${at}.repos has a folder of another account: ${dir}`);
+      taken.add(dir);
+    }
+    return { name, folder, ...(repos.length && { repos }) };
   });
 }
 
@@ -117,7 +127,7 @@ function validateAction(raw, i, seen, accounts) {
   if (typeof isolated !== 'boolean') throw fail(`${at}.isolated must be true or false`);
   const folder = typeof cwd === 'string' ? expandHome(cwd.trim()) : cwd;
   const options = cleanLaunchOptions(raw, `${at}.`);
-  if (options.account && !accounts.some((a) => a.name === options.account)) throw fail(`${at}.account is not one of the accounts: ${options.account}`);
+  if (options.account && options.account !== DEFAULT_ACCOUNT && !accounts.some((a) => a.name === options.account)) throw fail(`${at}.account is not one of the accounts: ${options.account}`);
   return { id, label: label.trim(), prompt, appliesTo: [...new Set(appliesTo)], isolated, ...(folder !== '' && { cwd: absolute(folder, `${at}.cwd`) }), ...options };
 }
 

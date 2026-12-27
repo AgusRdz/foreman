@@ -28,7 +28,7 @@ function setup({ config = {}, items = [item(1)], sessions = [], usage = OK_USAGE
     getItems: () => state.items,
     getSessions: () => state.sessions,
     launch: async (req) => { state.launches.push(req); if (state.launchError) throw state.launchError; return { id: `s${state.launches.length}` }; },
-    usage: { read: async ({ fresh, claudeDir } = {}) => { state.usageReads += fresh ? 1 : 0; state.usageDir = claudeDir; return state.usage; } },
+    usage: { read: async ({ fresh, claudeDir } = {}) => { state.usageReads += fresh ? 1 : 0; state.usageDir = claudeDir; return state.usageOf?.(claudeDir) ?? state.usage; } },
     toast: (t) => state.toasts.push(t),
     ledgerFile, now: () => state.now,
     onChange: (status) => state.statuses.push(status),
@@ -199,6 +199,26 @@ test('the limits look at the usage of the account the action runs with, and say 
   await auto.evaluate();
   assert.equal(state.usageDir, undefined);
   assert.deepEqual(state.toasts.map((t) => t.body), ['5h usage of Work 82% (limit 80%)', '5h usage 82% (limit 80%)']);
+});
+
+test('when the repository chooses the account, one at its limit holds back only its own reviews, and is told once', async () => {
+  const { auto, state } = setup({ config: { usageMax5h: 80, maxParallel: 5 }, items: [item(1, { clone: '/work/a' }), item(2, { clone: '/own/b' }), item(3, { clone: '/work/c' })] });
+  state.config.accounts = [{ name: 'Work', folder: '/h/.claude-work', repos: ['/work'] }];
+  state.config.actions = [{ id: 'review' }];
+  const used = { '/h/.claude-work': 90, undefined: 10 };
+  const read = [];
+  state.usage = null;
+  state.usageOf = (dir) => { read.push(dir); return { fiveHour: used[dir], sevenDay: 0 }; };
+  await auto.evaluate();
+  assert.deepEqual(read, ['/h/.claude-work', undefined], 'once for each');
+  assert.deepEqual(state.launches.map((l) => l.repo), ['/own/b']);
+  assert.equal(auto.status().paused, '5h usage 90%');
+  await auto.evaluate();
+  assert.deepEqual(state.toasts.filter((t) => t.title === 'Auto review paused').map((t) => t.body), ['5h usage of Work 90% (limit 80%)']);
+  used['/h/.claude-work'] = 20;
+  await auto.evaluate();
+  assert.deepEqual(state.launches.map((l) => l.repo), ['/own/b', '/work/a', '/work/c']);
+  assert.equal(auto.status().paused, null);
 });
 
 test('unreadable usage launches nothing and says so once; a window with no limit does not need to be readable', async () => {

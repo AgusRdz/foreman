@@ -995,6 +995,27 @@ test('a session runs in the folder of the account chosen for it, or of its actio
   assert.equal(folder(), undefined, 'a launch that chose the default one overrides its action');
 });
 
+test('a session that names no account runs with that of its repository, from New session, an action or a schedule', async () => {
+  const accounts = [{ name: 'Work', folder: '/h/.claude-work' }, { name: 'Home', folder: '/h/.claude-home' }];
+  const base = { label: 'Digest', prompt: 'Sum up', appliesTo: [], isolated: false };
+  const actions = [{ ...base, id: 'digest' }, { ...base, id: 'mine', account: 'Default' }, { ...base, id: 'home', account: 'Home' }];
+  const { dir, manager, calls } = setup({ accounts, actions });
+  accounts[0].repos = [path.dirname(dir)];
+  const started = async (launching) => {
+    const { id, account } = await launching;
+    const folder = calls.at(-1)[1].env.CLAUDE_CONFIG_DIR;
+    manager.exited(id, 0);
+    return [account, folder];
+  };
+  const work = ['Work', '/h/.claude-work'];
+  assert.deepEqual(await started(manager.create({ cwd: dir })), work);
+  assert.deepEqual(await started(manager.create({ cwd: dir, options: { account: '', model: 'opus' } })), work);
+  assert.deepEqual(await started(manager.create({ cwd: dir, options: { account: 'Default' } })), [undefined, undefined]);
+  assert.deepEqual(await started(manager.launchScheduled({ action: 'digest', repo: dir })), work);
+  assert.deepEqual(await started(manager.launchAction({ action: 'mine', repo: dir })), [undefined, undefined]);
+  assert.deepEqual(await started(manager.launchAction({ action: 'home', repo: dir })), ['Home', '/h/.claude-home']);
+});
+
 test('a session resumes in the folder of its account after the account is renamed, moved or removed', async () => {
   const accounts = [{ name: 'Work', folder: '/h/.claude-work' }];
   const { dir, manager, calls } = setup({ accounts });

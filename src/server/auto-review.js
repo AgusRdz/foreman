@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { folderOf } from '../accounts.js';
+import { launchAccount } from '../accounts.js';
 import { withinActiveHours } from './active-hours.js';
 
 const TICK_MS = 60_000;
@@ -29,7 +29,8 @@ export function createAutoReview({ getConfig, getItems, getSessions, launch, usa
   const ledger = load(ledgerFile);
   const failed = new Set();
   let paused = null;
-  let reason = null;
+  // Why each account is held back, so it is told once.
+  const reasons = new Map();
   let timer = null;
   let evaluating = null;
   let again = false;
@@ -76,13 +77,18 @@ export function createAutoReview({ getConfig, getItems, getSessions, launch, usa
     return now() - Date.parse(pr.pending.at) >= CI_WAIT_MS;
   }
 
-  // Null when the usage of the account the action runs with is below every limit that is set, else why not.
-  async function usageBlock(cfg) {
-    if (cfg.usageMax5h === null && cfg.usageMax7d === null) return null;
+  // The account a review of this pull request runs with: that of the action, or else of its repository.
+  function accountOf(item, cfg) {
     const { actions = [], accounts } = getConfig();
-    const account = actions.find((a) => a.id === cfg.action)?.account;
-    const of = account ? ` of ${account}` : '';
-    const reading = await usage.read({ fresh: true, claudeDir: folderOf(accounts, account) });
+    const action = actions.find((a) => a.id === cfg.action);
+    return launchAccount(accounts, action?.account, action?.cwd ?? item.clone);
+  }
+
+  // Null when the usage of an account is below every limit that is set, else why not.
+  async function usageBlock(cfg, account) {
+    if (cfg.usageMax5h === null && cfg.usageMax7d === null) return null;
+    const of = account ? ` of ${account.name}` : '';
+    const reading = await usage.read({ fresh: true, claudeDir: account?.folder });
     const reached = [];
     for (const [label, value, limit] of [['5h', reading.fiveHour, cfg.usageMax5h], ['7d', reading.sevenDay, cfg.usageMax7d]]) {
       if (limit === null) continue;
@@ -123,22 +129,23 @@ export function createAutoReview({ getConfig, getItems, getSessions, launch, usa
   async function launchReady(cfg, inFlight) {
     const ready = getItems().filter((i) => i.kind === 'review').sort((a, b) => a.updatedAt.localeCompare(b.updatedAt)).filter((i) => isReady(i, cfg));
     if (!ready.length || inFlight >= cfg.maxParallel) return inFlight;
-    const block = await usageBlock(cfg);
-    if (block) {
-      paused = block.short;
-      if (reason !== block.detail) {
-        reason = block.detail;
-        toast({ title: 'Auto review paused', body: block.detail });
-      }
-      return inFlight;
-    }
-    paused = null;
-    reason = null;
+    // The usage is read once for each account the reviews run with, and one at its limit holds back only its own.
+    const blocks = new Map();
     let running = inFlight;
     for (const item of ready) {
       if (running >= cfg.maxParallel) break;
-      if (await launchOne(item, cfg)) running += 1;
+      const account = accountOf(item, cfg);
+      const key = account?.folder ?? '';
+      if (!blocks.has(key)) {
+        const block = await usageBlock(cfg, account);
+        blocks.set(key, block);
+        if (block && reasons.get(key) !== block.detail) toast({ title: 'Auto review paused', body: block.detail });
+        if (block) reasons.set(key, block.detail);
+        else reasons.delete(key);
+      }
+      if (!blocks.get(key) && await launchOne(item, cfg)) running += 1;
     }
+    paused = [...new Set([...blocks.values()].filter(Boolean).map((b) => b.short))].join('; ') || null;
     return running;
   }
 

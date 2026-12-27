@@ -18,6 +18,24 @@ export function accountEnv(base, { claudeDir, accounts = [] } = {}) {
 // The folder of an account by its name in Settings, none for the default one.
 export const folderOf = (accounts = [], name) => accounts.find((a) => a.name === name)?.folder;
 
+// The name that means the default account where leaving it out means that of the repository; no account in Settings has it.
+export const DEFAULT_ACCOUNT = 'Default';
+
+const holds = (dir, inner) => {
+  const rel = path.relative(dir, inner);
+  return rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
+};
+
+// The account whose folders of repositories hold dir, the closest one when several do; none for the default one. The page
+// has the same rule in model.js, which a test compares.
+export function accountFor(accounts = [], dir) {
+  const found = accounts.flatMap((account) => (account.repos ?? []).filter((r) => holds(r, dir)).map((r) => ({ account, length: r.length })));
+  return found.sort((a, b) => b.length - a.length)[0]?.account;
+}
+
+// The account a launch in dir runs with: the one it names, or that of the repository when it names none.
+export const launchAccount = (accounts = [], name, dir) => (name ? accounts.find((a) => a.name === name) : accountFor(accounts, dir));
+
 export const settingsFileOf = (dir) => path.join(dir, 'settings.json');
 
 // Where claude writes a file for each of its processes: the default account, those in Settings, and those sessions still

@@ -7,7 +7,7 @@ import { openFolderChooser } from './folder-chooser.js';
 import { activeHours, check, field, launchOptionFields, number, panel, select, text } from './form.js';
 import { createHealthSection } from './health-settings.js';
 import { icon } from './icons.js';
-import { clonesUnder } from './model.js';
+import { accountFor, clonesUnder } from './model.js';
 import { createSchedulesSection } from './schedules-settings.js';
 import { DEFAULT_SOUNDS, OWN_PREFIX, SOUND_OPTIONS, playSound } from './sounds.js';
 import { DARK, LIGHT } from './themes.js';
@@ -202,7 +202,7 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
 
   const actionEditor = (a) => {
     const skill = el('div', {});
-    const drawSkill = () => skill.replaceChildren(...(skillOf(a.prompt) ? [skillLine(skillOf(a.prompt), a.account)] : []));
+    const drawSkill = () => skill.replaceChildren(...(skillOf(a.prompt) ? [skillLine(skillOf(a.prompt), skillAccount(a), byRepository(a))] : []));
     drawSkill();
     return el('div', { class: 'editor' },
       el('div', { class: 'row' },
@@ -228,11 +228,17 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
 
   const openSkill = (name, account) => api('POST', '/api/skill/open', { name, account }).catch((err) => say(err.message, 'error'));
 
+  // The account whose skill an action runs: its own, or that of the folder it always opens in. With neither, the repository
+  // of each launch chooses it once an account lists some, and the one shown is that of Default.
+  const skillAccount = (a) => a.account || (a.cwd ? accountFor(draft.accounts, a.cwd)?.name : undefined);
+  const byRepository = (a) => !a.account && !a.cwd && draft.accounts.some((x) => x.repos?.length);
+
   // Where the skill an action runs lives, filled in once the server has looked, with a button to edit it.
-  function skillLine(name, account) {
+  function skillLine(name, account, varies) {
     const where = el('span', { class: 'muted' }, `Runs the skill /${name}.`);
     api('GET', `/api/skill?name=${encodeURIComponent(name)}${account ? `&account=${encodeURIComponent(account)}` : ''}`).then(({ file, exists }) => {
       where.textContent = exists ? `Runs the skill /${name}, in ${file}.` : `Runs /${name}, which is not in ${file}: a skill of a plugin or of the repository, or one still to write.`;
+      if (varies) where.textContent += ' In a repository of another account it runs the skill of that account.';
       if (exists) where.after(el('button', { type: 'button', class: 'btn sm', onclick: () => openSkill(name, account) }, 'Open skill'));
     }).catch(() => {});
     return el('div', { class: 'row skill-line' }, where);
@@ -256,7 +262,7 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
           el('td', { class: 'end' },
             el('button', { type: 'button', class: 'btn ghost sm', disabled: i === 0, title: 'Move up', 'aria-label': `Move up: ${a.label}`, onclick: (ev) => moveAction(ev, i, -1) }, '\u2191'),
             el('button', { type: 'button', class: 'btn ghost sm', disabled: i === draft.actions.length - 1, title: 'Move down', 'aria-label': `Move down: ${a.label}`, onclick: (ev) => moveAction(ev, i, 1) }, '\u2193'),
-            skillOf(a.prompt) && el('button', { type: 'button', class: 'btn ghost sm', title: `Open the skill /${skillOf(a.prompt)} in your editor`, onclick: () => openSkill(skillOf(a.prompt), a.account) }, 'Open skill'),
+            skillOf(a.prompt) && el('button', { type: 'button', class: 'btn ghost sm', title: `Open the skill /${skillOf(a.prompt)} in your editor`, onclick: () => openSkill(skillOf(a.prompt), skillAccount(a)) }, 'Open skill'),
             el('button', { type: 'button', class: 'btn ghost sm', onclick: (ev) => editAction(ev, editingAction === i ? null : i) }, editingAction === i ? 'Close' : 'Edit'),
             el('button', { type: 'button', class: 'btn ghost sm', onclick: (ev) => deleteAction(ev, i) }, 'Delete'))),
         ...(editingAction === i ? [el('tr', {}, el('td', { colSpan: 5 }, actionEditor(a)))] : []),

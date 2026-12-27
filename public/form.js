@@ -40,8 +40,8 @@ export const select = (options, current, set, props = {}) => el('select', { onch
   options.map(([value, label]) => el('option', { value, selected: value === current }, label)));
 
 // The model, effort and permission mode of holder, each empty for claude's own default, and its account when there are any
-// to choose from.
-export function launchOptionFields(holder, changed = () => {}, accounts = []) {
+// to choose from; dir is where the launch goes, when that is known.
+export function launchOptionFields(holder, changed = () => {}, accounts = [], dir = null) {
   const set = (name) => (value) => { holder[name] = value; changed(); };
   const choice = (name, values) => select([['', 'Default'], ...values.map((v) => [v, v])], holder[name] ?? '', set(name));
   const shown = modelChoice(holder.model);
@@ -61,5 +61,5 @@ export function launchOptionFields(holder, changed = () => {}, accounts = []) {
     field('Model', [model, other]),
     field('Effort', choice('effort', EFFORTS)),
     field('Permission mode', choice('permissionMode', PERMISSION_MODES)),
-    (accounts.length > 0 || holder.account) && field('Account', select(accountChoices(accounts, holder.account), holder.account ?? '', set('account'))));
+    (accounts.length > 0 || holder.account) && field('Account', select(accountChoices(accounts, holder.account, dir), holder.account ?? '', set('account'), { class: 'account-choice' })));
 }

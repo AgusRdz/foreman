@@ -82,6 +82,12 @@ each in a folder of its own. To use them in foreman:
 2. Press **Install hooks** under Health, or run `foreman install-hooks`: each account has its own Claude Code settings.
 3. Choose the account in New session, under **Options**, or in an [action](Actions.md#options), which then uses it from
    the Inbox, schedules and auto-review too. The first session of an account asks you to log in.
+4. To have it chosen for you, list under the account the folders of its repositories, such as `~/work`. A session started
+   in one of them, or in a repository inside it, uses that account; with several that match, the closest folder counts.
+
+With folders listed, the choice **By repository** is what New session and the actions start with, in place of Default. New
+session says which account that is, and you can still choose another, or Default. An action that names an account keeps
+it wherever it runs. A folder is compared as it is written, without following links.
 
 **Default** is the account you already use, in `~/.claude`. Sessions of different accounts can be open at the same time,
 and the card of each says its account; one started outside foreman does not. A session never changes account. foreman passes only the folder, as

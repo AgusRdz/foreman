@@ -2,7 +2,7 @@ import { api } from './api.js';
 import { el } from './dom.js';
 import { launchOptionFields } from './form.js';
 import { ageLabel } from './keys.js';
-import { cardTitle, commandPreview, filterRepos, holdsCheckout, keyOnlyActions, launchBlocker, launchOptions, needsKey, sessionsHere, stateLabel } from './model.js';
+import { accountChoices, cardTitle, commandPreview, filterRepos, holdsCheckout, keyOnlyActions, launchBlocker, launchOptions, needsKey, sessionsHere, stateLabel } from './model.js';
 
 // The ways out of "this repository already has a live session".
 export function busyButtons(err, { onShow, onWorktree }) {
@@ -119,8 +119,15 @@ export function openNewSession(dialog, { repos, roots, actions, accounts = [], s
     });
   }
 
-  const drawPreview = () => { preview.textContent = commandPreview(choice.action, choice.key, offersWorktree() && choice.worktree, choice.options, accounts); };
-  const drawOptions = () => options.replaceChildren(launchOptionFields(choice.options, drawPreview, accounts));
+  const drawPreview = () => { preview.textContent = commandPreview(choice.action, choice.key, offersWorktree() && choice.worktree, choice.options, accounts, launchDir()); };
+  const launchDir = () => choice.action?.cwd ?? (choice.path || null);
+  const drawOptions = () => options.replaceChildren(launchOptionFields(choice.options, drawPreview, accounts, launchDir()));
+  // The list of accounts names that of the repository. Only that text follows the one picked: the other options may hold
+  // something half chosen, such as a model still without its name.
+  const drawAccount = () => {
+    const first = options.querySelector('.account-choice option[value=""]');
+    if (first) [[, first.textContent]] = accountChoices(accounts, choice.options.account, launchDir());
+  };
 
   const leaveFor = (go, id) => () => { dialog.close(); go(id); };
 
@@ -204,6 +211,7 @@ export function openNewSession(dialog, { repos, roots, actions, accounts = [], s
     const path = fixed ?? choice.path;
     chosen.className = `chosen-repo${path ? '' : ' empty'}`;
     chosen.replaceChildren(...(path ? [!fixed && el('span', { class: 'lbl' }, 'Selected'), el('span', { class: 'path' }, path)].filter(Boolean) : ['No repository selected']));
+    drawAccount();
     drawPreview();
     error.replaceChildren();
   }
