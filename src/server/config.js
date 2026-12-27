@@ -36,7 +36,7 @@ export const defaultConfig = () => ({
     enabled: false, action: null, maxParallel: 2, maxRoundsPerPr: 3, rereviewOnPush: false, closeFinished: null, usageMax5h: null, usageMax7d: null, activeHours: null,
   },
   theme: { mode: 'system', light: 'light', dark: 'dark' },
-  notifications: { system: true, sound: true, waitingSound: 'nudge', doneSound: 'settle' },
+  notifications: { system: true, sound: true, waitingSound: 'nudge', doneSound: 'settle', lowUsage: null },
   terminal: { fontFamily: '', fontSize: 14, lineHeight: 1, letterSpacing: 0, fontWeight: 400, ligatures: true, writingTools: false, screenReader: false },
   showExternalSessions: true,
   desktopSessions: 4,
@@ -267,7 +267,7 @@ function validateNotifications(raw = {}) {
   for (const [name, value] of Object.entries({ waitingSound, doneSound })) {
     if (!SOUNDS.includes(value) && !OWN_SOUND.test(value)) throw fail(`notifications.${name} must be one of ${SOUNDS.join(', ')}, or own:<name> for a sound of your own`);
   }
-  return { system: flag(raw.system, 'notifications.system', true), sound: flag(raw.sound, 'notifications.sound', true), waitingSound, doneSound };
+  return { system: flag(raw.system, 'notifications.system', true), sound: flag(raw.sound, 'notifications.sound', true), waitingSound, doneSound, lowUsage: raw.lowUsage === null ? null : whole(raw.lowUsage, 'notifications.lowUsage', null, 1, 50) };
 }
 
 // Returns the normalized config: known fields only, defaults filled in.

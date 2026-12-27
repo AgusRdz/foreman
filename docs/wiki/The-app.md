@@ -49,7 +49,7 @@ in the palette. From a checkout, update with `git pull` and `npm install` instea
 
 The header shows how much is left of your plan's 5-hour session and of its week, such as **5h 35% left**, with a bar that
 empties as you use it. Each is green, amber from 20% left and red from 10%. Hover one, or reach it with `Tab`, for how much
-of it is used and when it starts over. With less room it drops the bars, then the word. It is read at most every five
+of it is used and when it starts over. [A notification](Notifications-and-sounds.md#little-usage-left) can tell you when little is left. With less room it drops the bars, then the word. It is read at most every five
 minutes.
 
 With other [Claude accounts](Launching-sessions.md#another-claude-account) in Settings, it is that of the account of the

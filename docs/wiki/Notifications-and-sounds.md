@@ -23,6 +23,17 @@ The system's own notifications:
 
 Turn notifications off in Settings, Notifications.
 
+### Little usage left
+
+Settings, Notifications, **Tell me when little Claude usage is left** does so when the 5-hour window or the week of your plan is
+down to the percentage you choose, with when it starts over. It is off until you choose one. Each window is told once,
+until it starts over or foreman restarts. A window in front of you says it itself, and so do the open ones when
+notifications are off.
+
+It uses the readings of the [meter in the header](The-app.md#claude-usage) and never starts one of its own. So it needs a
+foreman window open, and with several accounts it covers the one the header shows. The readings
+[auto-review](Auto-review.md#limits) takes for its usage limits count too.
+
 ## Sounds
 
 The page plays a sound when a session waits for you and when one finishes a turn, with a choice of sound for each. The
