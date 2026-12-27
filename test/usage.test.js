@@ -69,6 +69,17 @@ test('a failing or unreadable run is an error answer with null numbers, and is c
   assert.match((await usage.read({ fresh: true })).error, /could not read/);
 });
 
+test('each answer claude gives is passed on with the folder of its account, and one from the cache is not', async () => {
+  const seen = [];
+  const usage = createUsageReader({
+    run: async () => SAMPLE, envOf: (claudeDir) => (claudeDir ? { CLAUDE_CONFIG_DIR: claudeDir } : {}), onReading: (key, { fiveHour }) => seen.push([key, fiveHour]), now: () => 1_000_000,
+  });
+  await usage.read();
+  await usage.read();
+  await usage.read({ claudeDir: '/h/.claude-work' });
+  assert.deepEqual(seen, [['', 12], ['/h/.claude-work', 12]]);
+});
+
 test('reads that overlap share one run', async () => {
   const { usage, calls } = reader([SAMPLE]);
   const [a, b] = await Promise.all([usage.read(), usage.read({ fresh: true })]);

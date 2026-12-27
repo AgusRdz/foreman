@@ -37,6 +37,16 @@ test('turned off, or with no program to show it, nothing runs', () => {
   assert.equal(notifyCommand({ title: 't', body: 'b', url: 'u' }, 'linux').name, 'notify-send');
 });
 
+test('a notice about no session opens foreman, and is not shown with notifications off', () => {
+  const { runs, notifier } = setup({ platform: 'win32' });
+  notifier.tell({ title: 'Work: 8% of the week left', body: 'It resets Mon.' });
+  const { env } = runs[0][2];
+  assert.deepEqual([env.FOREMAN_TOAST_TITLE, env.FOREMAN_TOAST_BODY, env.FOREMAN_TOAST_URL], ['Work: 8% of the week left', 'It resets Mon.', 'http://127.0.0.1:7430/']);
+  const off = setup({ on: false });
+  off.notifier.tell({ title: 't', body: 'b' });
+  assert.equal(off.runs.length, 0);
+});
+
 test('under WSL the notification is a Windows one, and its variables are named so they cross over', () => {
   const { name, env } = notifyCommand({ title: 't', body: 'b', url: 'u' }, 'linux', true);
   assert.equal(name, 'powershell.exe');
