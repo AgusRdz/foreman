@@ -642,11 +642,13 @@ function confirmDeskClose({ title, text }, close) {
   dialog.showModal();
 }
 
-// Renaming and closing act on the desktop on screen; the last one cannot be closed.
+// Renaming, closing and moving a session act on the desktop on screen; the last one cannot be closed.
 function deskCommands() {
   const here = view === 'desk' ? desk.list().find((d) => d.current) : null;
   return [
     ['New desktop', () => { desk.create(); showDesk(); }],
+    ...(here && desk.canMove(-1) ? [['Move this session back on the desktop', () => desk.move(-1)]] : []),
+    ...(here && desk.canMove(1) ? [['Move this session forward on the desktop', () => desk.move(1)]] : []),
     ...(here ? [['Rename this desktop', () => desk.rename()]] : []),
     ...(here && desk.list().length > 1 ? [['Close this desktop', () => desk.close(here.id)]] : []),
   ];
