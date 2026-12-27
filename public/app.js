@@ -29,6 +29,8 @@ const STOP_WAIT_MS = 5000;
 let sessions = [];
 let tokens = {};
 let selectedId = null;
+// The session whose terminal is on screen and gets its output: null once it ended, as one resumed elsewhere is a new one.
+let attachedId = null;
 let view = 'inbox';
 let kind = 'all';
 // The account whose sessions are listed, or null for all of them.
@@ -450,6 +452,7 @@ function select(id) {
   term.show(isOutside(id) ? null : id);
   if (isOutside(id)) return;
   send({ type: 'attach', id });
+  attachedId = id;
   term.repaint();
   focusTab();
 }
@@ -474,11 +477,18 @@ function focusTab() {
   else term.focus();
 }
 
+// What is open already stays as it is, such as a terminal scrolled up or a diff half read, and only gets the keyboard.
+function focusOpen() {
+  if (tabOf(selectedId) === 'changes') $('changes-view').focus();
+  else term.focus();
+}
+
 function showTab(tab) {
+  if (tab === tabOf(selectedId)) return focusOpen();
   if (tab === 'changes') onChanges.add(selectedId);
   else onChanges.delete(selectedId);
   layTabs();
-  focusTab();
+  return focusTab();
 }
 
 const changes = createChanges($('changes-view'), { onClose: () => showTab('terminal') });
@@ -612,7 +622,7 @@ function goToWaiting() {
 // On a desktop, a session on one is focused there, on the current one first; any other opens on its own.
 function pick(id) {
   const where = view === 'desk' && desk.deskOf(id);
-  if (!where) return select(id);
+  if (!where) return view === 'session' && id === selectedId && id === attachedId ? focusOpen() : select(id);
   desk.switchTo(where);
   desk.focus(id);
 }
@@ -779,6 +789,7 @@ function connect() {
       desk.keepOnly(sessions);
       const heard = soundEvent(before, sessions);
       if (heard && config.notifications?.sound) playSound(config.notifications[`${heard}Sound`], DEFAULT_SOUNDS[`${heard}Sound`]);
+      if (sessions.find((s) => s.id === attachedId)?.state === 'ended') attachedId = null;
       const was = before.find((s) => s.id === selectedId)?.state;
       if (view === 'session' && was === 'working' && tabOf(selectedId) === 'changes' && sessions.find((s) => s.id === selectedId)?.state !== 'working') changes.refresh();
       openFromLink();
@@ -796,6 +807,7 @@ function connect() {
     } else if (msg.id && view === 'desk') {
       desk.receive(msg);
     } else if (msg.id && msg.id === term.id) {
+      if (msg.type === 'exit' || msg.type === 'problem') attachedId = null;
       term.receive(msg);
     }
   };
