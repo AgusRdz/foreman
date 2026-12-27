@@ -12,7 +12,7 @@ app** in its header installs it.
   the menu does the same.
 - **Safari**: **File, Add to Dock**; **Install app** says so.
 
-An app of Chrome, Edge or Brave is unlocked together with its browser. A Safari web app keeps its own storage, so it asks
+An app of Chrome, Edge or Brave is connected together with its browser. A Safari web app keeps its own storage, so it asks
 once more: open **Using a private window or another browser?** in it, run `foreman open --code` in a terminal and paste
 the code ([why](Security-and-privacy.md#local-only)).
 

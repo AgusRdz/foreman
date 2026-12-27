@@ -8,7 +8,7 @@ usage: foreman [command]
 
   start                          run the server (the default)
   stop [--all]                   stop the server; --all also ends the pty-host and its sessions
-  open [--code]                  open the page in the browser, unlocked; --code prints a code to paste
+  open [--code]                  open the page in the browser and connect it; --code prints a code to paste
   doctor                         check what foreman needs
   install-hooks [settings file]  add foreman's hooks to Claude Code's settings
   install-autostart [--desktop]  start the server at logon (macOS, Windows, WSL)

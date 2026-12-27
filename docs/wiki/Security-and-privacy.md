@@ -11,7 +11,7 @@ anything about you or your work. Everything else goes through your own `gh` and 
 Listening on `127.0.0.1` does not keep everyone out: a container of Docker Desktop, and the other users of the computer,
 reach it too, and whoever talks to foreman can run commands as you. So the server answers only to who shows its key,
 `~/.foreman/page.key`, which only your user can read. The hooks and foreman's commands read it there. A browser gets it
-once, from a link with a one-time code that foreman opens in your default browser: press **Unlock** in the page, or run
+once, from a link with a one-time code that foreman opens in your default browser: press **Connect** in the page, or run
 [`foreman open`](Commands.md). It keeps the key in its own storage for foreman's address, not in a cookie, which every
 other port of `127.0.0.1` would see. A program that already runs as your user can read the key, as it can read your files.
 

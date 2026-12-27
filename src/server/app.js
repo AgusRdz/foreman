@@ -264,7 +264,7 @@ export function createApp({ access, manager, changes, worktrees, worktreeInclude
     const { pathname } = new URL(req.url, 'http://x');
     const verdict = checkRequest({ method: req.method, headers: req.headers, port: portOf(), bodyType: pathname === '/api/paste-image' ? 'image' : 'json' });
     if (!verdict.ok) return sendJson(res, verdict.status, { error: verdict.reason });
-    if (!isAllowed(req, pathname)) return sendJson(res, 401, { error: 'this browser is not unlocked; run foreman open' });
+    if (!isAllowed(req, pathname)) return sendJson(res, 401, { error: 'this browser is not connected to foreman; run foreman open' });
     try {
       return await route(req, res);
     } catch (err) {

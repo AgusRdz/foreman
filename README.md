@@ -153,7 +153,7 @@ The same pages are in [`docs/wiki`](docs/wiki/Home.md).
 
 ## Security
 
-foreman listens on `127.0.0.1` only, and answers only to browsers you unlocked, its hooks and its own commands: each shows
+foreman listens on `127.0.0.1` only, and answers only to browsers you connected, its hooks and its own commands: each shows
 a key that only your user can read. Its hooks send it session events, never a command's text or a file's content.
 Every release's `SHA256SUMS` is signed with foreman's release key, which `foreman update` checks, and each archive has
 a GitHub attestation of the workflow that built it:
