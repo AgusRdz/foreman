@@ -313,15 +313,20 @@ body.sidebar-collapsed .session.selected .rail-pos { color: var(--text); }
 .desk-tab .name-input { width: 140px; padding: 2px 8px; font-size: 12px; }
 .desk-grid { flex: 1; min-height: 0; display: grid; gap: 10px; }
 .desk-empty { color: var(--muted); }
-.tile { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+.tile { container-type: inline-size; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
 .tile.waiting { border-color: var(--waiting); }
 .tile.focused { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.tile.large { grid-row: 1 / -1; }
 .tile.dragged { opacity: .5; }
 .tile.drop-here { outline: 2px dashed var(--accent); outline-offset: 2px; }
 .tile-head { cursor: grab; display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 10px; font-size: 12px; border-bottom: 1px solid var(--line); }
 .tile-head .name { font-weight: 700; font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tile-head .state { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tile-host { flex: 1; min-height: 0; position: relative; margin: 6px; background: var(--term-bg); border-radius: 6px; }
+.tile-head .btn[aria-pressed="true"] { color: var(--accent); }
+/* Beside a large tile there may be little room: the name keeps some of it. */
+@container (max-width: 260px) { .tile-head { gap: 5px; } .tile-head .btn { padding-inline: 3px; } }
+/* A terminal takes its new size a moment after its tile, and must not stretch the page until then. */
+.tile-host { flex: 1; min-height: 0; position: relative; overflow: hidden; margin: 6px; background: var(--term-bg); border-radius: 6px; }
 .tile-term { position: absolute; inset: 4px; }
 #term-host { flex: 1; min-height: 0; position: relative; padding: 6px; background: var(--term-bg); border: 1px solid var(--line); border-radius: 10px; }
 #terminal { position: absolute; inset: 6px; }

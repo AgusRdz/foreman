@@ -1,4 +1,5 @@
 import { el } from './dom.js';
+import { icon } from './icons.js';
 import { cardTitle, repoName, shownState, stateLabel } from './model.js';
 import { withKeys } from './keys.js';
 import { createTerminal } from './terminal.js';
@@ -19,7 +20,10 @@ export function normalizeDesks(value) {
   const all = (Array.isArray(value?.desks) ? value.desks : [])
     .filter((d) => typeof d?.id === 'string')
     .slice(0, DESKS_MAX)
-    .map((d) => ({ id: d.id, name: cleanName(d.name) || 'Desktop', ids: [...new Set(Array.isArray(d.ids) ? d.ids.filter((x) => typeof x === 'string') : [])].slice(0, DESK_CEILING) }));
+    .map((d) => {
+      const ids = [...new Set(Array.isArray(d.ids) ? d.ids.filter((x) => typeof x === 'string') : [])].slice(0, DESK_CEILING);
+      return { id: d.id, name: cleanName(d.name) || 'Desktop', ids, ...(ids.includes(d.large) && { large: d.large }) };
+    });
   const filled = all.filter((d) => d.ids.length);
   const desks = filled.length ? filled : all.slice(0, 1);
   for (const desk of desks) if (desk.name === 'Desktop' && !desks.some((d) => d.name === 'Desktop 1')) desk.name = 'Desktop 1';
@@ -53,11 +57,23 @@ export function closeQuestion(name, count) {
   };
 }
 
-// The sessions of a desktop with two of them in each other's place; as they were when one is not there.
-export const swapped = (ids, a, b) => (ids.includes(a) && ids.includes(b) ? ids.map((id) => (id === a ? b : id === b ? a : id)) : ids);
+// The sessions in the order of their tiles: the large one goes first, and has its own place back when it stops being it.
+export const tileOrder = (ids, large) => (ids.includes(large) ? [large, ...ids.filter((id) => id !== large)] : ids);
 
-// Columns and rows for n tiles: one fills the desktop, two sit side by side, then as square a grid as fits.
-export function gridOf(n) {
+// A desktop with two of its sessions in each other's place, the large one included; as it was when one is not there.
+export function swapped(desk, a, b) {
+  if (!desk.ids.includes(a) || !desk.ids.includes(b)) return desk;
+  const other = (id) => (id === a ? b : id === b ? a : id);
+  return { ...desk, ids: desk.ids.map(other), ...(desk.large && { large: other(desk.large) }) };
+}
+
+// Columns and rows for n tiles: one fills the desktop, two sit side by side, then as square a grid as fits. With a large
+// one, which takes the whole of a first column twice as wide, they are those of the others.
+export function gridOf(n, large = false) {
+  if (large) {
+    const columns = n <= 4 ? 1 : n <= 9 ? 2 : 3;
+    return { columns, rows: Math.ceil((n - 1) / columns) };
+  }
   const columns = n <= 1 ? 1 : n <= 4 ? 2 : Math.ceil(Math.sqrt(n));
   return { columns, rows: Math.max(1, Math.ceil(n / columns)) };
 }
@@ -117,11 +133,12 @@ export function createDesk(root, { send, onOpen, onFocus, onError, onConfirm, li
     const dot = el('span', { class: 'dot' });
     const name = el('span', { class: 'name' });
     const info = el('span', { class: 'muted state' });
+    const sizer = el('button', { type: 'button', class: 'btn ghost sm icon', 'aria-label': 'Large', onclick: () => resize(id) }, icon('maximize', 13));
     const head = el('div', {
       class: 'tile-head', draggable: true,
       ondragstart: (ev) => { dragged = id; ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData(TILE_TYPE, id); node.classList.add('dragged'); },
       ondragend: () => { dragged = null; node.classList.remove('dragged'); aim(null); },
-    }, dot, name, info,
+    }, dot, name, info, sizer,
       el('button', { type: 'button', class: 'btn ghost sm', title: 'Open this session on its own', onclick: () => onOpen(id) }, 'Open'),
       el('button', { type: 'button', class: 'btn ghost sm', title: 'Take it off the desktop', 'aria-label': 'Remove from desktop', onclick: () => remove(id) }, '×'));
     const body = el('div', { class: 'tile-term' });
@@ -134,7 +151,7 @@ export function createDesk(root, { send, onOpen, onFocus, onError, onConfirm, li
         swap(dragged, id);
       },
     }, head, el('div', { class: 'tile-host' }, body));
-    const tile = { id, node, dot, name, info, body, term: null };
+    const tile = { id, node, dot, name, info, sizer, body, term: null };
     tiles.set(id, tile);
     return tile;
   }
@@ -168,7 +185,9 @@ export function createDesk(root, { send, onOpen, onFocus, onError, onConfirm, li
   }
 
   function remove(id) {
-    current().ids = current().ids.filter((x) => x !== id);
+    const desk = current();
+    desk.ids = desk.ids.filter((x) => x !== id);
+    if (desk.large === id) delete desk.large;
     save();
     drop(id);
     draw();
@@ -176,15 +195,25 @@ export function createDesk(root, { send, onOpen, onFocus, onError, onConfirm, li
 
   // The session moved keeps the keyboard, or gets it from the drag.
   function swap(a, b) {
-    current().ids = swapped(current().ids, a, b);
+    Object.assign(current(), swapped(current(), a, b));
     save();
     draw();
     tiles.get(a)?.term?.focus();
   }
 
+  // Makes a session the large one, or as large as the others again. It keeps the keyboard, or gets it from the click.
+  function resize(id) {
+    const desk = current();
+    if (desk.large === id) delete desk.large;
+    else desk.large = id;
+    save();
+    draw();
+    tiles.get(id)?.term?.focus();
+  }
+
   // The tiles as they are on screen, without those of sessions not listed.
   const beside = (id, step) => {
-    const at = current().ids.filter((x) => tiles.has(x));
+    const at = tileOrder(current().ids, current().large).filter((x) => tiles.has(x));
     return at.includes(id) ? at[at.indexOf(id) + step] ?? null : null;
   };
 
@@ -296,16 +325,21 @@ export function createDesk(root, { send, onOpen, onFocus, onError, onConfirm, li
     const { sessions, actions } = last;
     const byId = new Map(sessions.map((s) => [s.id, s]));
     drawTabs(byId);
-    const on = current().ids.filter((id) => byId.has(id) && !byId.get(id).external);
+    const on = tileOrder(current().ids, current().large).filter((id) => byId.has(id) && !byId.get(id).external);
     for (const id of [...tiles.keys()]) if (!on.includes(id)) drop(id);
-    const { columns, rows } = gridOf(on.length);
+    const large = on.length > 1 && on[0] === current().large ? on[0] : null;
+    const { columns, rows } = gridOf(on.length, Boolean(large));
     grid.hidden = on.length === 0;
-    grid.style.gridTemplateColumns = `repeat(${columns}, minmax(0, 1fr))`;
+    grid.style.gridTemplateColumns = `${large ? 'minmax(0, 2fr) ' : ''}repeat(${columns}, minmax(0, 1fr))`;
     grid.style.gridTemplateRows = `repeat(${rows}, minmax(0, 1fr))`;
     const nodes = on.map((id) => {
       const s = byId.get(id);
       const tile = tileFor(id);
       tile.node.classList.toggle('waiting', s.state === 'waiting');
+      tile.node.classList.toggle('large', id === large);
+      tile.sizer.hidden = on.length < 2;
+      tile.sizer.setAttribute('aria-pressed', String(id === large));
+      tile.sizer.title = id === large ? 'Make it as large as the others' : 'Make it large, with the others beside it';
       tile.dot.className = `dot ${shownState(s)}`;
       tile.name.textContent = cardTitle(s, actions);
       tile.name.title = s.actualCwd ?? s.cwd;
@@ -350,6 +384,9 @@ export function createDesk(root, { send, onOpen, onFocus, onError, onConfirm, li
       const other = beside(focused, step);
       if (other) swap(focused, other);
     },
+    // Whether the tile in focus is the large one; null with no tile in focus, or none beside it.
+    get isLarge() { return shown && focused && tiles.size > 1 ? current().large === focused : null; },
+    resize: () => resize(focused),
     create,
     close: askClose,
     rename: () => { if (shown) startRename(state.current); },

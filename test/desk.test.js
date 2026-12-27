@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { closeQuestion, gridOf, nextDeskIndex, nextDeskName, normalizeDesks, swapped, withoutEmptied } from '../public/desk.js';
+import { closeQuestion, gridOf, nextDeskIndex, nextDeskName, normalizeDesks, swapped, tileOrder, withoutEmptied } from '../public/desk.js';
 
 test('what a browser kept is made whole: one desktop at least, named, sixteen sessions each at most, and a current one', () => {
   assert.deepEqual(normalizeDesks(null), { desks: [{ id: 'd1', name: 'Desktop 1', ids: [] }], current: 'd1' });
@@ -42,9 +42,30 @@ test('the next desktop is the one after the current, the first after the last, a
 });
 
 test('two sessions of a desktop swap places and the others stay, and one that is not there changes nothing', () => {
-  assert.deepEqual(swapped(['a', 'b', 'c', 'd'], 'a', 'c'), ['c', 'b', 'a', 'd']);
-  assert.deepEqual(swapped(['a', 'b'], 'b', 'b'), ['a', 'b']);
-  assert.deepEqual(swapped(['a', 'b'], 'a', 'gone'), ['a', 'b']);
+  const swap = (ids, a, b) => swapped({ ids }, a, b);
+  assert.deepEqual(swap(['a', 'b', 'c', 'd'], 'a', 'c'), { ids: ['c', 'b', 'a', 'd'] });
+  assert.deepEqual(swap(['a', 'b'], 'b', 'b'), { ids: ['a', 'b'] });
+  assert.deepEqual(swap(['a', 'b'], 'a', 'gone'), { ids: ['a', 'b'] });
+});
+
+test('the large session goes first, and swapping with it exchanges the two on screen and nothing else', () => {
+  const ids = ['a', 'b', 'c', 'd'];
+  assert.deepEqual(tileOrder(ids, 'c'), ['c', 'a', 'b', 'd']);
+  assert.deepEqual([tileOrder(ids, undefined), tileOrder(ids, 'gone')], [ids, ids]);
+  for (const large of ids) for (const a of ids) for (const b of ids) {
+    const after = swapped({ ids, large }, a, b);
+    assert.deepEqual(tileOrder(after.ids, after.large), swapped({ ids: tileOrder(ids, large) }, a, b).ids, `${a} and ${b}, ${large} large`);
+  }
+});
+
+test('the browser keeps which session is large while it is on that desktop', () => {
+  const large = (value) => normalizeDesks({ desks: [{ id: 'a', name: 'One', ids: ['s', 't'], large: value }] }).desks[0].large;
+  assert.deepEqual([large('t'), large('gone'), large(7), large(undefined)], ['t', undefined, undefined, undefined]);
+});
+
+test('beside a large tile the others stack in one column, then two, then three', () => {
+  const shape = (n) => { const { columns, rows } = gridOf(n, true); return `${columns}x${rows}`; };
+  assert.deepEqual([2, 3, 4, 5, 6, 9, 10, 16].map(shape), ['1x1', '1x2', '1x3', '2x2', '2x3', '2x4', '3x3', '3x5']);
 });
 
 test('tiles fill the desktop: one alone, two side by side, then as square a grid as fits', () => {
