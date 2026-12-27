@@ -60,6 +60,9 @@ export function closeQuestion(name, count) {
 // The sessions in the order of their tiles: the large one goes first, and has its own place back when it stops being it.
 export const tileOrder = (ids, large) => (ids.includes(large) ? [large, ...ids.filter((id) => id !== large)] : ids);
 
+// The session after the one in focus, the first after the last and when none is.
+export const nextTile = (order, focused) => order[(order.indexOf(focused) + 1) % order.length] ?? null;
+
 // A desktop with two of its sessions in each other's place, the large one included; as it was when one is not there.
 export function swapped(desk, a, b) {
   if (!desk.ids.includes(a) || !desk.ids.includes(b)) return desk;
@@ -212,8 +215,9 @@ export function createDesk(root, { send, onOpen, onFocus, onError, onConfirm, li
   }
 
   // The tiles as they are on screen, without those of sessions not listed.
+  const onScreen = () => tileOrder(current().ids, current().large).filter((x) => tiles.has(x));
   const beside = (id, step) => {
-    const at = tileOrder(current().ids, current().large).filter((x) => tiles.has(x));
+    const at = onScreen();
     return at.includes(id) ? at[at.indexOf(id) + step] ?? null : null;
   };
 
@@ -384,6 +388,9 @@ export function createDesk(root, { send, onOpen, onFocus, onError, onConfirm, li
       const other = beside(focused, step);
       if (other) swap(focused, other);
     },
+    // How many tiles there are to go through, and the move of the keyboard to the next one.
+    get count() { return shown ? tiles.size : 0; },
+    next() { tiles.get(nextTile(onScreen(), focused))?.term?.focus(); },
     // Whether the tile in focus is the large one; null with no tile in focus, or none beside it.
     get isLarge() { return shown && focused && tiles.size > 1 ? current().large === focused : null; },
     resize: () => resize(focused),

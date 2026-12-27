@@ -8,6 +8,7 @@
 | `Alt+J` | select the next session waiting for you, or else the next one done |
 | `Alt+I` / `Alt+,` | Inbox / Settings; `Alt+,` again goes back to where you were |
 | `Alt+M` | the desktop; on one, the next desktop |
+| `Alt+G` | on a desktop, the next session of it |
 | `Ctrl+Alt+1` to `Ctrl+Alt+9` | go to the desktop in that position (not with AltGr) |
 | `Alt+N` | New session |
 | `Alt+K` | the command palette |

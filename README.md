@@ -127,6 +127,7 @@ downloaded with a browser makes the system ask first. See
 | `Alt+J` | the next session waiting for you, or else the next one done |
 | `Alt+N` / `Alt+K` | New session / the command palette |
 | `Alt+M` / `Ctrl+Alt+1` … `9` | the desktop, and then the next one / a desktop by its place |
+| `Alt+G` | on a desktop, the next session of it |
 | `Alt+I` / `Alt+,` | Inbox / Settings |
 
 ```sh

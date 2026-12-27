@@ -648,6 +648,7 @@ function deskCommands() {
   const here = view === 'desk' ? desk.list().find((d) => d.current) : null;
   return [
     ['New desktop', () => { desk.create(); showDesk(); }],
+    ...(here && desk.count > 1 ? [['Go to the next session of the desktop', () => desk.next(), 'Alt+G']] : []),
     ...(here && desk.canMove(-1) ? [['Move this session back on the desktop', () => desk.move(-1)]] : []),
     ...(here && desk.canMove(1) ? [['Move this session forward on the desktop', () => desk.move(1)]] : []),
     ...(here && desk.isLarge !== null ? [[desk.isLarge ? 'Make this session as large as the others on the desktop' : 'Make this session large on the desktop', () => desk.resize()]] : []),
@@ -702,7 +703,7 @@ function paletteItems() {
       ['Quit foreman (sessions keep running)', null, () => quitForeman(false)], ['Quit foreman and end every session', null, () => quitForeman(true)],
     ].map(([label, hint, run]) => ({ group: 'Command', label, hint, run })),
     ...desk.list().filter((d) => !(view === 'desk' && d.current)).map((d) => ({ group: 'Desktop', label: `Go to desktop: ${d.name}`, hint: d.index < 9 && withKeys(`Ctrl+Alt+${d.index + 1}`), run: () => goToDesk(d.index) })),
-    ...deskCommands().map(([label, run]) => ({ group: 'Desktop', label, run })),
+    ...deskCommands().map(([label, run, keys]) => ({ group: 'Desktop', label, hint: keys && withKeys(keys), run })),
     ...config.schedules.map((s) => ({
       group: 'Command', label: `Run schedule: ${s.label}`, detail: s.enabled ? '' : 'disabled', run: guard(() => api('POST', `/api/schedules/${s.id}/run`, {})),
     })),
@@ -717,7 +718,8 @@ const typing = (node) => ['INPUT', 'TEXTAREA', 'SELECT'].includes(node.tagName);
 document.addEventListener('keydown', (ev) => {
   if (document.querySelector('dialog[open]')) return;
   const shortcut = shortcutOf(ev);
-  if (shortcut) {
+  // Only a desktop has tiles to go through: anywhere else the key is the terminal's.
+  if (shortcut && (shortcut.action !== 'next-tile' || view === 'desk')) {
     ev.preventDefault();
     ev.stopPropagation();
     if (shortcut.action === 'sidebar') $('sidebar-toggle').click();
@@ -726,6 +728,7 @@ document.addEventListener('keydown', (ev) => {
     else if (shortcut.action === 'new') openNew();
     else if (shortcut.action === 'next-waiting') goToWaiting();
     else if (shortcut.action === 'desk') cycleDesks(ev.repeat);
+    else if (shortcut.action === 'next-tile') { if (!ev.repeat) desk.next(); }
     else if (shortcut.action === 'desktop') goToDesk(shortcut.index);
     else if (shortcut.action === 'palette') openPalette($('palette-dialog'), paletteItems(), { onSearch: searchConversations });
     else {
