@@ -298,6 +298,7 @@ function showView(name) {
   if (name === 'desk' && was !== 'desk') {
     if (term.id) send({ type: 'detach', id: term.id });
     term.show(null);
+    attachedId = null;
     desk.show();
   }
   if (name === 'session') refit();
