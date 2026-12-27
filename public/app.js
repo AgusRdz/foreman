@@ -32,6 +32,8 @@ let selectedId = null;
 // The session whose terminal is on screen and gets its output: null once it ended, as one resumed elsewhere is a new one.
 let attachedId = null;
 let view = 'inbox';
+// The view Settings was opened from, which closing it goes back to.
+let beforeSettings = 'inbox';
 let kind = 'all';
 // The account whose sessions are listed, or null for all of them.
 let account = null;
@@ -288,6 +290,7 @@ function showView(name) {
   const was = view;
   // An error is about what was on screen when it happened, so it goes when the view does.
   if (name !== was) showError(null);
+  if (name === 'settings' && was !== 'settings') beforeSettings = was;
   view = name;
   $('inbox-view').hidden = name !== 'inbox';
   $('detail-view').hidden = name !== 'session';
@@ -501,7 +504,7 @@ function showInbox() {
 }
 
 function toggleSettings() {
-  if (leaving(toggleSettings)) showView(view === 'settings' ? (selectedId ? 'session' : 'inbox') : 'settings');
+  if (leaving(toggleSettings)) showView(view === 'settings' ? beforeSettings : 'settings');
 }
 
 $('open-inbox').onclick = showInbox;
