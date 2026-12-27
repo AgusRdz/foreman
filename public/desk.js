@@ -39,6 +39,9 @@ export function nextDeskName(desks) {
   return `Desktop ${n}`;
 }
 
+// The place of the desktop after the current one, the first after the last.
+export const nextDeskIndex = (desks) => (desks.findIndex((d) => d.current) + 1) % desks.length;
+
 // What closing a desktop asks first, given how many sessions it shows; null when it is empty and there is no layout to lose.
 export function closeQuestion(name, count) {
   if (!count) return null;
