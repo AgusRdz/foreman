@@ -62,6 +62,13 @@ Selecting a card shows, over the terminal:
 In the terminal, web links open in a new tab, selecting text copies it, what Claude copies in its fullscreen mode reaches
 your clipboard, an image you paste goes to Claude, and `Shift+Enter` is a line break instead of sending the prompt.
 
+### Files you drop
+
+Drop files from your computer on a terminal, here or in a desktop's tile, and their paths are typed into it, without
+sending the prompt; Claude turns those of images into `[Image #N]`. It takes images, PDFs and text files, up to 20 at a
+time and 20 MB each, and no folders. A browser does not tell where a file is, so what Claude gets is a copy in
+`~/.foreman/pastes`: changes Claude makes to it do not reach your file.
+
 ### Images you paste
 
 The images you paste into a session are in its **Images (3)** tab, next to **Changes**, the newest first, each with its

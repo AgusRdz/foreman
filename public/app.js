@@ -4,6 +4,7 @@ import { createDesk, nextDeskIndex } from './desk.js';
 import { createDetail } from './detail.js';
 import { createImagesView, paneTabsOf } from './images.js';
 import { el } from './dom.js';
+import { listenForFiles } from './file-drop.js';
 import { createInbox } from './inbox.js';
 import { icon } from './icons.js';
 import { savedKey } from './key.js';
@@ -144,6 +145,7 @@ const term = createTerminal($('terminal'), {
   onResize: (id, cols, rows) => send({ type: 'resize', id, cols, rows }),
   onError: showError,
 });
+listenForFiles();
 function refit() {
   term.refit();
 }

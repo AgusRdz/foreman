@@ -43,6 +43,7 @@ foreman runs on your machine only, on `127.0.0.1`, under your own `claude`, `gh`
   and a repository can choose its own.
 - **Worktrees** for sessions that need a checkout of their own, removed from Settings when nothing in them would be
   lost, and a **Changes** tab with what each session did.
+- **Drop files on a terminal**, images, PDFs or text, and Claude gets them.
 - **The images you paste** in a tab of their own, and in a card when you point at an `[Image #N]` in the terminal.
 - **Tidy by choice.** Sessions that end with `exit` or Kill can leave the list by themselves, and Settings can clear what
   a dismissed session left in Claude's temp folder, a removed worktree's branch and old server logs.
