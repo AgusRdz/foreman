@@ -72,7 +72,7 @@ Everything is under `~/.foreman`, or `FOREMAN_HOME`:
 | `auto-review.json` | pull request heads already reviewed |
 | `themes/` | your own themes |
 | `sounds/` | your own sounds |
-| `pastes/` | images pasted into a terminal; the next paste deletes those older than a day |
+| `pastes/` | copies of the images pasted into a terminal and the files dropped on one; the next paste or drop deletes those older than a day |
 | `page.key` | the key a browser, a hook or a command shows the server; delete it and start foreman again to lock every browser out |
 | `host.token` | the secret the server uses to talk to the pty-host |
 | `server.pid` | the running server |

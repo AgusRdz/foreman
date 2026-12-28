@@ -3,9 +3,9 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { WebSocketServer } from 'ws';
-import { stamp } from '../stamp.js';
 import { listFolders } from './folders.js';
 import { FONTS, installFont, installedFamilies } from './fonts.js';
+import { saveDrop, savePaste } from './pastes.js';
 import { readSounds, soundFile } from './sounds.js';
 import { readThemes } from './themes.js';
 import { checkRequest, readBody } from './security.js';
@@ -13,7 +13,7 @@ import { nextRuns } from './schedules.js';
 
 const PUBLIC_FILES = new Set([
   'index.html', 'favicon.svg', 'manifest.webmanifest', 'sw.js', 'offline.html', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'style.css', 'start.js', 'key.js', 'app.js', 'api.js', 'dom.js', 'form.js', 'icons.js', 'keys.js', 'model.js', 'themes.js', 'toast.js', 'tour.js', 'theme-template.css', 'tokens.js', 'usage.js',
-  'sessions-list.js', 'terminal.js', 'desk.js', 'detail.js', 'changes.js', 'seen.js', 'palette.js', 'search.js', 'sounds.js', 'inbox.js', 'new-session.js', 'folder-chooser.js', 'settings.js', 'accounts-settings.js', 'schedules-settings.js', 'auto-review-settings.js', 'health-settings.js', 'worktrees-settings.js', 'image-preview.js', 'images.js', 'comfort.js', 'comfort-settings.js',
+  'sessions-list.js', 'terminal.js', 'file-drop.js', 'desk.js', 'detail.js', 'changes.js', 'seen.js', 'palette.js', 'search.js', 'sounds.js', 'inbox.js', 'new-session.js', 'folder-chooser.js', 'settings.js', 'accounts-settings.js', 'schedules-settings.js', 'auto-review-settings.js', 'health-settings.js', 'worktrees-settings.js', 'image-preview.js', 'images.js', 'comfort.js', 'comfort-settings.js',
 ]);
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml',
@@ -28,8 +28,8 @@ const OWN_SOUND_PATH = /^\/sounds\/([a-z0-9][a-z0-9-]{0,39})$/;
 const QUIT_DELAY_MS = 100;
 const SCHEDULE_RUN = /^\/api\/schedules\/([a-z0-9-]+)\/run$/;
 const PREVIEW_COUNT = 5;
-const PASTE_NAME = /^\d{8}-\d{6}-\d{3}\.\w+$/;
-const PASTE_KEPT_MS = 24 * 3600_000;
+// The routes whose body is not JSON.
+const BODY_TYPES = { '/api/paste-image': 'image', '/api/drop-file': 'file' };
 const INPUT_MAX = 1024 * 1024;
 // What a browser without the key may ask for: to be let in.
 const OPEN_PATHS = new Set(['/api/unlock', '/api/open']);
@@ -62,7 +62,7 @@ function sendFile(res, file) {
   });
 }
 
-export function createApp({ access, manager, changes, search, worktrees, worktreeInclude, skills, images, favorites, configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks, installHooks, openHost, publicDir, vendor, home, onQuit = () => {}, updates = null, fonts = { installed: installedFamilies, install: installFont }, bodyLimit = 64 * 1024, imageLimit = 15 * 1024 * 1024 }) {
+export function createApp({ access, manager, changes, search, worktrees, worktreeInclude, skills, images, favorites, configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks, installHooks, openHost, publicDir, vendor, home, onQuit = () => {}, updates = null, fonts = { installed: installedFamilies, install: installFont }, bodyLimit = 64 * 1024, imageLimit = 15 * 1024 * 1024, fileLimit = 20 * 1024 * 1024 }) {
   const server = http.createServer();
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4 * INPUT_MAX });
   const themesDir = path.join(home, 'themes');
@@ -85,12 +85,13 @@ export function createApp({ access, manager, changes, search, worktrees, worktre
     if (!ext) throw fail(415, 'unsupported image type');
     const bytes = await readBody(req, imageLimit);
     if (!bytes.length) throw fail(400, 'empty image');
-    const dir = path.join(home, 'pastes');
-    fs.mkdirSync(dir, { recursive: true });
-    for (const old of fs.readdirSync(dir).filter((f) => PASTE_NAME.test(f) && Date.now() - fs.statSync(path.join(dir, f)).mtimeMs > PASTE_KEPT_MS)) fs.rmSync(path.join(dir, old), { force: true });
-    const file = path.join(dir, `${stamp(new Date())}.${ext}`);
-    fs.writeFileSync(file, bytes);
-    sendJson(res, 200, { path: file });
+    sendJson(res, 200, { path: savePaste(home, ext, bytes) });
+  }
+
+  async function dropFile(req, res, name) {
+    const bytes = await readBody(req, fileLimit);
+    if (!bytes.length) throw fail(400, 'the file is empty');
+    sendJson(res, 200, { path: saveDrop(home, name, bytes) });
   }
 
   const configView = ({ config, version, problem }) => ({ ...config, version, ...(problem && { problem }) });
@@ -172,6 +173,7 @@ export function createApp({ access, manager, changes, search, worktrees, worktre
     }
     if (pathname === '/api/code') return sendJson(res, 200, { code: access.newCode() });
     if (pathname === '/api/paste-image') return pasteImage(req, res);
+    if (pathname === '/api/drop-file') return dropFile(req, res, url.searchParams.get('name') ?? '');
     if (pathname === '/api/sessions') return sendJson(res, 201, await manager.create(await jsonBody(req)));
     if (pathname === '/api/sessions/resume-cut') return sendJson(res, 200, await manager.resumeCut(await jsonBody(req)));
     if (pathname === '/api/sessions/forget-cut') {
@@ -263,7 +265,7 @@ export function createApp({ access, manager, changes, search, worktrees, worktre
     res.setHeader('x-frame-options', 'DENY');
     res.setHeader('content-security-policy', "frame-ancestors 'none'");
     const { pathname } = new URL(req.url, 'http://x');
-    const verdict = checkRequest({ method: req.method, headers: req.headers, port: portOf(), bodyType: pathname === '/api/paste-image' ? 'image' : 'json' });
+    const verdict = checkRequest({ method: req.method, headers: req.headers, port: portOf(), bodyType: BODY_TYPES[pathname] });
     if (!verdict.ok) return sendJson(res, verdict.status, { error: verdict.reason });
     if (!isAllowed(req, pathname)) return sendJson(res, 401, { error: 'this browser is not connected to foreman; run foreman open' });
     try {

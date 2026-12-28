@@ -127,4 +127,4 @@ tool to their hashes.
 
 `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` are left out of every session and scheduled command. The server and the
 pty-host share a secret, `~/.foreman/host.token`, readable by your user only. On macOS and Linux the whole of
-`~/.foreman`, with its logs and pasted images, is closed to other users.
+`~/.foreman`, with its logs, pasted images and dropped files, is closed to other users.

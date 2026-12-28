@@ -40,6 +40,14 @@ test('an image body type is accepted only where the route asks for it', () => {
   assert.equal(check({ method: 'POST', headers }).status, 415);
 });
 
+test('a file body is application/octet-stream, and accepted only where the route asks for it', () => {
+  const headers = { 'content-type': 'application/octet-stream' };
+  assert.equal(check({ method: 'POST', headers, bodyType: 'file' }).ok, true);
+  assert.equal(check({ method: 'POST', headers: { 'content-type': 'text/plain' }, bodyType: 'file' }).status, 415);
+  assert.equal(check({ method: 'POST', bodyType: 'file' }).status, 415);
+  assert.equal(check({ method: 'POST', headers }).status, 415);
+});
+
 test('a WebSocket upgrade must carry an allowed Origin', () => {
   assert.equal(check({ upgrade: true }).ok, false);
   assert.equal(check({ upgrade: true, headers: { origin: 'https://evil.example' } }).ok, false);

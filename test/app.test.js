@@ -218,6 +218,28 @@ test('paste-image refuses other types, an empty body and a body over the cap', a
   s.stop();
 });
 
+test('a dropped file is saved under pastes with a clean name and the path is returned', async () => {
+  const s = await start();
+  const res = await s.call('POST', `/api/drop-file?${new URLSearchParams({ name: '../build log.txt' })}`, { headers: { 'content-type': 'application/octet-stream' }, body: 'ok' });
+  assert.equal(res.status, 200);
+  const { path: saved } = await res.json();
+  assert.equal(path.dirname(saved), path.join(s.home, 'pastes'));
+  assert.match(path.basename(saved), /^build-log-[0-9a-f]{8}\.txt$/);
+  assert.equal(fs.readFileSync(saved, 'utf8'), 'ok');
+  s.stop();
+});
+
+test('drop-file refuses other body types, an empty file, binaries and a body over the cap', async () => {
+  const s = await start({ fileLimit: 2048 });
+  const post = (body, type = 'application/octet-stream') => s.call('POST', '/api/drop-file?name=a.png', { headers: { 'content-type': type }, body });
+  assert.equal((await post('x', 'text/plain')).status, 415);
+  assert.equal((await post('')).status, 400);
+  assert.equal((await post(Buffer.from([1, 0, 2]))).status, 415);
+  assert.equal((await post(Buffer.alloc(3000, 'a'))).status, 413);
+  assert.equal(fs.existsSync(path.join(s.home, 'pastes')), false);
+  s.stop();
+});
+
 test('GET changes and diff ask for the session and the named file', async () => {
   const s = await start({ changes: { list: async (id) => ({ list: id }), diff: async (id, file) => ({ id, file }) } });
   assert.deepEqual(await (await s.call('GET', '/api/sessions/abc/changes')).json(), { list: 'abc' });
@@ -672,8 +694,8 @@ test('a pasted image is served by its link, with its type, and a refused one ans
 test('without the key nothing of the API answers, while the page itself does, and no other site can show it inside its own', async () => {
   const s = await start();
   for (const headers of [{ 'x-foreman-key': '' }, { 'x-foreman-key': 'wrong' }]) {
-    for (const [method, url] of [['GET', '/api/sessions'], ['GET', '/api/config'], ['PUT', '/api/config'], ['POST', '/api/sessions'], ['POST', '/api/schedules/morning/run'], ['POST', '/api/hook'], ['POST', '/api/quit'], ['POST', '/api/code'], ['POST', '/api/paste-image'], ['GET', '/api/none']]) {
-      const type = url === '/api/paste-image' ? { 'content-type': 'image/png' } : {};
+    for (const [method, url] of [['GET', '/api/sessions'], ['GET', '/api/config'], ['PUT', '/api/config'], ['POST', '/api/sessions'], ['POST', '/api/schedules/morning/run'], ['POST', '/api/hook'], ['POST', '/api/quit'], ['POST', '/api/code'], ['POST', '/api/paste-image'], ['POST', '/api/drop-file'], ['GET', '/api/none']]) {
+      const type = { '/api/paste-image': { 'content-type': 'image/png' }, '/api/drop-file': { 'content-type': 'application/octet-stream' } }[url] ?? {};
       assert.equal((await s.call(method, url, { headers: { ...headers, ...type }, body: method === 'GET' ? undefined : '{}' })).status, 401, `${method} ${url}`);
     }
   }

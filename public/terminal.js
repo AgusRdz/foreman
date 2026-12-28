@@ -1,5 +1,6 @@
 import { imagePreview, isClaudeImage } from './image-preview.js';
 import { request } from './api.js';
+import { pathsText, pickFiles, takeFiles, uploadFile } from './file-drop.js';
 import { clipboardActionOf } from './keys.js';
 import { readTermTheme } from './themes.js';
 
@@ -10,8 +11,8 @@ function openLink(uri) {
 }
 
 
-// One session terminal: links, the copies Claude's fullscreen mode makes, Ctrl+C and Shift+Enter, and pasted images. It
-// shows one session at a time, and says which in onInput and onResize.
+// One session terminal: links, the copies Claude's fullscreen mode makes, Ctrl+C and Shift+Enter, pasted images and
+// dropped files. It shows one session at a time, and says which in onInput and onResize.
 export function createTerminal(host, { onInput, onResize, onError }) {
   const term = new Terminal({
     cursorBlink: true, fontSize: 14, scrollback: 5000, allowProposedApi: true,
@@ -34,6 +35,7 @@ export function createTerminal(host, { onInput, onResize, onError }) {
   term.loadAddon(new ImageAddon.ImageAddon({ iipSupport: true, sixelSupport: true, storageLimit: 32 }));
   term.unicode.activeVersion = '11';
   let shown = null;
+  let ended = false;
 
   // Claude's fullscreen mode copies by printing the text in an OSC 52. The replay of old output must not copy again, and
   // a program asking to read the clipboard ("?") gets no answer.
@@ -98,15 +100,34 @@ export function createTerminal(host, { onInput, onResize, onError }) {
     }
   }, true);
 
+  // The session may end, or another take its place, while the files go up: their paths are for the one they were
+  // dropped on.
+  takeFiles(host, async (entries) => {
+    const id = shown;
+    if (!id || ended) return onError('This session has ended, so it takes no files');
+    const { files, problems } = pickFiles(entries);
+    const results = await Promise.allSettled(files.map(uploadFile));
+    const paths = results.filter((r) => r.status === 'fulfilled').map((r) => r.value);
+    results.forEach((r, i) => { if (r.status === 'rejected') problems.push(`${files[i].name}: ${r.reason.message}`); });
+    if (paths.length && (shown !== id || ended)) problems.push('The session ended or was closed before its files arrived');
+    else if (paths.length) {
+      term.paste(pathsText(paths));
+      term.focus();
+    }
+    if (problems.length) onError(problems.join('. '));
+  });
+
   return {
     get id() { return shown; },
     get size() { return { cols: term.cols, rows: term.rows }; },
     // Clears the screen for a session whose scrollback is about to be replayed.
     show(id) {
       shown = id;
+      ended = false;
       term.reset();
     },
     receive(msg) {
+      ended = msg.type === 'exit' || msg.type === 'problem';
       if (msg.type === 'scrollback') {
         replaying = true;
         term.write(msg.data, () => { replaying = false; });
