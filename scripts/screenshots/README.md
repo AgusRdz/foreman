@@ -27,7 +27,7 @@ Look at each picture before you commit it, and copy only the ones that changed.
 | `shots.mjs` | the sample sessions and their states (through the hooks API), the Inbox, then each picture: `session`, `inbox`, `desktop`, `palette`, `new-session`, `find-your-size` and `themes` |
 
 The fake `claude` answers `-p "/usage"` with sample numbers for the usage meter, and draws a conversation in each repository; in `web-app` it also keeps two pasted images where Claude
-keeps them, so the session shows them beside its tabs. They are mock-ups of a dashboard card that `shots.mjs` draws.
+keeps them, so the session has an Images tab. They are mock-ups of a dashboard card that `shots.mjs` draws.
 
 ## Changing a picture
 

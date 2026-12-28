@@ -18,7 +18,7 @@
   <img alt="macOS, Windows, Linux, WSL" src="https://img.shields.io/badge/runs%20on-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux%20%C2%B7%20WSL-555">
 </p>
 
-![A session open in foreman: the session list grouped by repository on the left, the session's terminal on the right, with the images pasted into it beside its tabs](docs/images/session.png)
+![A session open in foreman: the session list grouped by repository on the left, the session's terminal on the right, with a tab for the images pasted into it](docs/images/session.png)
 
 foreman runs on your machine only, on `127.0.0.1`, under your own `claude`, `gh` and `glab` logins. Nothing is uploaded.
 

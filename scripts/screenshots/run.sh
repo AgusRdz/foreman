@@ -24,7 +24,7 @@ link() { printf '%s' "$e]8;;file://$1$e\\$2$e]8;;$e\\"; }
 dir=""
 case "$repo" in
   web-app) ask="Add a loading skeleton to the dashboard cards, like the mock"; file="src/components/DashboardCard.tsx"
-    # Where Claude keeps the images pasted into a session, so the strip beside the tabs shows them.
+    # Where Claude keeps the images pasted into a session, so its Images tab shows them.
     dir="/tmp/claude-1000/-home-dev-code-web-app/$FOREMAN_SESSION/images"; mkdir -p "$dir"
     cp /tmp/samples/1.png "$dir/1.png"; cp /tmp/samples/2.png "$dir/2.png"
     say="The mock shows three grey rows while the card loads. I'll add that, then an empty state."
