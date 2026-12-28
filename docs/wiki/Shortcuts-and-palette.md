@@ -43,6 +43,8 @@ It costs some speed, so it is off unless you turn it on.
 to run, a desktop or a command, then the arrows and `Enter`. With a session open it also offers what its card does.
 Initials work too: `nw` finds "Go to the next waiting session".
 
+Some things are only there: **Show the tour**, **Quit foreman**, and **Quit and end every session**.
+
 ![The command palette](../images/palette.png)
 
 ### Searching the conversations
@@ -52,5 +54,3 @@ straight to it. **Search the conversations** opens it empty. `Enter` searches yo
 session listed, ended ones too, whatever the case or the accents. It shows the last three matches of each session, and
 `Enter` on one opens the session, where an ended one has **Resume**. After a `/clear` it looks at the new
 conversation only, once that has a prompt.
-
-Some things are only there: **Show the tour**, **Quit foreman**, and **Quit and end every session**.

@@ -28,15 +28,19 @@ foreman runs on your machine only, on `127.0.0.1`, under your own `claude`, `gh`
   you, idle), how full its context is, and what it did since you last looked. Sessions of one repository sit together.
 - **Know when you are needed.** One notification when a session waits for you, a sound if you like, a count on the app
   icon, `Alt+J` to jump to the next one waiting, and **done** on a session that finished while you looked elsewhere.
+  foreman can also tell you when little of your Claude usage is left.
 - **Desktops.** Up to 16 sessions side by side, each in its own terminal, on up to nine desktops. Drag a
   tile onto another to swap them, or make one large with the others beside it.
+- **Find what was said.** `Alt+K` finds any session or command, and searches your prompts and Claude's answers in every
+  session listed.
 - **Your pull requests as an inbox.** GitHub and GitLab review requests, your own, and the issues assigned to you, with
   buttons that start a session on one: a review, a fix, whatever your actions say. An action's prompt can be a Claude
   Code skill, such as `/review-pr {url}`.
 - **Actions, schedules and auto-review.** Named prompts that start a session, on demand or on a cron schedule, and
   reviews that start by themselves when a pull request is ready, each with the model, effort and permission mode you
   choose.
-- **Work and personal apart.** A session or an action can run with another Claude account, next to those of the first.
+- **Work and personal apart.** A session or an action can run with another Claude account, next to those of the first,
+  and a repository can choose its own.
 - **Worktrees** for sessions that need a checkout of their own, removed from Settings when nothing in them would be
   lost, and a **Changes** tab with what each session did.
 - **The images you paste** as thumbnails beside a session's tabs, larger when you point at one or at an `[Image #N]` in
