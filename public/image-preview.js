@@ -5,7 +5,7 @@ import { el } from './dom.js';
 // picture in a card beside it, and clicking opens it large. The server hands over only the images of foreman's sessions.
 const IMAGE_LINK = /^file:\/\/.*[\\/]images[\\/](\d+)\.(png|jpe?g|gif|webp)$/i;
 const SHOW_AFTER_MS = 120;
-const KEPT = 24;
+const KEPT = 120;
 const CARD_GAP = 14;
 
 export const imageNumber = (uri) => IMAGE_LINK.exec(uri)?.[1] ?? null;
@@ -125,61 +125,9 @@ export function createImagePreview() {
 
   addEventListener('keydown', hide, true);
   addEventListener('wheel', hide, { passive: true, capture: true });
-  return { show, hide, open };
+  return { load, show, hide, open };
 }
 
-// One card for the whole page: the pointer is over one image at a time, in a terminal or in a strip.
+// One card for the whole page: the pointer is over one image at a time, in one terminal or another.
 let shared = null;
 export const imagePreview = () => (shared ??= createImagePreview());
-
-// The images of the session on screen, as a row of thumbnails beside its tabs: pointing at one shows it larger, a click
-// opens it. Read again when another session is shown, when it moves to another conversation, or when a
-// prompt is sent, which is when a pasted image is kept.
-export function createImageStrip(host) {
-  let shownId = null;
-  let mark = null;
-  let asking = 0;
-
-  async function read(id) {
-    const ask = ++asking;
-    let list = [];
-    try {
-      const res = await request(`/api/claude-images?session=${encodeURIComponent(id)}`);
-      if (res.ok) list = await res.json();
-    } catch {
-      list = [];
-    }
-    if (ask !== asking || id !== shownId) return;
-    host.hidden = list.length === 0;
-    host.replaceChildren(...(list.length ? [
-      el('span', { class: 'muted' }, `Images (${list.length})`),
-      el('div', { class: 'thumbs' }, list.map(({ number, url, src }) => el('button', {
-        type: 'button', class: 'thumb', title: `Image #${number}`, 'aria-label': `Open image #${number}`,
-        onclick: () => imagePreview().open(url),
-        onmousemove: (ev) => imagePreview().show(url, ev),
-        onmouseleave: () => imagePreview().hide(),
-      }, el('img', { src, alt: '', loading: 'lazy' })))),
-    ] : []));
-  }
-
-  return {
-    // The session shown, or null; its images are asked for again when what marks a new prompt or conversation changes.
-    update(session) {
-      const next = session ? `${session.id}|${session.conversation ?? ''}|${session.lastPrompt ?? ''}|${session.activity?.prompts ?? 0}` : null;
-      if (next === mark) return;
-      mark = next;
-      if (!session) {
-        shownId = null;
-        host.hidden = true;
-        host.replaceChildren();
-        return;
-      }
-      if (session.id !== shownId) {
-        shownId = session.id;
-        host.hidden = true;
-        host.replaceChildren();
-      }
-      read(session.id);
-    },
-  };
-}

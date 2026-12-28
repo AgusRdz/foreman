@@ -2,7 +2,7 @@ import { api } from './api.js';
 import { createChanges } from './changes.js';
 import { createDesk, nextDeskIndex } from './desk.js';
 import { createDetail } from './detail.js';
-import { createImageStrip } from './image-preview.js';
+import { createImagesView, paneTabsOf } from './images.js';
 import { el } from './dom.js';
 import { createInbox } from './inbox.js';
 import { icon } from './icons.js';
@@ -38,8 +38,8 @@ let beforeSettings = 'inbox';
 let kind = 'all';
 // The account whose sessions are listed, or null for all of them.
 let account = null;
-// The sessions whose Changes tab was left open.
-const onChanges = new Set();
+// The tab each session was left on, when it is not the first one.
+const openTabs = new Map();
 let socket = null;
 let config = { actions: [], roots: [], schedules: [] };
 // Null until the server sends the first one: until then the Inbox does not know, rather than knowing there is nothing.
@@ -185,11 +185,12 @@ function applyTerminal(font) {
 // The pane has no size while its view is hidden, so the view is laid out invisibly for the moment of measuring.
 function terminalSize() {
   const pane = $('detail-view');
-  const was = [pane, $('term-host'), $('changes-view')].map((node) => [node, node.hidden]);
+  const was = [pane, $('term-host'), $('changes-view'), $('images-view')].map((node) => [node, node.hidden]);
   pane.style.visibility = 'hidden';
   pane.hidden = false;
   $('term-host').hidden = false;
   $('changes-view').hidden = true;
+  $('images-view').hidden = true;
   const size = term.measure();
   for (const [node, hidden] of was) node.hidden = hidden;
   pane.style.visibility = '';
@@ -204,7 +205,6 @@ function backToWork() {
   else if (view === 'desk' && desk.focused) desk.focus(desk.focused);
 }
 const rename = guard((s, name) => api('POST', `/api/sessions/${s.id}/rename`, { name }));
-const imageStrip = createImageStrip($('image-strip'));
 const usageMeter = createUsageMeter($('usage'));
 const detail = createDetail($('detail-card'), {
   onRename: rename,
@@ -462,41 +462,54 @@ function select(id) {
   focusTab();
 }
 
-const TABS = [['terminal', 'Terminal'], ['changes', 'Changes']];
 const isOutside = (id) => Boolean(sessions.find((s) => s.id === id)?.external);
-const tabOf = (id) => (onChanges.has(id) ? 'changes' : 'terminal');
+const tabsOf = (id) => paneTabsOf({ outside: isOutside(id), images: images.count(id) });
+const tabOf = (id) => (tabsOf(id).find((t) => t.id === openTabs.get(id)) ?? tabsOf(id)[0])?.id;
 
 function layTabs() {
   const tab = tabOf(selectedId);
-  const outside = isOutside(selectedId);
-  $('detail-tabs').hidden = outside;
-  $('term-host').hidden = outside || tab !== 'terminal';
-  $('changes-view').hidden = outside || tab !== 'changes';
-  $('detail-tabs').replaceChildren(...TABS.map(([id, label]) => el('button', {
+  const tabs = tabsOf(selectedId);
+  $('detail-tabs').hidden = !tabs.length;
+  $('term-host').hidden = tab !== 'terminal';
+  $('changes-view').hidden = tab !== 'changes';
+  $('images-view').hidden = tab !== 'images';
+  if (tab === 'images') images.draw(selectedId);
+  $('detail-tabs').replaceChildren(...tabs.map(({ id, label }) => el('button', {
     type: 'button', role: 'tab', class: `pill${id === tab ? ' on' : ''}`, 'aria-selected': String(id === tab), onclick: () => showTab(id),
   }, label)));
 }
 
 function focusTab() {
   if (tabOf(selectedId) === 'changes') changes.show({ id: selectedId });
-  else term.focus();
+  else focusOpen();
 }
 
 // What is open already stays as it is, such as a terminal scrolled up or a diff half read, and only gets the keyboard.
 function focusOpen() {
-  if (tabOf(selectedId) === 'changes') $('changes-view').focus();
+  const tab = tabOf(selectedId);
+  if (tab === 'changes' || tab === 'images') $(`${tab}-view`).focus();
   else term.focus();
 }
 
 function showTab(tab) {
   if (tab === tabOf(selectedId)) return focusOpen();
-  if (tab === 'changes') onChanges.add(selectedId);
-  else onChanges.delete(selectedId);
+  openTabs.set(selectedId, tab);
   layTabs();
   return focusTab();
 }
 
 const changes = createChanges($('changes-view'), { onClose: () => showTab('terminal') });
+const images = createImagesView($('images-view'), {
+  // After a /clear there may be none left, and what is shown then is the terminal, also once the next one is pasted.
+  onList() {
+    if (!selectedId) return;
+    if (openTabs.get(selectedId) === 'images' && !images.count(selectedId)) openTabs.delete(selectedId);
+    const was = $('images-view').hidden;
+    layTabs();
+    if (view === 'session' && !was && $('images-view').hidden) focusTab();
+  },
+  onClose: () => { if (!isOutside(selectedId)) showTab('terminal'); },
+});
 
 function showInbox() {
   if (!leaving(showInbox)) return;
@@ -531,7 +544,7 @@ function renderAll() {
   const session = shown.find((s) => s.id === selectedId);
   if (view === 'session' && session) detail.render(session, config.actions, tokens, sinceLooked(session, seen.of(session.id)), config.accounts);
   usageMeter.show(usageAccount(shown.find((s) => s.id === viewingId()), config.accounts));
-  imageStrip.update(view === 'session' ? session ?? null : null);
+  images.update(view === 'session' ? session ?? null : null);
   desk.render(shown, config.actions);
   inbox.update({ snapshot: inboxSnapshot, autoReview: autoReviewStatus, actions: config.actions, sessions });
 }
@@ -685,10 +698,9 @@ function searchConversations(query) {
 
 function paletteItems() {
   const here = view === 'session' && sessions.some((s) => s.id === selectedId);
-  const other = tabOf(selectedId) === 'changes' ? TABS[0] : TABS[1];
   const listed = listedSessions(ofAccount(), kind).all;
   return [
-    ...(here ? [...(isOutside(selectedId) ? [] : [{ label: `Show ${other[0]}`, run: () => showTab(other[0]) }]), ...detail.commands()].map((c) => ({ group: 'This session', ...c })) : []),
+    ...(here ? [...tabsOf(selectedId).filter((t) => t.id !== tabOf(selectedId)).map((t) => ({ label: `Show ${t.id}`, run: () => showTab(t.id) })), ...detail.commands()].map((c) => ({ group: 'This session', ...c })) : []),
     ...[...listed, ...sessions.filter((s) => !listed.includes(s))].filter((s) => !here || s.id !== selectedId).map((s) => {
       const at = listed.indexOf(s);
       return { group: 'Session', label: cardTitle(s, config.actions), detail: `${s.parked ? `parked: ${s.parked.reason}` : s.state}, ${s.actualCwd ?? s.cwd}`, hint: at >= 0 && at < 9 && withKeys(`Alt+${at + 1}`), run: () => pick(s.id) };
@@ -740,6 +752,8 @@ document.addEventListener('keydown', (ev) => {
   } else if (view === 'inbox' && !typing(ev.target) && inbox.key(ev)) {
     ev.preventDefault();
   } else if (view === 'session' && tabOf(selectedId) === 'changes' && !typing(ev.target) && changes.key(ev)) {
+    ev.preventDefault();
+  } else if (view === 'session' && tabOf(selectedId) === 'images' && !typing(ev.target) && images.key(ev)) {
     ev.preventDefault();
   }
 }, true);

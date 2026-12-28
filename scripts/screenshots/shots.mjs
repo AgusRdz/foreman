@@ -71,7 +71,7 @@ await page.waitForTimeout(1500);
 const shot = async (name) => { await page.waitForTimeout(700); await page.screenshot({ path: `/shots/${name}.png` }); console.log('shot', name); };
 
 await page.click(`[data-id="${ids[0]}"]`);
-await page.waitForSelector('#image-strip:not([hidden]) .thumb img', { timeout: 8000 });
+await page.waitForSelector('#detail-tabs button:has-text("Images")', { timeout: 8000 });
 await page.mouse.move(1430, 890);
 await shot('session');
 
