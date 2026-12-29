@@ -15,7 +15,7 @@ export function busyButtons(err, { onShow, onWorktree }) {
 const baseName = (path) => path.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || path;
 
 // The dialog is built fresh on each open: its state is one choice of place, action, number, name and options.
-export function openNewSession(dialog, { repos, roots, actions, accounts = [], sessions = [], action = null, onLaunch, onFavorite, onShow, onResume }) {
+export function openNewSession(dialog, { repos, roots, actions, accounts = [], sessions = [], action = null, onLaunch, onStarted, onFavorite, onShow, onResume }) {
   const usable = keyOnlyActions(actions);
   const choice = { tab: repos.some((r) => r.favorite) ? 'favorites' : 'all', query: '', path: '', action, key: '', name: '', worktree: false, options: launchOptions(action) };
   const placesOf = {
@@ -231,7 +231,7 @@ export function openNewSession(dialog, { repos, roots, actions, accounts = [], s
     }
     // Closed first: an open dialog keeps the focus from the session's terminal, and closing gives it back to what had it.
     dialog.close();
-    onShow(id);
+    onStarted(id);
   }
 
   dialog.replaceChildren(el('form', { class: 'modal', onsubmit: (ev) => { ev.preventDefault(); start(offersWorktree() && choice.worktree); } },

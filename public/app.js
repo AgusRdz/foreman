@@ -570,14 +570,25 @@ async function launchItem(body) {
   }
 }
 
+// A session started or resumed from a desktop goes on that desktop. It opens alone on a full one, from anywhere else, and
+// when the desktop is no longer there or on screen, since starting one may take a while.
+function settle(id, on) {
+  if (view !== 'desk' || !desk.list().some((d) => d.id === on?.id)) return select(id);
+  if (desk.bring(id, on.id)) return renderAll();
+  toaster.show({ title: `${on.name} is full`, body: `It holds ${deskLimit()} sessions, so this one opened on its own. Settings, Sessions can raise the number.` });
+  return select(id);
+}
+
 const openNew = guard(async (action) => {
+  const on = view === 'desk' ? desk.list().find((d) => d.current) : null;
   const repos = await api('GET', '/api/repos?refresh=1');
   openNewSession($('new-dialog'), {
     repos, roots: config.roots, actions: config.actions, accounts: config.accounts, sessions, action,
     onShow: select,
+    onStarted: (id) => settle(id, on),
     onResume: guard(async (id) => {
       await api('POST', `/api/sessions/${id}/resume`, terminalSize());
-      select(id);
+      settle(id, on);
     }),
     onFavorite: (path, favorite) => api('POST', '/api/repos/favorite', { path, favorite }),
     async onLaunch({ path, action, key, name, worktree, options }) {
