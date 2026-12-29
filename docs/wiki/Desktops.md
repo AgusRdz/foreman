@@ -30,7 +30,8 @@ holds four sessions by default; Settings, Sessions sets it from 1 to 16.
 
 ## Several desktops
 
-There can be up to nine desktops, as tabs above the tiles:
+There can be up to nine desktops, as tabs above the tiles. The sidebar opens the sessions of the one on screen and folds
+[the others](Sessions.md#on-a-desktop):
 
 - **+** adds one. Double-click a tab, or `F2` on it, to rename it. Its × closes it, after asking when it holds
   sessions: they go on, and the last desktop stays.

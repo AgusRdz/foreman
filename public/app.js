@@ -150,7 +150,7 @@ function refit() {
   term.refit();
 }
 const deskLimit = () => config.desktopSessions ?? 4;
-const desk = createDesk($('desk-view'), { send, onOpen: (id) => select(id), onFocus: () => renderAll(), onError: showError, onConfirm: confirmDeskClose, limit: deskLimit });
+const desk = createDesk($('desk-view'), { send, onOpen: (id) => select(id), onFocus: () => renderAll(), onError: showError, onConfirm: confirmDeskClose, onChange: () => renderAll(), limit: deskLimit });
 
 const prefersDark = matchMedia('(prefers-color-scheme: dark)');
 let theme = { mode: 'system', light: 'light', dark: 'dark' };
@@ -541,7 +541,7 @@ function renderAll() {
   renderCut();
   const shown = withDone();
   renderSessions({ accountsRoot: $('accounts'), kindsRoot: $('kinds'), cardsRoot: $('cards') }, {
-    sessions: shown, actions: config.actions, accounts: config.accounts, tokens, selectedId: { session: selectedId, desk: desk.focused }[view] ?? null, account, kind, onAccount: (id) => { account = id; renderAll(); }, hasNews: (s) => hasNews(s, seen.of(s.id)), onKind: (id) => { kind = id; renderAll(); }, onSelect: pick, onRename: rename, onEditEnd: backToWork,
+    sessions: shown, actions: config.actions, accounts: config.accounts, tokens, selectedId: { session: selectedId, desk: desk.focused }[view] ?? null, account, kind, desks: view === 'desk' ? desk.list() : null, onAccount: (id) => { account = id; renderAll(); }, hasNews: (s) => hasNews(s, seen.of(s.id)), onKind: (id) => { kind = id; renderAll(); }, onSelect: pick, onRename: rename, onEditEnd: backToWork,
   });
   const session = shown.find((s) => s.id === selectedId);
   if (view === 'session' && session) detail.render(session, config.actions, tokens, sinceLooked(session, seen.of(session.id)), config.accounts);

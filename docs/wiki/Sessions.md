@@ -47,6 +47,15 @@ Click a heading to fold or unfold the group, also with one of its sessions selec
 folded group opens when you select a session in it, until you select one elsewhere. A repository with one live session has no heading. `Alt+1` to `Alt+9` and `Alt+J` follow this order, folded or not; `Alt+J` goes to the next session waiting for you, or with
 none waiting, to the next one done.
 
+### On a desktop
+
+While a [desktop](Desktops.md) is on screen, the list goes by desktop instead. The one you are on is open, with its
+sessions; each other desktop with sessions is a folded heading with its name, how many it holds and the dot of the one
+that most needs you, and so are the sessions **Not on a desktop** and those that **Ended**. Click a heading to look
+inside, and a session there to go to its desktop. A session on several desktops is listed once, under the one on screen
+when it is there. Changing desktop folds the rest again. The `Alt` numbers do not change. With the sidebar collapsed,
+only the sessions of the desktop on screen show.
+
 ## A session open
 
 Selecting a card shows, over the terminal:

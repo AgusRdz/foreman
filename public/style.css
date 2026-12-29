@@ -236,12 +236,15 @@ body.sidebar-collapsed .work { grid-template-columns: 56px minmax(0, 1fr); }
 }
 .group-head[aria-expanded="true"] .icon { transform: rotate(90deg); }
 .group-head .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 700; color: var(--text); }
+.group-head.on-screen .name { color: var(--accent); }
 .group-head .count { font-variant-numeric: tabular-nums; }
 .session.in-group { margin-left: 12px; }
 .session.folded { display: none; }
 body.sidebar-collapsed .group-head { display: none; }
 body.sidebar-collapsed .session.in-group { margin-left: 0; }
 body.sidebar-collapsed .session.folded { display: grid; }
+/* The rail has no headings: on a desktop it keeps to the sessions there, and the tabs tell of the other desktops. */
+body.sidebar-collapsed .session.elsewhere { display: none; }
 .sessions .empty { padding: 8px 4px; color: var(--muted); }
 .sessions .divider { margin: 14px 2px 8px; font-size: 12px; font-weight: 600; color: var(--muted); }
 body.sidebar-collapsed .sessions { padding: 14px 6px; }
