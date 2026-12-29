@@ -97,7 +97,7 @@ function load() {
 // Desktops: each shows sessions side by side, each in its own terminal, up to the number limit() gives. Its terminals
 // stay attached only while it is shown, and only the focused one takes the keyboard. Which desktops there are is kept in
 // this browser.
-export function createDesk(root, { send, onOpen, onFocus, onError, onConfirm, limit }) {
+export function createDesk(root, { send, onOpen, onFocus, onError, onConfirm, onChange, limit }) {
   let state = load();
   let focused = null;
   let shown = false;
@@ -113,7 +113,11 @@ export function createDesk(root, { send, onOpen, onFocus, onError, onConfirm, li
   const empty = el('p', { class: 'desk-empty' });
   root.replaceChildren(tabBar, grid, empty);
 
-  const save = () => localStorage.setItem(DESKS_KEY, JSON.stringify(state));
+  // Told once whatever changed the desktops is done.
+  const save = () => {
+    localStorage.setItem(DESKS_KEY, JSON.stringify(state));
+    queueMicrotask(onChange);
+  };
   const current = () => state.desks.find((d) => d.id === state.current);
 
   function attach(tile) {
@@ -372,7 +376,7 @@ export function createDesk(root, { send, onOpen, onFocus, onError, onConfirm, li
     has: (id) => current().ids.includes(id),
     // The desktop a session is on, the current one first; null when it is on none.
     deskOf: (id) => (current().ids.includes(id) ? state.current : state.desks.find((d) => d.ids.includes(id))?.id ?? null),
-    list: () => state.desks.map((d, index) => ({ id: d.id, name: d.name, index, current: d.id === state.current })),
+    list: () => state.desks.map((d, index) => ({ id: d.id, name: d.name, ids: d.ids, index, current: d.id === state.current })),
 
     // To the current desktop, or the one named; false when it is full.
     add(id, deskId = state.current) {

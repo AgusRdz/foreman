@@ -106,6 +106,21 @@ export function groupByWorkspace(live) {
   return groups;
 }
 
+// The list while a desktop is on screen: its sessions first, then those of each other desktop that has any, the live ones
+// on none, and the ended ones on none. A session on several goes under the current one, or else the first.
+export function deskSections(sessions, desks) {
+  const current = desks.find((d) => d.current);
+  const order = [current, ...desks.filter((d) => d !== current)];
+  const under = new Map(order.map((d) => [d, []]));
+  const loose = [];
+  for (const s of sessions) (under.get(order.find((d) => d.ids.includes(s.id))) ?? loose).push(s);
+  return [
+    ...order.map((d) => ({ key: `desk:${d.id}`, label: d.name, current: d === current, sessions: under.get(d) })),
+    { key: 'loose', label: 'Not on a desktop', current: false, sessions: loose.filter(isLive) },
+    { key: 'ended', label: 'Ended', current: false, sessions: loose.filter((s) => !isLive(s)) },
+  ].filter((section) => section.current || section.sessions.length);
+}
+
 // Live sessions keep the order they were opened in, so one keeps its place and its Alt+number while it runs, except that
 // the ones in the same repository sit together.
 export function splitSessions(sessions) {

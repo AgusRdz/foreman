@@ -1,7 +1,7 @@
 import { deferWhilePressed, el } from './dom.js';
 import { icon } from './icons.js';
 import { ageLabel, withKeys } from './keys.js';
-import { accountFilters, accountLabel, cardTitle, contextPercent, contextTone, filterByAccount, filterSessions, groupByWorkspace, groupState, isStale, lastActivityAt, launchKinds, repoName, shownState, splitSessions, stateLabel, tokenDetail, workspaceOf } from './model.js';
+import { accountFilters, accountLabel, cardTitle, contextPercent, contextTone, deskSections, filterByAccount, filterSessions, groupByWorkspace, groupState, isStale, lastActivityAt, launchKinds, repoName, shownState, splitSessions, stateLabel, tokenDetail, workspaceOf } from './model.js';
 
 const SHORTCUTS = 9;
 
@@ -42,28 +42,36 @@ function peekAtSelected(sessions, selectedId) {
   peeked = selected ? workspaceOf(selected) : null;
 }
 const isOpen = (folder) => !foldedGroups().has(folder) || peeked === folder;
+function toggleGroup(folder) {
+  if (isOpen(folder)) foldedGroups().add(folder);
+  else foldedGroups().delete(folder);
+  if (peeked === folder) peeked = null;
+  saveFolded();
+}
+
+// On a desktop only its own section is open, whatever was opened by hand on the one before.
+let flipped = new Set();
+let flippedOn = null;
+const isSectionOpen = ({ key, current }) => current !== flipped.has(key);
+function toggleSection(key) {
+  if (!flipped.delete(key)) flipped.add(key);
+}
 
 // A group's heading is made once and only its parts change. Every hook redraws the list, and a heading replaced under
 // the pointer would lose its click. It folds on the press, which a redraw cannot get between; Enter and Space, which
 // click with no press, still work.
 const heads = new Map();
-function headFor(folder) {
-  if (heads.has(folder)) return heads.get(folder);
-  const toggle = () => {
-    if (isOpen(folder)) foldedGroups().add(folder);
-    else foldedGroups().delete(folder);
-    if (peeked === folder) peeked = null;
-    saveFolded();
-    draw();
-  };
+function headFor(key, onToggle, title = key) {
+  if (heads.has(key)) return heads.get(key);
+  const toggle = () => { onToggle(key); draw(); };
   const parts = { dot: el('span', { class: 'dot' }), label: el('span'), news: el('span', { class: 'news', title: 'Something new since you last looked' }), count: el('span', { class: 'count' }) };
   const node = el('button', {
-    type: 'button', class: 'group-head', title: folder,
+    type: 'button', class: 'group-head', title,
     onpointerdown: (ev) => { if (ev.button === 0) toggle(); },
     onclick: (ev) => { if (ev.detail === 0) toggle(); },
   }, icon('chevron', 16), parts.dot, el('span', { class: 'name' }, parts.label, parts.news), parts.count);
   const head = { node, ...parts };
-  heads.set(folder, head);
+  heads.set(key, head);
   return head;
 }
 
@@ -143,7 +151,7 @@ export function renderSessions(roots, props) {
 }
 
 function draw() {
-  const { roots: { accountsRoot, kindsRoot, cardsRoot }, props: { sessions: every, actions, accounts, tokens, selectedId, account, kind, hasNews, onAccount, onKind, onSelect } } = latest;
+  const { roots: { accountsRoot, kindsRoot, cardsRoot }, props: { sessions: every, actions, accounts, tokens, selectedId, account, kind, desks, hasNews, onAccount, onKind, onSelect } } = latest;
   const sessions = filterByAccount(every, account, accounts);
   if (editing && !sessions.some((s) => s.id === editing)) editing = null;
   patch(accountsRoot, accountFilters(every, accounts).map((a) => el('button', { type: 'button', class: `pill${a.id === account ? ' on' : ''}`, 'aria-pressed': String(a.id === account), onclick: () => onAccount(a.id) }, `${a.label} ${a.count}`)));
@@ -154,28 +162,39 @@ function draw() {
   const { live, parked, ended, all } = listedSessions(sessions, kind);
   const news = (s) => s.id !== selectedId && hasNews(s);
   const drawCard = (s, extra = '') => card(s, { position: all.indexOf(s), actions, accounts, tokens, selected: s.id === selectedId, news: news(s), onSelect, extra });
-  // A repository with one live session needs no heading. A folded one opens when a session in it is selected.
-  const drawGroup = ([folder, group]) => {
-    if (group.length < 2) return group.map((s) => drawCard(s));
-    const open = isOpen(folder);
-    const head = headFor(folder);
+  const drawUnder = (head, label, group, open, kept = '') => {
     head.node.setAttribute('aria-expanded', String(open));
-    const state = groupState(group);
+    // One parked asks for nothing until it is back.
+    const awake = group.filter((s) => !s.parked);
+    const state = group.length && group.every((s) => s.state === 'ended') ? 'ended' : groupState(awake);
     head.dot.className = `dot ${state}`;
     head.dot.title = state;
-    head.label.textContent = repoName({ cwd: folder });
+    head.label.textContent = label;
     head.news.hidden = open || !group.some(news);
     head.count.textContent = String(group.length);
     // The dot says it in color only; the heading says it in words to a screen reader.
-    const waiting = group.filter((s) => s.state === 'waiting').length;
+    const waiting = awake.filter((s) => s.state === 'waiting').length;
     const doing = waiting ? `${waiting === 1 ? 'one waits' : `${waiting} wait`} for you` : state === 'working' ? 'working' : state;
-    head.node.setAttribute('aria-label', `${head.label.textContent}, ${group.length} sessions, ${doing}${head.news.hidden ? '' : ', new activity'}`);
+    head.node.setAttribute('aria-label', `${label}, ${group.length === 1 ? '1 session' : `${group.length} sessions`}${group.length ? `, ${doing}` : ''}${head.news.hidden ? '' : ', new activity'}`);
     return [
       head.node,
-      ...group.map((s) => drawCard(s, open ? ' in-group' : ' in-group folded')),
+      ...group.map((s) => drawCard(s, `${open ? ' in-group' : ' in-group folded'}${kept}`)),
     ];
   };
-  const nodes = [
+  // A repository with one live session needs no heading. A folded one opens when a session in it is selected.
+  const drawGroup = ([folder, group]) => (group.length < 2 ? group.map((s) => drawCard(s))
+    : drawUnder(headFor(folder, toggleGroup), repoName({ cwd: folder }), group, isOpen(folder)));
+  const here = desks?.find((d) => d.current).id ?? null;
+  if (here !== flippedOn) {
+    flippedOn = here;
+    flipped = new Set();
+  }
+  const drawSection = (section) => {
+    const head = headFor(section.key, toggleSection, '');
+    head.node.classList.toggle('on-screen', section.current);
+    return drawUnder(head, section.label, section.sessions, isSectionOpen(section), section.current ? '' : ' elsewhere');
+  };
+  const nodes = desks && sessions.length ? deskSections(all, desks).flatMap(drawSection) : [
     ...(all.length ? [] : [el('div', { class: 'empty' }, sessions.length ? 'No session of this kind.' : 'No sessions yet. Start one from the Inbox or with +.')]),
     ...[...groupByWorkspace(live)].flatMap(drawGroup),
     ...(parked.length ? [el('div', { class: 'divider' }, 'Parked'), ...parked.map((s) => drawCard(s))] : []),
