@@ -16,8 +16,11 @@ export const hookCommand = ({ node, script }) => `${unixPath(node)} ${unixPath(s
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isForemanHook = (h) => h?.type === 'command' && typeof h.command === 'string' && (h.command.includes(MARKER) || BINARY_HOOK.test(h.command));
 
+// Starting Git Bash and the hook can take seconds on a loaded computer, and an event that runs out of time is lost.
+const HOOK_TIMEOUT_S = 15;
+
 const entryFor = (event, command) => ({
-  hooks: [{ type: 'command', command, timeout: 5, ...(BACKGROUND_EVENTS.has(event) && { async: true }) }],
+  hooks: [{ type: 'command', command, timeout: HOOK_TIMEOUT_S, ...(BACKGROUND_EVENTS.has(event) && { async: true }) }],
 });
 
 function validate(settings) {

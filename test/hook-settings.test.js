@@ -33,6 +33,16 @@ test('tool events run in the background so they never slow a tool call', () => {
   assert.equal(foreman(out, 'Stop')[0].async, undefined);
 });
 
+test('a hook has 15 seconds, and installing again gives them to one that had less', () => {
+  const out = installHooks({}, CMD);
+  const older = structuredClone(out);
+  for (const event of HOOK_EVENTS) {
+    assert.equal(foreman(out, event)[0].timeout, 15, event);
+    foreman(older, event)[0].timeout = 5;
+  }
+  assert.deepEqual(installHooks(older, CMD), out);
+});
+
 test('installing twice gives the same settings as installing once', () => {
   const once = installHooks({ model: 'x' }, CMD);
   assert.deepEqual(installHooks(once, CMD), once);
