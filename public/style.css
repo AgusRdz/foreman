@@ -284,7 +284,9 @@ body.whole-pane .work, body.whole-pane.sidebar-collapsed .work { grid-template-c
 .board-card:hover { border-color: var(--accent); }
 .board-card.waiting { border-color: var(--waiting); }
 .board-card .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
-.board-card .says { font-size: 12px; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.board-card .title { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.board-card .pos { flex: none; margin-left: auto; color: var(--muted); font-size: 11px; }
+.board-card .says { white-space: normal; font-size: 12px; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .board-card.waiting .says { color: var(--waiting); }
 .board-card .sub { display: flex; gap: 8px; min-width: 0; color: var(--muted); font-size: 12px; }
 .board-card .repo, .board-card .account { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -325,7 +327,7 @@ body.whole-pane .work, body.whole-pane.sidebar-collapsed .work { grid-template-c
 .card .last-prompt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; word-break: normal; }
 .card .last-prompt strong { color: var(--text); }
 .card .sub.plain { word-break: normal; }
-.sub.warn, .ctx.warn { color: var(--waiting); } .sub.bad, .session .ctx.bad { color: var(--bad); }
+.sub.warn, .ctx.warn { color: var(--waiting); } .sub.bad, .session .ctx.bad, .board-card .ctx.bad { color: var(--bad); }
 .news { display: inline-block; width: 6px; height: 6px; margin-left: 6px; vertical-align: middle; border-radius: 50%; background: var(--accent); }
 .card .asks { color: var(--waiting); word-break: normal; }
 .desk { display: flex; flex-direction: column; gap: 10px; padding: 14px; }

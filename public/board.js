@@ -1,5 +1,5 @@
 import { deferWhilePressed, el } from './dom.js';
-import { ageLabel } from './keys.js';
+import { ageLabel, withKeys } from './keys.js';
 import { accountLabel, boardColumns, cardTitle, contextPercent, contextTone, lastActivityAt, repoName, shownState, stateLabel, tokenDetail } from './model.js';
 
 const STEPS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
@@ -24,12 +24,13 @@ export function createBoard(root, { onOpen }) {
   }
 
   function card(s) {
-    const { actions, accounts, tokens } = state;
+    const { actions, accounts, tokens, order } = state;
+    const position = order.indexOf(s.id);
     const percent = contextPercent(tokens[s.id]);
     const account = accountLabel(s, accounts);
     const says = s.parked ? `parked: ${s.parked.reason}` : s.state === 'waiting' ? s.asks && `asks: ${s.asks}` : stateLabel(s) !== shownState(s) && stateLabel(s);
     return el('button', { type: 'button', class: `board-card ${s.parked ? 'parked' : s.state}`, title: s.cwd, 'data-id': s.id, onclick: () => onOpen(s.id) },
-      el('span', { class: 'name' }, cardTitle(s, actions)),
+      el('span', { class: 'title' }, el('span', { class: 'name' }, cardTitle(s, actions)), position < 9 && el('span', { class: 'pos' }, withKeys(`Alt+${position + 1}`))),
       says && el('span', { class: 'says' }, says),
       el('span', { class: 'sub' },
         el('span', { class: 'repo' }, repoName(s)),

@@ -192,6 +192,9 @@ function applyTerminal(font) {
 // The pane has no size while its view is hidden, so the view is laid out invisibly for the moment of measuring.
 function terminalSize() {
   const pane = $('detail-view');
+  // A session has the list beside it, which the board hides.
+  const whole = document.body.classList.contains('whole-pane');
+  document.body.classList.remove('whole-pane');
   const was = [pane, $('term-host'), $('changes-view'), $('images-view')].map((node) => [node, node.hidden]);
   pane.style.visibility = 'hidden';
   pane.hidden = false;
@@ -201,6 +204,7 @@ function terminalSize() {
   const size = term.measure();
   for (const [node, hidden] of was) node.hidden = hidden;
   pane.style.visibility = '';
+  document.body.classList.toggle('whole-pane', whole);
   return size;
 }
 
@@ -547,6 +551,8 @@ $('open-inbox').onclick = showInbox;
 $('open-settings').onclick = toggleSettings;
 
 const ofAccount = () => filterByAccount(sessions, account, config.accounts);
+// The sessions in the order Alt+1 to 9 count in. The board shows all of them, whatever the list it hides is filtered by.
+const numbered = () => (view === 'board' ? listedSessions(sessions, 'all') : listedSessions(ofAccount(), kind)).all;
 
 // A filter whose button is gone, with its last session or with a change in Settings, would leave a list with no way out.
 function dropEmptyFilters() {
@@ -568,7 +574,7 @@ function renderAll() {
   usageMeter.show(usageAccount(shown.find((s) => s.id === viewingId()), config.accounts));
   images.update(view === 'session' ? session ?? null : null);
   desk.render(shown, config.actions);
-  board.update(view === 'board' ? { sessions: shown, actions: config.actions, accounts: config.accounts, tokens } : null);
+  board.update(view === 'board' ? { sessions: shown, actions: config.actions, accounts: config.accounts, tokens, order: numbered().map((s) => s.id) } : null);
   inbox.update({ snapshot: inboxSnapshot, autoReview: autoReviewStatus, actions: config.actions, sessions });
 }
 
@@ -643,6 +649,8 @@ const TOUR_VERSION = 4;
 const tourSeen = () => Number(localStorage.getItem(TOUR_KEY)) || 0;
 
 function showTour(onlyNew = false) {
+  // The board has no list to point at.
+  if (view === 'board') showView('inbox');
   const since = onlyNew ? tourSeen() : 0;
   localStorage.setItem(TOUR_KEY, String(TOUR_VERSION));
   const steps = [
@@ -742,7 +750,7 @@ function searchConversations(query) {
 
 function paletteItems() {
   const here = view === 'session' && sessions.some((s) => s.id === selectedId);
-  const listed = listedSessions(ofAccount(), kind).all;
+  const listed = numbered();
   return [
     ...(here ? [...tabsOf(selectedId).filter((t) => t.id !== tabOf(selectedId)).map((t) => ({ label: `Show ${t.id}`, run: () => showTab(t.id) })), ...detail.commands()].map((c) => ({ group: 'This session', ...c })) : []),
     ...[...listed, ...sessions.filter((s) => !listed.includes(s))].filter((s) => !here || s.id !== selectedId).map((s) => {
@@ -798,7 +806,7 @@ document.addEventListener('keydown', (ev) => {
     else if (shortcut.action === 'desktop') goToDesk(shortcut.index);
     else if (shortcut.action === 'palette') openPalette($('palette-dialog'), paletteItems(), { onSearch: searchConversations });
     else {
-      const target = listedSessions(ofAccount(), kind).all[shortcut.index];
+      const target = numbered()[shortcut.index];
       if (target) pick(target.id);
     }
   } else if (view === 'inbox' && !typing(ev.target) && inbox.key(ev)) {
