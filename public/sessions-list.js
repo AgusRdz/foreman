@@ -66,7 +66,8 @@ function headFor(key, onToggle, title = key) {
   const toggle = () => { onToggle(key); draw(); };
   const parts = { dot: el('span', { class: 'dot' }), label: el('span'), news: el('span', { class: 'news', title: 'Something new since you last looked' }), count: el('span', { class: 'count' }) };
   const node = el('button', {
-    type: 'button', class: 'group-head', title,
+    // The key keeps two desktops of the same name apart when the list is patched.
+    type: 'button', class: 'group-head', title, 'data-key': key,
     onpointerdown: (ev) => { if (ev.button === 0) toggle(); },
     onclick: (ev) => { if (ev.detail === 0) toggle(); },
   }, icon('chevron', 16), parts.dot, el('span', { class: 'name' }, parts.label, parts.news), parts.count);
