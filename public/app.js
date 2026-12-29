@@ -678,9 +678,19 @@ function deskCommands() {
     ...(here && desk.canMove(-1) ? [['Move this session back on the desktop', () => desk.move(-1)]] : []),
     ...(here && desk.canMove(1) ? [['Move this session forward on the desktop', () => desk.move(1)]] : []),
     ...(here && desk.isLarge !== null ? [[desk.isLarge ? 'Make this session as large as the others on the desktop' : 'Make this session large on the desktop', () => desk.resize(), 'Alt+Z']] : []),
+    ...(here && desk.focused ? [['Open this session on its own', openTile, 'Alt+Shift+Z']] : []),
     ...(here ? [['Rename this desktop', () => desk.rename()]] : []),
     ...(here && desk.list().length > 1 ? [['Close this desktop', () => desk.close(here.id)]] : []),
   ];
+}
+
+// The session in focus on the desktop opens on its own, and one on its own goes back to its tile.
+function openTile() {
+  if (view === 'desk') return desk.focused && select(desk.focused);
+  const id = selectedId;
+  desk.switchTo(desk.deskOf(id));
+  showDesk();
+  desk.focus(id);
 }
 
 function goToDesk(index) {
@@ -740,13 +750,19 @@ function paletteItems() {
 
 const typing = (node) => ['INPUT', 'TEXTAREA', 'SELECT'].includes(node.tagName);
 
+// Only a desktop has tiles, and only a session on one has a tile to go back to: anywhere else their keys are the
+// terminal's. A name being typed keeps the keyboard too.
+function takesTileKey(action, target) {
+  const goesBack = action === 'open-tile' && view === 'session' && desk.deskOf(selectedId) !== null;
+  return (view === 'desk' || goesBack) && (!typing(target) || Boolean(target.closest('.tile, #term-host')));
+}
+
 // Captured before the terminal sees the key, so Alt+digit never reaches claude as an escape sequence.
 document.addEventListener('keydown', (ev) => {
   if (document.querySelector('dialog[open]')) return;
   const shortcut = shortcutOf(ev);
   const step = shortcut?.back ? -1 : 1;
-  // Only a desktop has tiles: anywhere else their keys are the terminal's. A name being typed keeps the keyboard too.
-  if (shortcut && (!shortcut.action.endsWith('-tile') || (view === 'desk' && (!typing(ev.target) || ev.target.closest('.tile'))))) {
+  if (shortcut && (!shortcut.action.endsWith('-tile') || takesTileKey(shortcut.action, ev.target))) {
     ev.preventDefault();
     ev.stopPropagation();
     if (shortcut.action === 'sidebar') $('sidebar-toggle').click();
@@ -757,6 +773,7 @@ document.addEventListener('keydown', (ev) => {
     else if (shortcut.action === 'desk') cycleDesks(ev.repeat, step);
     else if (shortcut.action === 'next-tile') { if (!ev.repeat) desk.next(step); }
     else if (shortcut.action === 'large-tile') { if (!ev.repeat && desk.isLarge !== null) desk.resize(); }
+    else if (shortcut.action === 'open-tile') { if (!ev.repeat) openTile(); }
     else if (shortcut.action === 'desktop') goToDesk(shortcut.index);
     else if (shortcut.action === 'palette') openPalette($('palette-dialog'), paletteItems(), { onSearch: searchConversations });
     else {

@@ -77,6 +77,22 @@ test('Alt+Z is the key that types z, on the keyboards where it is in another pla
   assert.deepEqual([alt('KeyN', 'z'), alt('KeyG', 'g')], ['new', 'next-tile'], 'another shortcut keeps its place, as on the Turkish F keyboard');
 });
 
+test('Alt+Shift+Z opens the session in focus on its own, by the key that types z', () => {
+  const shift = (code, letter, mods) => shortcutOf(key(code, { altKey: true, shiftKey: true, key: letter, ...mods }));
+  const open = { action: 'open-tile' };
+  assert.deepEqual([shift('KeyZ', 'Z'), shift('KeyZ', '\u042f'), shift('KeyY', 'Z'), shift('KeyW', 'Z')], [open, open, open, open]);
+  assert.deepEqual([shift('KeyZ', 'Y'), shift('KeyN', 'Z')], [null, null], 'the key that types another letter, and one with a shortcut of its own');
+  assert.deepEqual(shift('KeyG', 'Z'), { action: 'next-tile', back: true });
+  assert.deepEqual([shift('KeyZ', 'Z', { ctrlKey: true }), shift('KeyZ', 'Z', { metaKey: true })], [null, null]);
+  setShortcutStyle(true);
+  try {
+    assert.deepEqual(shift('KeyZ', 'Z', { ctrlKey: true }), open);
+    assert.equal(shift('KeyZ', 'Z'), null, 'Option+Shift types');
+  } finally {
+    setShortcutStyle(false);
+  }
+});
+
 test('a shortcut needs Alt alone: without it, or with Ctrl, Shift or Meta, the key belongs to the page or the session', () => {
   assert.equal(shortcutOf(key('KeyS')), null);
   assert.equal(shortcutOf(key('KeyS', { altKey: true, ctrlKey: true })), null);
