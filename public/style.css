@@ -207,6 +207,14 @@ body.sidebar-collapsed .work { grid-template-columns: 56px minmax(0, 1fr); }
 .pane { min-width: 0; min-height: 0; position: relative; display: flex; flex-direction: column; }
 .pane > * { flex: 1; min-height: 0; }
 
+/* ---- focus ---- */
+.focus-bar { display: none; }
+body.focus .top, body.focus .sessions { display: none; }
+body.focus .focus-bar { flex: none; display: flex; align-items: center; gap: 10px; padding: 3px 14px 0; }
+body.focus .focus-bar .pill { padding-block: 1px; }
+body.focus .work, body.focus.sidebar-collapsed .work { grid-template-columns: minmax(0, 1fr); }
+body.focus .detail, body.focus .desk { padding-top: 6px; }
+
 /* ---- session list ---- */
 .sessions { border-right: 1px solid var(--line); padding: 14px; overflow-y: auto; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -357,7 +365,8 @@ body.whole-pane .work, body.whole-pane.sidebar-collapsed .work { grid-template-c
 /* A terminal takes its new size a moment after its tile, and must not stretch the page until then. */
 .tile-host { flex: 1; min-height: 0; position: relative; overflow: hidden; margin: 6px; background: var(--term-bg); border-radius: 6px; }
 .tile-term { position: absolute; inset: 4px; }
-#term-host { flex: 1; min-height: 0; position: relative; padding: 6px; background: var(--term-bg); border: 1px solid var(--line); border-radius: 10px; }
+/* xterm leaves its hidden text box where the cursor was in a taller terminal, which must not stretch the page. */
+#term-host { flex: 1; min-height: 0; position: relative; overflow: hidden; padding: 6px; background: var(--term-bg); border: 1px solid var(--line); border-radius: 10px; }
 #terminal { position: absolute; inset: 6px; }
 
 #detail-tabs { flex: none; }

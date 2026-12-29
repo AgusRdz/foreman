@@ -93,10 +93,22 @@ test('Alt+Shift+Z opens the session in focus on its own, by the key that types z
   }
 });
 
+test('Alt+Shift+S is focus, and with the shortcuts on Control+Option it takes Control too', () => {
+  const press = (mods) => shortcutOf(key('KeyS', { altKey: true, shiftKey: true, key: 'S', ...mods }));
+  assert.deepEqual([press(), press({ ctrlKey: true }), press({ metaKey: true })], [{ action: 'focus' }, null, null]);
+  setShortcutStyle(true);
+  try {
+    assert.deepEqual([press({ ctrlKey: true }), press()], [{ action: 'focus' }, null]);
+    assert.equal(withKeys('Focus (Alt+Shift+S)'), 'Focus (\u2303\u2325\u21e7S)');
+  } finally {
+    setShortcutStyle(false);
+  }
+});
+
 test('a shortcut needs Alt alone: without it, or with Ctrl, Shift or Meta, the key belongs to the page or the session', () => {
   assert.equal(shortcutOf(key('KeyS')), null);
   assert.equal(shortcutOf(key('KeyS', { altKey: true, ctrlKey: true })), null);
-  assert.equal(shortcutOf(key('KeyS', { altKey: true, shiftKey: true })), null);
+  assert.equal(shortcutOf(key('KeyI', { altKey: true, shiftKey: true })), null);
   assert.equal(shortcutOf(key('KeyS', { altKey: true, metaKey: true })), null);
   assert.equal(shortcutOf({ ...key('KeyS', { altKey: true }), type: 'keyup' }), null);
 });
