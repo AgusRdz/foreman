@@ -74,7 +74,7 @@ test('Alt+Z is the key that types z, on the keyboards where it is in another pla
   assert.deepEqual([alt('KeyZ', 'z'), alt('KeyZ', '\u03a9'), alt('KeyZ', '\u044f')], ['large-tile', 'large-tile', 'large-tile'], 'by its place when Option or the alphabet changes the letter');
   assert.deepEqual([alt('KeyY', 'z'), alt('KeyZ', 'y')], ['large-tile', null], 'German');
   assert.deepEqual([alt('KeyW', 'z'), alt('KeyZ', 'w')], ['large-tile', null], 'French');
-  assert.equal(alt('KeyG', 'g'), 'next-tile');
+  assert.deepEqual([alt('KeyN', 'z'), alt('KeyG', 'g')], ['new', 'next-tile'], 'another shortcut keeps its place, as on the Turkish F keyboard');
 });
 
 test('a shortcut needs Alt alone: without it, or with Ctrl, Shift or Meta, the key belongs to the page or the session', () => {

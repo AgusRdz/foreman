@@ -20,8 +20,12 @@ export function ageLabel(iso, now = Date.now()) {
 
 const ALT_ACTIONS = { KeyS: 'sidebar', KeyI: 'inbox', KeyM: 'desk', Comma: 'settings', KeyN: 'new', KeyJ: 'next-waiting', KeyK: 'palette', KeyG: 'next-tile', KeyZ: 'large-tile' };
 // Keys are told by their place, since Option changes what they type, but Z trades places with others on German and French
-// keyboards: where the letter does come through, it says which one it is.
-const altActionOf = ({ code, key }) => ALT_ACTIONS[/^z$/i.test(key) ? 'KeyZ' : code === 'KeyZ' && /^[a-y]$/i.test(key) ? null : code];
+// keyboards: where the letter does come through, it says which one it is. It never takes the place of another shortcut.
+function altActionOf({ code, key }) {
+  if (code !== 'KeyZ' && ALT_ACTIONS[code]) return ALT_ACTIONS[code];
+  const typesZ = /^[a-z]$/i.test(key) ? /z/i.test(key) : code === 'KeyZ';
+  return typesZ ? ALT_ACTIONS.KeyZ : null;
+}
 // The ones that go on to the next of several, and back with Shift.
 const CYCLES = new Set(['KeyM', 'KeyG']);
 const DIGIT = /^Digit([1-9])$/;

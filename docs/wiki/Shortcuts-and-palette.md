@@ -17,6 +17,8 @@
 | `F2` | on a card in the sidebar or a desktop's tab, rename it |
 | `Shift+Enter` | in the terminal, a line break instead of sending the prompt |
 
+On Windows, `Alt+Z` also opens NVIDIA's overlay where that is on; its settings can change the key.
+
 In a browser tab some `Alt` shortcuts can meet the browser's own. In [the app](The-app.md)'s own window they do not.
 
 The [Inbox](Inbox.md#keys) and the [Changes tab](Sessions.md#the-changes-tab) have keys of their own.
