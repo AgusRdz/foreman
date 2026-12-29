@@ -16,7 +16,7 @@ holds four sessions by default; Settings, Sessions sets it from 1 to 16.
   session back** and **forward on the desktop** for the tile in focus.
 - The arrows on a tile make it large: it takes the left side, twice as wide as each of the others, which stack beside
   it. Drag another onto it, or press them there, to make that one large instead. Press them again and it goes back to
-  its place, as large as the rest. The palette has both for the tile in focus, and each desktop can have one large tile.
+  its place, as large as the rest. `Alt+Z` does both for the tile in focus, and each desktop can have one large tile.
 - Only the tile you clicked takes the keyboard, and it has an accent border. A tile waiting for you has an amber one.
 - `Alt+G` takes the keyboard to the next tile, in the order they are on screen, and from the last to the first.
   `Alt+Shift+G` goes back.

@@ -18,7 +18,10 @@ export function ageLabel(iso, now = Date.now()) {
   return `${Math.floor(s / 86400)}d`;
 }
 
-const ALT_ACTIONS = { KeyS: 'sidebar', KeyI: 'inbox', KeyM: 'desk', Comma: 'settings', KeyN: 'new', KeyJ: 'next-waiting', KeyK: 'palette', KeyG: 'next-tile' };
+const ALT_ACTIONS = { KeyS: 'sidebar', KeyI: 'inbox', KeyM: 'desk', Comma: 'settings', KeyN: 'new', KeyJ: 'next-waiting', KeyK: 'palette', KeyG: 'next-tile', KeyZ: 'large-tile' };
+// Keys are told by their place, since Option changes what they type, but Z trades places with others on German and French
+// keyboards: where the letter does come through, it says which one it is.
+const altActionOf = ({ code, key }) => ALT_ACTIONS[/^z$/i.test(key) ? 'KeyZ' : code === 'KeyZ' && /^[a-y]$/i.test(key) ? null : code];
 // The ones that go on to the next of several, and back with Shift.
 const CYCLES = new Set(['KeyM', 'KeyG']);
 const DIGIT = /^Digit([1-9])$/;
@@ -46,7 +49,8 @@ export function shortcutOf(ev) {
   }
   if (ev.type !== 'keydown' || !ev.altKey || ev.ctrlKey || ev.metaKey) return null;
   if (ev.shiftKey) return backOf(ev);
-  if (ALT_ACTIONS[ev.code]) return { action: ALT_ACTIONS[ev.code] };
+  const action = altActionOf(ev);
+  if (action) return { action };
   const digit = DIGIT.exec(ev.code);
   return digit ? { action: 'session', index: Number(digit[1]) - 1 } : null;
 }
@@ -58,6 +62,7 @@ function controlOptionShortcut(ev) {
   if (ev.type !== 'keydown' || !ev.ctrlKey || !ev.altKey || ev.metaKey) return null;
   const digit = DIGIT.exec(ev.code);
   if (ev.shiftKey) return digit ? { action: 'desktop', index: Number(digit[1]) - 1 } : backOf(ev);
-  if (ALT_ACTIONS[ev.code]) return { action: ALT_ACTIONS[ev.code] };
+  const action = altActionOf(ev);
+  if (action) return { action };
   return digit ? { action: 'session', index: Number(digit[1]) - 1 } : null;
 }

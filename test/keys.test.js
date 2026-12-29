@@ -52,7 +52,7 @@ test('the age of a session reads as seconds, minutes, hours or days', async () =
   assert.equal(ageLabel(undefined, now), '');
 });
 
-test('Alt plus S, I, M, comma, N, J, K and G are the sidebar, inbox, desktop, settings, new-session, next-waiting, palette and next-tile shortcuts, and Alt+1 to 9 pick a session', () => {
+test('Alt plus S, I, M, comma, N, J, K, G and Z are the sidebar, inbox, desktop, settings, new-session, next-waiting, palette, next-tile and large-tile shortcuts, and Alt+1 to 9 pick a session', () => {
   const alt = (code) => shortcutOf(key(code, { altKey: true }));
   assert.deepEqual(alt('KeyS'), { action: 'sidebar' });
   assert.deepEqual(alt('KeyI'), { action: 'inbox' });
@@ -62,10 +62,19 @@ test('Alt plus S, I, M, comma, N, J, K and G are the sidebar, inbox, desktop, se
   assert.deepEqual(alt('KeyK'), { action: 'palette' });
   assert.deepEqual(alt('KeyJ'), { action: 'next-waiting' });
   assert.deepEqual(alt('KeyG'), { action: 'next-tile' });
+  assert.deepEqual(alt('KeyZ'), { action: 'large-tile' });
   assert.deepEqual(alt('Digit1'), { action: 'session', index: 0 });
   assert.deepEqual(alt('Digit9'), { action: 'session', index: 8 });
   assert.equal(alt('Digit0'), null);
   assert.equal(alt('KeyX'), null);
+});
+
+test('Alt+Z is the key that types z, on the keyboards where it is in another place too', () => {
+  const alt = (code, letter) => shortcutOf(key(code, { altKey: true, key: letter }))?.action ?? null;
+  assert.deepEqual([alt('KeyZ', 'z'), alt('KeyZ', '\u03a9'), alt('KeyZ', '\u044f')], ['large-tile', 'large-tile', 'large-tile'], 'by its place when Option or the alphabet changes the letter');
+  assert.deepEqual([alt('KeyY', 'z'), alt('KeyZ', 'y')], ['large-tile', null], 'German');
+  assert.deepEqual([alt('KeyW', 'z'), alt('KeyZ', 'w')], ['large-tile', null], 'French');
+  assert.equal(alt('KeyG', 'g'), 'next-tile');
 });
 
 test('a shortcut needs Alt alone: without it, or with Ctrl, Shift or Meta, the key belongs to the page or the session', () => {

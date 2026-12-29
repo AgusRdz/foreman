@@ -9,6 +9,7 @@
 | `Alt+I` / `Alt+,` | Inbox / Settings; `Alt+,` again goes back to where you were |
 | `Alt+M` / `Alt+Shift+M` | the desktop; on one, the next desktop / the one before |
 | `Alt+G` / `Alt+Shift+G` | on a desktop, the next session of it / the one before |
+| `Alt+Z` | on a desktop, make the session in focus large, or as large as the others again |
 | `Ctrl+Alt+1` to `Ctrl+Alt+9` | go to the desktop in that position (not with AltGr) |
 | `Alt+N` | New session |
 | `Alt+K` | the command palette |

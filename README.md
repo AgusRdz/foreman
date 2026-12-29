@@ -132,6 +132,7 @@ downloaded with a browser makes the system ask first. See
 | `Alt+N` / `Alt+K` | New session / the command palette |
 | `Alt+M` / `Ctrl+Alt+1` … `9` | the desktop, and then the next one / a desktop by its place |
 | `Alt+G` | on a desktop, the next session of it; `Alt+Shift+G` and `Alt+Shift+M` go back |
+| `Alt+Z` | on a desktop, make the session in focus large, or as large as the others again |
 | `Alt+I` / `Alt+,` | Inbox / Settings |
 
 ```sh

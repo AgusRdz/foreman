@@ -348,7 +348,7 @@ export function createDesk(root, { send, onOpen, onFocus, onError, onConfirm, li
       tile.node.classList.toggle('large', id === large);
       tile.sizer.hidden = on.length < 2;
       tile.sizer.setAttribute('aria-pressed', String(id === large));
-      tile.sizer.title = id === large ? 'Make it as large as the others' : 'Make it large, with the others beside it';
+      tile.sizer.title = withKeys(`${id === large ? 'Make it as large as the others' : 'Make it large, with the others beside it'} (Alt+Z)`);
       tile.dot.className = `dot ${shownState(s)}`;
       tile.name.textContent = cardTitle(s, actions);
       tile.name.title = s.actualCwd ?? s.cwd;
