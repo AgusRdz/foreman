@@ -151,12 +151,12 @@ export function createDesk(root, { send, onOpen, onFocus, onError, onConfirm, on
     const name = el('span', { class: 'name' });
     const info = el('span', { class: 'muted state' });
     const sizer = el('button', { type: 'button', class: 'btn ghost sm icon', 'aria-label': 'Large', onclick: () => resize(id) }, icon('maximize', 13));
+    const opener = el('button', { type: 'button', class: 'btn ghost sm', onclick: () => onOpen(id) }, 'Open');
     const head = el('div', {
       class: 'tile-head', draggable: true,
       ondragstart: (ev) => { dragged = id; ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData(TILE_TYPE, id); node.classList.add('dragged'); },
       ondragend: () => { dragged = null; node.classList.remove('dragged'); aim(null); },
-    }, dot, name, info, sizer,
-      el('button', { type: 'button', class: 'btn ghost sm', title: 'Open this session on its own', onclick: () => onOpen(id) }, 'Open'),
+    }, dot, name, info, sizer, opener,
       el('button', { type: 'button', class: 'btn ghost sm', title: 'Take it off the desktop', 'aria-label': 'Remove from desktop', onclick: () => remove(id) }, '×'));
     const body = el('div', { class: 'tile-term' });
     const node = el('div', {
@@ -168,7 +168,7 @@ export function createDesk(root, { send, onOpen, onFocus, onError, onConfirm, on
         swap(dragged, id);
       },
     }, head, el('div', { class: 'tile-host' }, body));
-    const tile = { id, node, dot, name, info, sizer, body, term: null };
+    const tile = { id, node, dot, name, info, sizer, opener, body, term: null };
     tiles.set(id, tile);
     return tile;
   }
@@ -358,6 +358,7 @@ export function createDesk(root, { send, onOpen, onFocus, onError, onConfirm, on
       tile.sizer.hidden = on.length < 2;
       tile.sizer.setAttribute('aria-pressed', String(id === large));
       tile.sizer.title = withKeys(`${id === large ? 'Make it as large as the others' : 'Make it large, with the others beside it'} (Alt+Z)`);
+      tile.opener.title = withKeys('Open this session on its own (Alt+Shift+Z)');
       tile.dot.className = `dot ${shownState(s)}`;
       tile.name.textContent = cardTitle(s, actions);
       tile.name.title = s.actualCwd ?? s.cwd;

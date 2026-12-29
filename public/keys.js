@@ -43,7 +43,7 @@ export const withKeys = (text) => (controlOption && typeof text === 'string'
   ? text.replace(/Ctrl\+Alt\+(\S)/g, '\u2303\u2325\u21e7$1').replace(/Alt\+Shift\+(\S)/g, '\u2303\u2325\u21e7$1').replace(/Alt\+(\S)/g, '\u2303\u2325$1')
   : text);
 
-// Alt alone, with Shift to go back, or Ctrl+Alt with a digit for a desktop: every other modifier mix is left to the page or the terminal. AltGr
+// Alt alone, with Shift to go back or to open a tile, or Ctrl+Alt with a digit for a desktop: every other modifier mix is left to the page or the terminal. AltGr
 // reaches the page as Ctrl+Alt on Windows and types @ or # on many layouts, so it is left to the terminal too.
 export function shortcutOf(ev) {
   if (controlOption) return controlOptionShortcut(ev);
@@ -52,20 +52,24 @@ export function shortcutOf(ev) {
     return digit ? { action: 'desktop', index: Number(digit[1]) - 1 } : null;
   }
   if (ev.type !== 'keydown' || !ev.altKey || ev.ctrlKey || ev.metaKey) return null;
-  if (ev.shiftKey) return backOf(ev);
+  if (ev.shiftKey) return shiftActionOf(ev);
   const action = altActionOf(ev);
   if (action) return { action };
   const digit = DIGIT.exec(ev.code);
   return digit ? { action: 'session', index: Number(digit[1]) - 1 } : null;
 }
 
-const backOf = (ev) => (CYCLES.has(ev.code) ? { action: ALT_ACTIONS[ev.code], back: true } : null);
+function shiftActionOf(ev) {
+  if (CYCLES.has(ev.code)) return { action: ALT_ACTIONS[ev.code], back: true };
+  return altActionOf(ev) === 'large-tile' ? { action: 'open-tile' } : null;
+}
 
-// Control+Option for what Alt does, Control+Option+Shift with a digit for a desktop or to go back; Option alone types.
+// Control+Option for what Alt does, Control+Option+Shift with a digit for a desktop, to go back or to open a tile; Option
+// alone types.
 function controlOptionShortcut(ev) {
   if (ev.type !== 'keydown' || !ev.ctrlKey || !ev.altKey || ev.metaKey) return null;
   const digit = DIGIT.exec(ev.code);
-  if (ev.shiftKey) return digit ? { action: 'desktop', index: Number(digit[1]) - 1 } : backOf(ev);
+  if (ev.shiftKey) return digit ? { action: 'desktop', index: Number(digit[1]) - 1 } : shiftActionOf(ev);
   const action = altActionOf(ev);
   if (action) return { action };
   return digit ? { action: 'session', index: Number(digit[1]) - 1 } : null;

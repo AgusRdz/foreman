@@ -23,7 +23,9 @@ holds four sessions by default; Settings, Sessions sets it from 1 to 16.
 - `Alt+G` takes the keyboard to the next tile, in the order they are on screen, and from the last to the first.
   `Alt+Shift+G` goes back.
 - On the desktop, `Alt+1` to `Alt+9`, `Alt+J` and a click on a card focus the session's tile when it has one, and open the
-  session on its own otherwise. **Open** on a tile does that too.
+  session on its own otherwise.
+- **Open** on a tile, or `Alt+Shift+Z` for the one in focus, opens the session on its own. `Alt+Shift+Z` there goes back
+  to its tile, on the current desktop first when it is on several.
 - A session shows in one place at a time, and its terminal takes the size of where it is: it narrows in a tile and widens
   again on its own.
 - Sessions started outside foreman cannot go on a desktop.

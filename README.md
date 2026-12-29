@@ -133,6 +133,7 @@ downloaded with a browser makes the system ask first. See
 | `Alt+M` / `Ctrl+Alt+1` … `9` | the desktop, and then the next one / a desktop by its place |
 | `Alt+G` | on a desktop, the next session of it; `Alt+Shift+G` and `Alt+Shift+M` go back |
 | `Alt+Z` | on a desktop, make the session in focus large, or as large as the others again |
+| `Alt+Shift+Z` | on a desktop, open the session in focus on its own; there, go back to its tile |
 | `Alt+I` / `Alt+,` | Inbox / Settings |
 
 ```sh
