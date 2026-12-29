@@ -9,12 +9,15 @@
 | `Alt+I` / `Alt+,` | Inbox / Settings; `Alt+,` again goes back to where you were |
 | `Alt+M` / `Alt+Shift+M` | the desktop; on one, the next desktop / the one before |
 | `Alt+G` / `Alt+Shift+G` | on a desktop, the next session of it / the one before |
+| `Alt+Z` | on a desktop, make the session in focus large, or as large as the others again |
 | `Ctrl+Alt+1` to `Ctrl+Alt+9` | go to the desktop in that position (not with AltGr) |
 | `Alt+N` | New session |
 | `Alt+K` | the command palette |
 | `Alt+S` | collapse or expand the sidebar |
 | `F2` | on a card in the sidebar or a desktop's tab, rename it |
 | `Shift+Enter` | in the terminal, a line break instead of sending the prompt |
+
+On Windows, `Alt+Z` also opens NVIDIA's overlay where that is on; its settings can change the key.
 
 In a browser tab some `Alt` shortcuts can meet the browser's own. In [the app](The-app.md)'s own window they do not.
 
