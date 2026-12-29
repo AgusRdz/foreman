@@ -15,6 +15,8 @@
    [Claude account](#another-claude-account) when Settings has any. They start from those of
    the [action](Actions.md#options), or from Claude Code's defaults, and choosing another action starts them again.
 
+From a [desktop](Desktops.md), the session goes on that desktop.
+
 The box under it shows the command that will start. The star on a repository adds it to **Favorites**, the tab the dialog
 then opens on. In the filter box, up and down move, `Enter` chooses, and left and right switch tabs while it is empty.
 

@@ -9,6 +9,8 @@ export const DESK_CEILING = 16;
 export const DESKS_MAX = 9;
 const DESKS_KEY = 'foreman.desks';
 const NAME_MAX = 40;
+// How long a session just started may take to be listed.
+const LISTED_WITHIN_MS = 5000;
 // Of its own, so what is dragged is taken for text by no terminal or box.
 const TILE_TYPE = 'application/x-foreman-tile';
 
@@ -104,6 +106,9 @@ export function createDesk(root, { send, onOpen, onFocus, onError, onConfirm, li
   let font = null;
   let editing = null;
   let dragged = null;
+  // The session to give the keyboard to once its tile is drawn, and those put here before the list had them.
+  let arriving = null;
+  const unlisted = new Set();
   let last = { sessions: [], actions: [] };
   const tiles = new Map();
   const tabs = new Map();
@@ -364,6 +369,10 @@ export function createDesk(root, { send, onOpen, onFocus, onError, onConfirm, li
       open(tile);
       attach(tile);
     }
+    if (!tiles.has(arriving)) return;
+    const { term } = tiles.get(arriving);
+    arriving = null;
+    term.focus();
   }
 
   return {
@@ -382,6 +391,22 @@ export function createDesk(root, { send, onOpen, onFocus, onError, onConfirm, li
       if (desk.ids.length >= limit()) return false;
       desk.ids = [...desk.ids, id];
       save();
+      draw();
+      return true;
+    },
+    // A session just started or resumed, on a desktop with the keyboard in it; false when it is full. One resumed
+    // in a tile still open runs in a new terminal, so the tile attaches again.
+    bring(id, deskId) {
+      const tile = tiles.get(id);
+      if (!this.add(id, deskId)) return false;
+      if (!last.sessions.some((s) => s.id === id)) {
+        unlisted.add(id);
+        // One that ended and was removed before this page heard of it is never listed, and leaves its place.
+        setTimeout(() => { if (unlisted.delete(id)) this.keepOnly(last.sessions); }, LISTED_WITHIN_MS);
+      }
+      switchTo(deskId);
+      if (shown && tile && tiles.get(id) === tile) attach(tile);
+      arriving = id;
       draw();
       return true;
     },
@@ -404,7 +429,8 @@ export function createDesk(root, { send, onOpen, onFocus, onError, onConfirm, li
     rename: () => { if (shown) startRename(state.current); },
     // Sessions that were dismissed leave every desktop, and a desktop they leave empty closes.
     keepOnly(sessions) {
-      const known = new Set(sessions.map((s) => s.id));
+      for (const { id } of sessions) unlisted.delete(id);
+      const known = new Set([...sessions.map((s) => s.id), ...unlisted]);
       if (!state.desks.some((d) => d.ids.some((id) => !known.has(id)))) return;
       state.desks = withoutEmptied(state.desks, known);
       if (!state.desks.some((d) => d.id === state.current)) {
@@ -423,6 +449,7 @@ export function createDesk(root, { send, onOpen, onFocus, onError, onConfirm, li
     },
     hide() {
       shown = false;
+      arriving = null;
       for (const id of tiles.keys()) send({ type: 'detach', id });
     },
     receive(msg) {

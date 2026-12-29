@@ -18,6 +18,8 @@ holds four sessions by default; Settings, Sessions sets it from 1 to 16.
   it. Drag another onto it, or press them there, to make that one large instead. Press them again and it goes back to
   its place, as large as the rest. The palette has both for the tile in focus, and each desktop can have one large tile.
 - Only the tile you clicked takes the keyboard, and it has an accent border. A tile waiting for you has an amber one.
+- A session started with New session (`Alt+N`), or resumed from it, while a desktop is on screen goes on that desktop,
+  with the keyboard in it. When the desktop is full it opens on its own, and a notice says so.
 - `Alt+G` takes the keyboard to the next tile, in the order they are on screen, and from the last to the first.
   `Alt+Shift+G` goes back.
 - On the desktop, `Alt+1` to `Alt+9`, `Alt+J` and a click on a card focus the session's tile when it has one, and open the
