@@ -30,6 +30,7 @@ foreman runs on your machine only, on `127.0.0.1`, under your own `claude`, `gh`
   icon, `Alt+J` to jump to the next one waiting, and **done** on a session that finished while you looked elsewhere.
   foreman can also tell you when little of your Claude usage is left.
 - **A board.** Every session as a card in a column: waiting for you, working, done or idle.
+- **Each repository in one place.** Its sessions, your pull requests, its branches and its worktrees, together.
 - **Desktops.** Up to 16 sessions side by side, each in its own terminal, on up to nine desktops. Drag a
   tile onto another to swap them, or make one large with the others beside it.
 - **Find what was said.** `Alt+K` finds any session or command, and searches your prompts and Claude's answers in every

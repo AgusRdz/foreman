@@ -15,9 +15,11 @@ export function busyButtons(err, { onShow, onWorktree }) {
 const baseName = (path) => path.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || path;
 
 // The dialog is built fresh on each open: its state is one choice of place, action, number, name and options.
-export function openNewSession(dialog, { repos, roots, actions, accounts = [], sessions = [], action = null, onLaunch, onStarted, onFavorite, onShow, onResume }) {
+export function openNewSession(dialog, { repos, roots, actions, accounts = [], sessions = [], action = null, path = '', onLaunch, onStarted, onFavorite, onShow, onResume }) {
   const usable = keyOnlyActions(actions);
-  const choice = { tab: repos.some((r) => r.favorite) ? 'favorites' : 'all', query: '', path: '', action, key: '', name: '', worktree: false, options: launchOptions(action) };
+  // With a repository already picked, the tab is one that lists it.
+  const starred = repos.some((r) => r.favorite && (!path || r.path === path));
+  const choice = { tab: starred ? 'favorites' : 'all', query: '', path, action, key: '', name: '', worktree: false, options: launchOptions(action) };
   const placesOf = {
     favorites: () => repos.filter((r) => r.favorite),
     all: () => repos,
@@ -248,6 +250,7 @@ export function openNewSession(dialog, { repos, roots, actions, accounts = [], s
     el('footer', {}, el('button', { type: 'button', class: 'btn', onclick: () => dialog.close() }, 'Cancel'), launch)));
   drawTabs(); drawPlaces(); drawActions(); drawOptions(); syncState();
   dialog.showModal();
-  if (choice.action?.cwd) focusNext();
+  list.querySelector('.chosen')?.scrollIntoView({ block: 'nearest' });
+  if (choice.action?.cwd || choice.path) focusNext();
   else filter.focus();
 }

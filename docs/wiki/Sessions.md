@@ -65,7 +65,23 @@ column by itself. Press one to open its session; the arrow keys go from card to 
 
 It shows the sessions of every kind and account, each with its `Alt` number. Ended ones stay in the list of any other view.
 
-foreman opens on the board or on the [Inbox](Inbox.md), the one you opened last.
+foreman opens on the board, the [repositories](#repositories) or the [Inbox](Inbox.md), the one you opened last.
+
+## Repositories
+
+The book button in the header, or **Open the repositories** in the palette, puts what belongs to one repository
+together, over the whole window: its sessions, your pull requests and issues in it, its ten latest branches and its
+worktrees. **New session** on one opens the dialog with it already picked.
+
+- It lists the repositories with a session, live or ended, those with a [favorite](Launching-sessions.md) star, and
+  those with something of yours in the Inbox. The ones with a live session go first.
+- A session or a clone in a worktree goes under its main checkout.
+- A branch says when it is checked out or in a worktree, how many commits it has to push or is behind, when it is only
+  on this computer, and when its remote branch is gone.
+- Pull requests and issues come from the Inbox, so they need GitHub or GitLab on in Settings, Integrations.
+
+foreman only reads the repositories, and never fetches: the counts are those of your last fetch. It reads them when you
+open the view, when a session finishes a turn, and with the refresh button.
 
 ## A session open
 
