@@ -5,6 +5,7 @@
 | Problem | What to do |
 | - | - |
 | The header says the hooks are missing, or a session never leaves "starting", or shows no context meter | The hooks are missing or run another copy of foreman: **Install hooks** in Settings, Integrations, Health, or `foreman install-hooks`, then start a new session. |
+| Claude Code says a foreman hook timed out after 5s | The computer was too busy to start the hook in time, and that event was lost. Hooks now have 15 seconds: run `foreman install-hooks` once to give them to hooks installed before, then start a new session. |
 | Port already in use | Another program holds it. Set `FOREMAN_PORT`, or `port` in `config.json`. A second `foreman start` while foreman runs says so and ends without error. |
 | The app says foreman is not running | `foreman start`. With autostart it starts at the next logon. |
 | No notification appears | Allow notifications for foreman (**Allow notifications** in the header). On macOS, allow foreman in System Settings, Notifications (or Script Editor, without the Command Line Tools), and check that no Focus mode is on. |
