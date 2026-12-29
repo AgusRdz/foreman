@@ -172,6 +172,24 @@ export function nextWaiting(sessions, selectedId) {
 // The server stamps a time only on some transitions, so the latest of those stands in for "last activity".
 export const lastActivityAt = (s) => [s.createdAt, s.lastAnsweredAt, s.waitingSince, s.stopped?.at, s.endedAt].filter(Boolean).sort().at(-1);
 
+// The columns of the board. One that waits longest goes first, and in the others the one that did something last. Parked
+// ones ask for nothing, so they are idle whatever they wait for, after the rest.
+const BOARD = [
+  { id: 'waiting', label: 'Waiting for you', empty: 'Nothing waits for you.' }, { id: 'working', label: 'Working', empty: 'Nothing is working.' },
+  { id: 'done', label: 'Done', empty: 'Nothing new is done.' }, { id: 'idle', label: 'Idle', empty: 'Nothing is idle.' },
+];
+export function boardColumns(sessions) {
+  const columnOf = (s) => (s.parked ? 'idle' : s.state === 'starting' ? 'working' : shownState(s));
+  const latest = (a, b) => lastActivityAt(b).localeCompare(lastActivityAt(a));
+  const longest = (a, b) => (a.waitingSince ?? '').localeCompare(b.waitingSince ?? '');
+  const live = sessions.filter(isLive);
+  return BOARD.map((column) => ({
+    ...column,
+    sessions: live.filter((s) => columnOf(s) === column.id)
+      .sort((a, b) => Boolean(a.parked) - Boolean(b.parked) || (column.id === 'waiting' ? longest(a, b) : latest(a, b))),
+  }));
+}
+
 export const stateCounts = (sessions) => ({
   waiting: sessions.filter((s) => s.state === 'waiting' && !s.parked).length,
   done: sessions.filter((s) => s.done && !s.parked).length,
