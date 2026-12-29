@@ -573,7 +573,7 @@ async function launchItem(body) {
 // A session started or resumed from a desktop goes on that desktop. It opens alone on a full one, from anywhere else, and
 // when the desktop is no longer there or on screen, since starting one may take a while.
 function settle(id, on) {
-  if (view !== 'desk' || !desk.list().some((d) => d.id === on?.id)) return select(id);
+  if (view !== 'desk' || !desk.list().some((d) => d.current && d.id === on?.id)) return select(id);
   if (desk.bring(id, on.id)) return renderAll();
   toaster.show({ title: `${on.name} is full`, body: `It holds ${deskLimit()} sessions, so this one opened on its own. Settings, Sessions can raise the number.` });
   return select(id);
