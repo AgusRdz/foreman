@@ -108,7 +108,7 @@ Settings, Sessions turns them on, for dictating a prompt.
 brings them back, and so do **Leave focus** in the corner and `Alt+S`. It is in the palette too.
 
 Every shortcut works as before. When another session waits for you, one that is not on screen, the corner says so: press
-it, or `Alt+J`, to go to it. The Inbox and Settings always show the header, and a session opened from there is in focus
+it to go there. The Inbox and Settings always show the header, and a session opened from there is in focus
 again. foreman opens with it off.
 
 ## Names

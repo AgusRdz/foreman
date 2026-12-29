@@ -115,15 +115,19 @@ function setFocus(on) {
   if (!document.activeElement?.closest('.pane')) keepWorking();
 }
 $('focus-leave').onclick = () => setFocus(false);
-$('focus-waiting').onclick = () => goToWaiting();
+// Only to one of those the button counts: the next one waiting may be a tile I already see.
+$('focus-waiting').onclick = () => goToWaiting((s) => !onScreen().includes(s.id));
 
-// Says how many wait where I cannot see them: not the session on screen, nor those of the desktop on screen.
+// The session on screen, or those of the desktop on screen.
+const onScreen = () => (view === 'desk' ? desk.list().find((d) => d.current)?.ids ?? [] : [selectedId]);
+
+// Says how many wait where I cannot see them.
 function renderFocus() {
   const was = document.body.classList.contains('focus');
   document.body.classList.toggle('focus', inFocus());
   if (was !== inFocus() && view === 'session') refit();
-  const onScreen = view === 'desk' ? desk.list().find((d) => d.current)?.ids ?? [] : [selectedId];
-  const count = sessions.filter((s) => s.state === 'waiting' && !s.parked && !onScreen.includes(s.id)).length;
+  const seeing = onScreen();
+  const count = sessions.filter((s) => s.state === 'waiting' && !s.parked && !seeing.includes(s.id)).length;
   $('focus-waiting').hidden = !count;
   $('focus-waiting').textContent = `${count === 1 ? 'Another session waits' : `${count} other sessions wait`} for you`;
 }
@@ -210,7 +214,7 @@ function setOwnThemes(themes) {
 }
 
 // The shortcuts Settings chose, and every title that names one.
-const KEY_TITLES = { 'sidebar-toggle': 'Toggle sidebar (Alt+S)', 'open-desk': 'Desktop (Alt+M)', 'open-inbox': 'Inbox (Alt+I)', 'open-settings': 'Settings (Alt+,)', 'new-session': 'New session (Alt+N)', 'focus-leave': 'Bring the header and the sidebar back (Alt+Shift+S)', 'focus-waiting': 'Go to the next one (Alt+J)' };
+const KEY_TITLES = { 'sidebar-toggle': 'Toggle sidebar (Alt+S)', 'open-desk': 'Desktop (Alt+M)', 'open-inbox': 'Inbox (Alt+I)', 'open-settings': 'Settings (Alt+,)', 'new-session': 'New session (Alt+N)', 'focus-leave': 'Bring the header and the sidebar back (Alt+Shift+S)' };
 function applyShortcuts(shortcuts) {
   setShortcutStyle(isMac() && shortcuts?.controlOption === true);
   for (const [id, title] of Object.entries(KEY_TITLES)) $(id).title = withKeys(title);
@@ -711,8 +715,9 @@ function showTour(onlyNew = false) {
 
 // ---- palette -----------------------------------------------------------------------------------------------------
 
-function goToWaiting() {
-  const target = nextWaiting(withDone(), view === 'desk' ? desk.focused : selectedId);
+function goToWaiting(among = () => true) {
+  const from = view === 'desk' ? desk.focused : selectedId;
+  const target = nextWaiting(withDone().filter((s) => s.id === from || among(s)), from);
   if (!target) return;
   if (kind !== 'all' && kindOf(target) !== kind) kind = 'all';
   if (account !== null && accountLabel(target, config.accounts) !== account) account = null;
@@ -803,7 +808,7 @@ function paletteItems() {
     })),
     ...keyOnlyActions(config.actions).map((a) => ({ group: 'Launch', label: a.label || a.id, run: () => openNew(a) })),
     ...[
-      ['New session', 'Alt+N', () => openNew()], ['Open the inbox', 'Alt+I', showInbox], ['Open the board', null, showBoard], ['Open the desktop', 'Alt+M', showDesk], ['Go to the next session waiting or done', 'Alt+J', goToWaiting],
+      ['New session', 'Alt+N', () => openNew()], ['Open the inbox', 'Alt+I', showInbox], ['Open the board', null, showBoard], ['Open the desktop', 'Alt+M', showDesk], ['Go to the next session waiting or done', 'Alt+J', () => goToWaiting()],
       ['Search the conversations', null, () => searchConversations('')], ['Open settings', 'Alt+,', () => showView('settings')], ['Show the tour', null, showTour], ...(installed() ? [] : [['Install foreman as an app', null, installApp]]), ['Check for updates', null, () => api('POST', '/api/update/check').then((next) => { update = next; renderPills(); settings.setUpdate(update); if (update.available) offerUpdate(); else if (update.problem) showError(update.problem); else toaster.show({ title: `foreman ${update.current} is the latest version` }); })], ...(view === 'board' ? [] : [['Collapse or expand the sidebar', 'Alt+S', () => $('sidebar-toggle').click()]]),
       ...(canFocus() ? [[inFocus() ? 'Leave focus' : 'Focus: hide the header and the sidebar', 'Alt+Shift+S', () => setFocus(!focusOn)]] : []),
       ['Quit foreman (sessions keep running)', null, () => quitForeman(false)], ['Quit foreman and end every session', null, () => quitForeman(true)],
