@@ -100,6 +100,16 @@ test('a branch with a remote one of its name was pushed, whatever it follows', a
   assert.deepEqual(Object.fromEntries(repo.branches.map((b) => [b.name, b.pushed])), { main: false, 'feat/a': true, 'feat/b': false });
 });
 
+test('a tag with the name of a branch does not change what the branch says', async () => {
+  const { dir, git } = makeRepo();
+  const tree = path.join(path.dirname(dir), 'app-v1');
+  git('worktree', 'add', '-q', '-b', 'v1', tree);
+  git('update-ref', 'refs/remotes/origin/v1', 'v1');
+  for (const tag of ['v1', 'main']) git('tag', tag);
+  const [repo] = await reader({ favorites: [dir] }).list();
+  assert.deepEqual([repo.branch, repo.branches.map((b) => [b.name, b.pushed]).sort(), repo.worktrees[0].branch], ['main', [['main', false], ['v1', true]], 'v1']);
+});
+
 test('the page puts sessions and items under the repository their folder belongs to, the ones with a live session first', () => {
   const at = '2026-01-01T00:00:00Z';
   const repos = [{ path: '/a', folders: ['/a'] }, { path: '/b', folders: ['/b', '/b-fix'] }];

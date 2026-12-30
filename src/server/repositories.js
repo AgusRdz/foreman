@@ -7,7 +7,8 @@ import { parseWorktrees } from './worktree-cleanup.js';
 
 const AT_ONCE = 4;
 const BRANCHES_MAX = 10;
-const BRANCH_FORMAT = ['%(refname:short)', '%(committerdate:iso-strict)', '%(upstream:short)', '%(upstream:track,nobracket)'].join('%00');
+// Not the short names: with a tag of the same name, git makes them longer.
+const BRANCH_FORMAT = ['%(refname:lstrip=2)', '%(committerdate:iso-strict)', '%(upstream:lstrip=2)', '%(upstream:track,nobracket)'].join('%00');
 
 const realPath = (dir) => fs.realpath(dir).catch(() => path.resolve(dir));
 const count = (track, word) => Number(new RegExp(`${word} (\\d+)`).exec(track)?.[1] ?? 0);
@@ -57,7 +58,7 @@ export function createRepositories({ getSessions, getFavorites, getItems, home =
     // its own name is what tells it was pushed.
     const pushed = new Set((await git(root, ['for-each-ref', '--format=%(refname:lstrip=3)', 'refs/remotes'])).split('\n'));
     return {
-      branch: await ask(root, ['symbolic-ref', '--quiet', '--short', 'HEAD']),
+      branch: (await ask(root, ['symbolic-ref', '--quiet', 'HEAD']))?.replace(/^refs\/heads\//, '') ?? null,
       branches: branches.slice(0, BRANCHES_MAX).map((b) => ({ ...b, pushed: pushed.has(b.name) })), branchCount: branches.length,
       worktrees: worktrees.filter((t) => t.path !== root).map((t) => ({ ...t, name: path.basename(t.path) })),
     };
