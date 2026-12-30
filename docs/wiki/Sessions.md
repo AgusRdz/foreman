@@ -56,6 +56,17 @@ inside, and a session there to go to its desktop. A session on several desktops 
 when it is there. Changing desktop folds the rest again. The `Alt` numbers do not change. With the sidebar collapsed,
 only the sessions of the desktop on screen show.
 
+## The board
+
+The columns button in the header, or **Open the board** in the palette, shows every live session as a card in the column
+of its state, over the whole window: **Waiting for you**, the one that waits longest first, with what it asks;
+**Working**; **Done**, finished while you looked elsewhere; and **Idle**, where parked ones go last. A card changes
+column by itself. Press one to open its session; the arrow keys go from card to card and `Enter` opens one.
+
+It shows the sessions of every kind and account, each with its `Alt` number. Ended ones stay in the list of any other view.
+
+foreman opens on the board or on the [Inbox](Inbox.md), the one you opened last.
+
 ## A session open
 
 Selecting a card shows, over the terminal:

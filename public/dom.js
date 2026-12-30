@@ -15,11 +15,12 @@ export function el(tag, props = {}, ...children) {
 
 // A redraw between a press and its release takes the pressed element away, and its click with it, and every hook asks
 // for one. The returned function draws at once, or, while a pointer is down in root, once it is released, after the
-// click has run.
+// click has run. Space presses a button too, and clicks it when it is let go.
 export function deferWhilePressed(root, draw) {
   let held = false;
   let pending = false;
   root.addEventListener('pointerdown', () => { held = true; });
+  root.addEventListener('keydown', (ev) => { if (ev.key === ' ') held = true; });
   const release = () => {
     if (!held) return;
     held = false;
@@ -30,6 +31,8 @@ export function deferWhilePressed(root, draw) {
   };
   addEventListener('pointerup', release, true);
   addEventListener('pointercancel', release, true);
+  addEventListener('keyup', (ev) => { if (ev.key === ' ') release(); }, true);
+  addEventListener('blur', release);
   return () => {
     if (held) pending = true;
     else draw();
