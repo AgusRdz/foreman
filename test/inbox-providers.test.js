@@ -227,7 +227,7 @@ test('gitlab merge requests assigned to me are to review and marked as assigned,
 test('gitlab issues assigned to me keep their #key and project, and need no details', async () => {
   const { run, calls } = glab({
     user: { username: 'carol' }, merge_requests: [],
-    'issues?scope=all&state=opened&assignee_username=carol&per_page=50': [{ iid: 3, title: 'Crash', web_url: 'https://git.example.org/acme/api/-/issues/3', references: { full: 'acme/api#3' }, author: { username: 'bob' }, updated_at: '2026-12-21T09:00:00Z', project_id: 9 }],
+    'issues?scope=assigned_to_me&state=opened&per_page=50': [{ iid: 3, title: 'Crash', web_url: 'https://git.example.org/acme/api/-/issues/3', references: { full: 'acme/api#3' }, author: { username: 'bob' }, updated_at: '2026-12-21T09:00:00Z', project_id: 9 }],
   });
   const { items, error } = await createGitlabProvider({ run }).list();
   assert.equal(error, undefined);
