@@ -30,6 +30,16 @@ A review you interrupt gives its place to the next one. One that an API error st
 place, so the next pull requests do not run into the same error; when no place is left, the status line says so. Go on
 with that session, or kill it, to free the place.
 
+## Hold a review
+
+When you are asked to wait with a review, press **Hold** on it in the Inbox, or `h`. Auto-review then leaves it alone,
+whatever is pushed or commented, until you press **Release**. The item stays in the list and says **auto-review on hold**.
+
+- The button shows while auto-review is on.
+- A review you start yourself still runs, and one already running goes on.
+- **Release** refreshes the Inbox, so the review starts right away if nothing else holds it back.
+- A hold lasts through a restart, and while the item is away from your list.
+
 ## Closing finished reviews
 
 A review stays open when it ends, so you can read it. With **Close a review this many minutes after it posted its result**,

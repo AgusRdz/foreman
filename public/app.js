@@ -314,6 +314,7 @@ const inbox = createInbox($('inbox-view'), {
   onRefresh: guard(() => api('POST', '/api/inbox/refresh')),
   onShow: (id) => select(id),
   onSnooze: guard((url, snoozed) => api('POST', '/api/inbox/snooze', { url, snoozed })),
+  onHold: guard((url, held) => api('POST', '/api/inbox/hold', { url, held })),
   onLaunch: guard((action, { key, url, repo, title, clone }) => launchItem({ action: action.id, item: { key, url, repo, title }, repo: clone })),
   onLaunchMany: guard(launchMany),
 });

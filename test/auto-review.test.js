@@ -325,3 +325,22 @@ test('it is due while it is on, has an action and is within its hours, which are
   assert.equal(due({ enabled: false }), false);
   assert.equal(due({ action: null }), false);
 });
+
+test('a PR on hold is not reviewed whatever is pushed, takes nobody else\'s turn, and is reviewed once released', async () => {
+  const { auto, state, ledgerNow } = setup({ config: { rereviewOnPush: true, maxParallel: 1 }, items: [item(1, { held: true }), item(2)] });
+  await auto.evaluate();
+  state.items = [item(1, { held: true, headSha: 'pushed' })];
+  state.sessions = [{ id: 's1', state: 'ended' }];
+  await auto.evaluate();
+  assert.deepEqual([state.launches.map((l) => l.item.key), KEY in ledgerNow()], [['2'], false]);
+  state.items = [item(1, { headSha: 'pushed' })];
+  await auto.evaluate();
+  assert.deepEqual([state.launches.map((l) => l.item.key), ledgerNow()[KEY].reviewedShas], [['2', '1'], ['pushed']]);
+});
+
+test('a hold set while the usage is read still stops the review', async () => {
+  const { auto, state } = setup({ config: { usageMax5h: 80 } });
+  state.usageOf = () => { state.items = [item(1, { held: true })]; return OK_USAGE; };
+  await auto.evaluate();
+  assert.deepEqual([state.usageReads, state.launches], [1, []]);
+});

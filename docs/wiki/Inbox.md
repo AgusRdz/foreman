@@ -34,7 +34,7 @@ One that is only assigned to you says **assigned**. It gets the same buttons as 
 [auto-review](Auto-review.md) takes it too.
 
 **Snooze** hides a review request, or one assigned to you, until it changes in any way. The **snoozed** button next to the heading shows the
-hidden ones.
+hidden ones. It does not stop [auto-review](Auto-review.md#hold-a-review); **Hold** does.
 
 ## Keys
 
@@ -45,5 +45,6 @@ hidden ones.
 | `Enter` | run the first action, or show the session already working on it |
 | `o` | open in the browser |
 | `s` | snooze a review request |
+| `h` | hold or release its [auto-review](Auto-review.md#hold-a-review) |
 | `x` | pick the marked item, to run one action on several |
 | `r` | refresh |

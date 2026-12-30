@@ -339,6 +339,15 @@ test('POST /api/inbox/snooze hides or shows one item by its link', async () => {
   s.stop();
 });
 
+test('POST /api/inbox/hold holds or releases the automatic review of one item by its link', async () => {
+  const calls = [];
+  const s = await start({ inbox: { ...fakeInbox(), hold: (...args) => calls.push(args) } });
+  await s.call('POST', '/api/inbox/hold', { body: '{"url":"https://x.example/1","held":true}' });
+  await s.call('POST', '/api/inbox/hold', { body: '{"url":"https://x.example/1"}' });
+  assert.deepEqual(calls, [['https://x.example/1', true], ['https://x.example/1', false]]);
+  s.stop();
+});
+
 test('GET /api/inbox returns the snapshot and POST /api/inbox/refresh refreshes, then returns it', async () => {
   const s = await start();
   assert.equal((await (await s.call('GET', '/api/inbox')).json()).refreshing, false);

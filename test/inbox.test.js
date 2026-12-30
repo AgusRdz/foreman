@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createInbox } from '../src/server/inbox/index.js';
 import { createProviderSet } from '../src/server/inbox/providers.js';
+import { createHeld } from '../src/server/inbox/held.js';
 import { createRenamed } from '../src/server/inbox/renamed.js';
 import { createSnoozed } from '../src/server/inbox/snoozed.js';
 import { screenLocked } from '../src/server/screen.js';
@@ -159,6 +160,39 @@ test('a snoozed review request is marked until it changes, survives a failed ref
   inbox.snooze('https://x.example/1', true);
   inbox.snooze('https://x.example/1', false);
   assert.deepEqual(marked(), []);
+});
+
+test('a review request on hold is marked through any change, its absence and a restart, until it is released, which refreshes', async () => {
+  const file = tmpFile('held-reviews.json');
+  let answer = { items: [item('github', 'review', 1), item('github', 'mine', 2)] };
+  const start = () => setup({ providers: [{ source: 'github', list: async () => answer }], extra: { held: createHeld(file) } });
+  const { inbox, refreshed } = start();
+  const marked = (of) => of.snapshot().items.filter((i) => i.held).map((i) => i.key);
+  await inbox.refresh();
+  assert.throws(() => inbox.hold('https://x.example/2', true), { status: 404 });
+  inbox.hold('https://x.example/1', true);
+  assert.deepEqual([marked(inbox), refreshed.length], [['1'], 1]);
+  answer = { items: [] };
+  await inbox.refresh();
+  answer = { items: [item('github', 'review', 1, { updatedAt: '2026-12-25T00:00:00Z', headSha: 'pushed' })] };
+  await inbox.refresh();
+  assert.deepEqual(marked(inbox), ['1']);
+  const again = start();
+  await again.inbox.refresh();
+  assert.deepEqual(marked(again.inbox), ['1']);
+  again.inbox.hold('https://x.example/1', false);
+  await again.inbox.refresh();
+  assert.deepEqual([marked(again.inbox), again.refreshed.length], [[], 2]);
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), []);
+});
+
+test('a damaged file of holds holds nothing', async () => {
+  for (const text of ['{ not json', '{"a":1}', '[5]']) {
+    const file = tmpFile('held-reviews.json');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, text);
+    assert.equal(createHeld(file).has(item('github', 'review', 1)), false, text);
+  }
 });
 
 test('with hours set, a poll outside them or behind a locked screen is skipped and the next one still comes', async () => {

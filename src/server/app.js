@@ -210,6 +210,11 @@ export function createApp({ access, manager, changes, repositories, timeline, se
       inbox.snooze(itemUrl, snoozed === true);
       return sendJson(res, 200, { ok: true });
     }
+    if (pathname === '/api/inbox/hold') {
+      const { url: itemUrl, held } = await jsonBody(req);
+      inbox.hold(itemUrl, held === true);
+      return sendJson(res, 200, { ok: true });
+    }
     // Quit foreman from its page: the server stops after it answers, and with all the pty-host stops first, ending every
     // session in it.
     if (pathname === '/api/quit') {
