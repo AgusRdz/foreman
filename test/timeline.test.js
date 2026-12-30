@@ -10,11 +10,11 @@ const T0 = new Date(2026, 0, 10, 9, 0).getTime();
 const MIN = 60_000;
 const iso = (ms) => new Date(ms).toISOString();
 
-function setup(start = T0) {
+function setup(start = T0, keep = { days: 7 }) {
   const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'foreman-tl-')), 'timeline');
   const errors = [];
   const clock = { now: start };
-  return { dir, errors, clock, timeline: createTimeline({ dir, now: () => clock.now, onError: (err) => errors.push(err) }) };
+  return { dir, errors, clock, timeline: createTimeline({ dir, getDays: () => keep.days, now: () => clock.now, onError: (err) => errors.push(err) }) };
 }
 const sess = (state, more) => ({ id: 'a', title: 'Fix it', cwd: '/w/app', state, ...more });
 
@@ -164,6 +164,57 @@ test('a session that waits for longer than the days kept is still there, and a q
   clock.now += 24 * 60 * MIN;
   timeline.beat();
   assert.deepEqual(timeline.read().carried, []);
+});
+
+test('a night asleep is not work when a session does something before the first beat of the morning', () => {
+  for (const doing of ['working', 'waiting']) {
+    for (const beatFirst of [false, true]) {
+      const { clock, timeline } = setup(new Date(2026, 0, 10, 23, 50).getTime());
+      timeline.beat();
+      timeline.record(sess('idle'), sess(doing, { activity: { prompts: 1 } }));
+      clock.now += 5 * MIN;
+      timeline.beat();
+      const morning = new Date(2026, 0, 11, 8, 0).getTime();
+      clock.now = morning;
+      if (beatFirst) timeline.beat();
+      clock.now += 15_000;
+      timeline.record(sess(doing), sess('idle', { lastAnsweredAt: iso(clock.now) }));
+      clock.now += 25_000;
+      timeline.beat();
+      const [row] = timelineRows(timeline.read(), [sess('idle')], clock.now);
+      assert.ok(row.spans.every((s) => s.from >= morning), `${doing}, ${beatFirst ? 'beat' : 'step'} first: ${JSON.stringify(row.spans)}`);
+      assert.deepEqual(timeline.read().steps.map((s) => s.kind), ['on', 'answered']);
+      assert.equal(timeline.read('2026-01-10').steps.at(-1).kind, 'off');
+    }
+  }
+});
+
+test('fewer days in the settings delete the others, none deletes all, and settings that cannot be read delete nothing', () => {
+  const keep = { days: 30 };
+  const { dir, clock, timeline } = setup(T0, keep);
+  for (let i = 0; i < 12; i += 1) {
+    clock.now = new Date(2026, 0, 10 + i, 9, 0).getTime();
+    timeline.beat();
+    timeline.record(null, sess('starting'));
+  }
+  const files = () => fs.readdirSync(dir).filter((f) => f !== 'alive').length;
+  assert.equal(files(), 12);
+  keep.days = undefined;
+  timeline.beat();
+  timeline.record(null, sess('starting'));
+  assert.deepEqual([files(), timeline.read().days.length, timeline.read().steps.filter((s) => s.kind === 'started').length], [12, 12, 1]);
+  keep.days = 3;
+  timeline.beat();
+  assert.deepEqual([files(), timeline.read().days.length], [3, 3]);
+  keep.days = null;
+  timeline.beat();
+  timeline.record(null, sess('starting'));
+  assert.equal(fs.existsSync(dir), false);
+  assert.throws(() => timeline.read(), { status: 404, message: /the timeline is off/ });
+  keep.days = 7;
+  timeline.beat();
+  timeline.record(null, sess('starting'));
+  assert.deepEqual(timeline.read().steps.map((s) => s.kind), ['started']);
 });
 
 test('the axis covers the day from its first hour, with few enough hours to read', () => {

@@ -291,7 +291,7 @@ async function launchMany(action, items) {
 
 const settings = createSettings($('settings-view'), {
   folderDialog: $('folder-dialog'),
-  onSaved: (saved) => { config = saved; setTheme(saved.theme); applyTerminal(saved.terminal); applyShortcuts(saved.shortcuts); renderAll(); checkHooks().catch(() => {}); },
+  onSaved: (saved) => { config = saved; setTheme(saved.theme); applyTerminal(saved.terminal); applyShortcuts(saved.shortcuts); applyTimeline(); renderAll(); checkHooks().catch(() => {}); },
   onTheme: setTheme,
   onThemesChanged: setOwnThemes,
   hasSession: (id) => sessions.some((s) => s.id === id),
@@ -568,6 +568,14 @@ function showTimeline() {
   showView('timeline');
 }
 $('open-timeline').onclick = showTimeline;
+// Turned off in Settings, it has no button, and foreman does not open on it.
+const timelineOn = () => config.timelineDays !== null;
+function applyTimeline() {
+  $('open-timeline').hidden = !timelineOn();
+  if (timelineOn()) return;
+  if (localStorage.getItem(HOME_KEY) === 'timeline') localStorage.removeItem(HOME_KEY);
+  if (view === 'timeline') showInbox();
+}
 const showHome = () => ({ board: showBoard, repositories: showRepositories, timeline: showTimeline }[localStorage.getItem(HOME_KEY)] ?? showInbox)();
 $('open-board').onclick = showBoard;
 
@@ -795,7 +803,7 @@ function paletteItems() {
     })),
     ...keyOnlyActions(config.actions).map((a) => ({ group: 'Launch', label: a.label || a.id, run: () => openNew(a) })),
     ...[
-      ['New session', 'Alt+N', () => openNew()], ['Open the inbox', 'Alt+I', showInbox], ['Open the board', null, showBoard], ['Open the repositories', null, showRepositories], ['Open the timeline', null, showTimeline], ['Open the desktop', 'Alt+M', showDesk], ['Go to the next session waiting or done', 'Alt+J', goToWaiting],
+      ['New session', 'Alt+N', () => openNew()], ['Open the inbox', 'Alt+I', showInbox], ['Open the board', null, showBoard], ['Open the repositories', null, showRepositories], ...(timelineOn() ? [['Open the timeline', null, showTimeline]] : []), ['Open the desktop', 'Alt+M', showDesk], ['Go to the next session waiting or done', 'Alt+J', goToWaiting],
       ['Search the conversations', null, () => searchConversations('')], ['Open settings', 'Alt+,', () => showView('settings')], ['Show the tour', null, showTour], ...(installed() ? [] : [['Install foreman as an app', null, installApp]]), ['Check for updates', null, () => api('POST', '/api/update/check').then((next) => { update = next; renderPills(); settings.setUpdate(update); if (update.available) offerUpdate(); else if (update.problem) showError(update.problem); else toaster.show({ title: `foreman ${update.current} is the latest version` }); })], ...(WHOLE.has(view) ? [] : [['Collapse or expand the sidebar', 'Alt+S', () => $('sidebar-toggle').click()]]),
       ['Quit foreman (sessions keep running)', null, () => quitForeman(false)], ['Quit foreman and end every session', null, () => quitForeman(true)],
     ].map(([label, hint, run]) => ({ group: 'Command', label, hint, run })),
@@ -985,7 +993,7 @@ startTokenMeter({
   isVisible: () => document.visibilityState === 'visible',
 }).refresh();
 const linked = location.hash.startsWith('#session=');
-Promise.all([settings.load(), checkHooks().catch(() => {})]).then(([loaded]) => { config = loaded; setTheme(loaded.theme); applyTerminal(loaded.terminal); applyShortcuts(loaded.shortcuts); renderAll(); readUpdate();
+Promise.all([settings.load(), checkHooks().catch(() => {})]).then(([loaded]) => { config = loaded; setTheme(loaded.theme); applyTerminal(loaded.terminal); applyShortcuts(loaded.shortcuts); applyTimeline(); renderAll(); readUpdate();
   if (!linked && tourSeen() < TOUR_VERSION) showTour(tourSeen() > 0);
 }).catch((err) => showError(err.message));
 if (WHOLE.has(localStorage.getItem(HOME_KEY))) showHome();

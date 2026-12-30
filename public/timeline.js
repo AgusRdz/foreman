@@ -86,7 +86,7 @@ export function createTimeline(root, { onOpen }) {
         el('div', { class: 'timeline-hours', 'aria-hidden': 'true' }, axis.hours.filter((h) => axis.to - h > (axis.to - axis.from) * HOUR_ROOM).map((h) => el('span', { style: `left:${(((h - axis.from) / (axis.to - axis.from)) * 100).toFixed(2)}%` }, clock(h)))),
         ...rows.map((r) => row(r, axis)),
         el('p', { class: 'muted timeline-key' }, el('span', { class: 'span working' }), 'worked', el('span', { class: 'span waiting' }), 'waited for you', el('span', { class: 'mark diamond' }), 'commit', el('span', { class: 'mark good' }), 'tests passed', el('span', { class: 'mark bad' }), 'tests failed or a turn stopped short'),
-      ] : problem ? [] : [el('p', { class: 'placeholder' }, data ? 'Nothing happened yet. Each step of a session shows here, and stays for a week.' : 'Reading the day\u2026')]));
+      ] : problem ? [] : [el('p', { class: 'placeholder' }, data ? 'Nothing happened yet. Each step of a session shows here.' : 'Reading the day\u2026')]));
     // A row drawn again keeps the keyboard.
     if (focused) root.querySelector(`[data-at="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
   }

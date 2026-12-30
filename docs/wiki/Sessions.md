@@ -89,7 +89,8 @@ The clock button in the header, or **Open the timeline** in the palette, shows w
 whole window: when it worked and when it waited for you, its commits, and its test runs in green or red. Under each one
 is a summary; open it for the steps with their time. Press a name to open the session.
 
-foreman keeps the last seven days, one button each. It saves when each step happened, its kind, how many edits there
+foreman keeps the last seven days, one button each. **Settings, Sessions** changes how many, up to 30, or turns the
+timeline off, which deletes what there was. It saves when each step happened, its kind, how many edits there
 were, and the session's name or title and its repository: never a prompt, a command or a file's name. A session you
 dismissed stays in its days. Those started outside foreman are not in it, and the time when foreman was not running or the
 computer slept is left empty.

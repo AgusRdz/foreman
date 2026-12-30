@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const DAYS_KEPT = 7;
 // Longer than this without a beat, foreman was not running or the computer slept.
 const GAP_MS = 3 * 60_000;
 const DAY_FILE = /^(\d{4}-\d{2}-\d{2})\.jsonl$/;
@@ -43,10 +42,12 @@ const RESTS = new Set(['started', 'resumed', 'answered', 'stopped', 'rest', 'end
 // Its title in the list may be the start of its first prompt, which is not for keeping.
 const titleOf = (s) => s.name || (s.action ? `${s.action}${s.key ? ` #${s.key}` : ''}: ${s.repo}` : s.aiTitle) || path.basename(s.cwd);
 
-// What each session did, a file a day, for a week: when, which session, under which name and repository, and what kind of
-// step. Never a prompt's text, a command or a file's name. A session dismissed since is still in its days.
-export function createTimeline({ dir, now = Date.now, onError = (err) => console.error(`foreman: the timeline was not saved: ${err.message}`) }) {
-  let today = null;
+// What each session did, a file a day, for as many days as getDays says: when, which session, under which name and repository, and what kind of
+// step. Never a prompt's text, a command or a file's name. A session dismissed since is still in its days. getDays gives
+// null for none, which also deletes what there was, and undefined when it cannot be told: then nothing is written or deleted.
+export function createTimeline({ dir, getDays = () => 7, now = Date.now, onError = (err) => console.error(`foreman: the timeline was not saved: ${err.message}`) }) {
+  // The day and the number of days the old ones were last cleared for.
+  let cleared = null;
 
   const days = () => {
     try {
@@ -56,11 +57,14 @@ export function createTimeline({ dir, now = Date.now, onError = (err) => console
     }
   };
   function firstKept() {
+    const keep = getDays();
+    if (!keep) return ''; // not known: every day there is
     const d = new Date(now());
-    return dayOf(new Date(d.getFullYear(), d.getMonth(), d.getDate() - (DAYS_KEPT - 1)).getTime());
+    return dayOf(new Date(d.getFullYear(), d.getMonth(), d.getDate() - (keep - 1)).getTime());
   }
   function prune() {
-    for (const day of days().filter((d) => d < firstKept())) {
+    const first = firstKept();
+    for (const day of days().filter((d) => d < first)) {
       try {
         fs.rmSync(fileOf(day), { force: true });
       } catch {
@@ -68,7 +72,10 @@ export function createTimeline({ dir, now = Date.now, onError = (err) => console
       }
     }
   }
-  const kept = () => days().filter((day) => day >= firstKept());
+  function kept() {
+    const first = firstKept();
+    return days().filter((day) => day >= first);
+  }
 
   const fileOf = (day) => path.join(dir, `${day}.jsonl`);
   const append = (day, steps) => fs.appendFileSync(fileOf(day), steps.map((step) => `${JSON.stringify(step)}\n`).join(''));
@@ -129,36 +136,48 @@ export function createTimeline({ dir, now = Date.now, onError = (err) => console
     }
   }
 
+  // Says that foreman is running. After a gap, which nobody knows what happened in, the days say when it began and ended,
+  // so that no session seems to have worked through it.
+  function alive(at) {
+    const last = lastBeat();
+    if (now() - last > GAP_MS) {
+      write(last, [{ kind: 'off' }]);
+      write(Math.max(last, at), [{ kind: 'on' }]);
+    }
+    fs.mkdirSync(dir, { recursive: true });
+    const day = dayOf(now());
+    const which = `${day} ${getDays()}`;
+    if (which !== cleared) {
+      begin(day);
+      prune();
+      cleared = which;
+    }
+    fs.writeFileSync(aliveFile, new Date(now()).toISOString());
+  }
+
   return {
     // The number of edits goes on every step: what a turn edited is the difference between two of them.
     record(before, after, at = now()) {
       const steps = stepsBetween(before, after);
-      if (!steps.length) return;
+      if (!steps.length || !getDays()) return;
       const facts = { id: after.id, title: titleOf(after), repo: path.basename(after.workspace ?? after.cwd), edits: after.activity?.edits ?? 0 };
       try {
+        // The first step after a night asleep can come before the beat, and begins a day: the gap goes first.
+        if (now() - lastBeat() > GAP_MS) alive(at);
         write(at, steps.map((step) => ({ ...facts, ...step })));
       } catch (err) {
         onError(err);
       }
     },
 
-    // Called when foreman starts and every minute since, which is also what begins a day nothing happens in. After a gap, which nobody knows what happened in, the days say when
-    // it began and ended, so that no session seems to have worked through it.
+    // Called when foreman starts, every minute since and when the settings change, which is also what begins a day nothing
+    // happens in.
     beat() {
+      const keep = getDays();
+      if (keep === undefined) return;
       try {
-        const last = lastBeat();
-        if (now() - last > GAP_MS) {
-          write(last, [{ kind: 'off' }]);
-          write(now(), [{ kind: 'on' }]);
-        }
-        fs.mkdirSync(dir, { recursive: true });
-        const day = dayOf(now());
-        if (day !== today) {
-          begin(day);
-          prune();
-          today = day;
-        }
-        fs.writeFileSync(aliveFile, new Date(now()).toISOString());
+        if (keep) alive(now());
+        else fs.rmSync(dir, { recursive: true, force: true });
       } catch (err) {
         onError(err);
       }
@@ -166,6 +185,7 @@ export function createTimeline({ dir, now = Date.now, onError = (err) => console
 
     // One day, today unless told; only a day kept can be asked for, so a request names no other file.
     read(day) {
+      if (getDays() === null) throw Object.assign(new Error('the timeline is off: turn it on in Settings, Sessions'), { status: 404 });
       const current = dayOf(now());
       const known = [...new Set([current, ...kept()])];
       const asked = day ?? current;

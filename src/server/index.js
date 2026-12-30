@@ -81,7 +81,15 @@ const notifier = createNotifier({
   port, isOn: () => currentConfig().notifications.system,
   mac: process.platform === 'darwin' ? createMacNotifier({ home, icon: path.join(publicDir, 'icon-512.png'), origin: `http://127.0.0.1:${port}/` }) : null,
 });
-const timeline = createTimeline({ dir: path.join(home, 'timeline') });
+const timeline = createTimeline({
+  dir: path.join(home, 'timeline'),
+  // Settings that cannot be read say nothing of how many days to keep, and the default could delete some.
+  getDays: () => {
+    const { config, problem } = configStore.read();
+    return problem ? undefined : config.timelineDays;
+  },
+});
+configStore.subscribe(timeline.beat);
 // Not before the port is this server's: a second foreman start ends there, and must write nothing.
 const BEAT_MS = 60_000;
 const claudeProcesses = () => processDirs({ accounts: currentConfig().accounts, sessions: manager.list() });
