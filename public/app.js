@@ -231,6 +231,8 @@ function terminalSize() {
   // A session has the list beside it, which the board hides.
   const whole = document.body.classList.contains('whole-pane');
   document.body.classList.remove('whole-pane');
+  // In focus it has all the window, also when it starts from a view that shows the header.
+  document.body.classList.toggle('focus', focusOn);
   const was = [pane, $('term-host'), $('changes-view'), $('images-view')].map((node) => [node, node.hidden]);
   pane.style.visibility = 'hidden';
   pane.hidden = false;
@@ -241,6 +243,7 @@ function terminalSize() {
   for (const [node, hidden] of was) node.hidden = hidden;
   pane.style.visibility = '';
   document.body.classList.toggle('whole-pane', whole);
+  document.body.classList.toggle('focus', inFocus());
   return size;
 }
 
