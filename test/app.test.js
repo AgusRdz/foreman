@@ -621,6 +621,10 @@ test('a waiting session is told by one page only, the one used last among those 
   assert.deepEqual(b.messages.find((m) => m.type === 'notify'), { type: 'notify', id: 'abc', title: 'Billing', asks: 'Allow?' });
   assert.ok(![...a.messages, ...c.messages].some((m) => m.type === 'notify'));
   assert.equal(s.app.noticeInPage({ title: '8% left', body: 'It resets 3pm.' }), true);
+  const prs = [{ url: 'https://github.com/octo/widgets/pull/1' }];
+  s.app.noticeInPage({ title: '#1 CI failed', body: 'Change', url: prs[0].url, prs });
+  await until(() => b.messages.filter((m) => m.type === 'notice').length === 2);
+  assert.deepEqual(b.messages.filter((m) => m.type === 'notice')[1], { type: 'notice', title: '#1 CI failed', body: 'Change', url: prs[0].url, prs });
   await until(() => b.messages.some((m) => m.type === 'notice'));
   assert.deepEqual(b.messages.find((m) => m.type === 'notice'), { type: 'notice', title: '8% left', body: 'It resets 3pm.' });
   b.ws.close();

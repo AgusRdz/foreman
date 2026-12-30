@@ -28,7 +28,8 @@ foreman runs on your machine only, on `127.0.0.1`, under your own `claude`, `gh`
   you, idle), how full its context is, and what it did since you last looked. Sessions of one repository sit together.
 - **Know when you are needed.** One notification when a session waits for you, a sound if you like, a count on the app
   icon, `Alt+J` to jump to the next one waiting, and **done** on a session that finished while you looked elsewhere.
-  foreman can also tell you when little of your Claude usage is left.
+  foreman also tells you when one of your own pull requests needs you: a failed CI, requested changes, conflicts, or
+  ready to merge. And, if you ask, when little of your Claude usage is left.
 - **A board.** Every session as a card in a column: waiting for you, working, done or idle.
 - **Each repository in one place.** Its sessions, your pull requests, its branches and its worktrees, together.
 - **What happened while you were away.** A timeline of each day: when a session worked or waited, its commits and tests.

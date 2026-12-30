@@ -13,7 +13,7 @@ import { nextRuns } from './schedules.js';
 
 const PUBLIC_FILES = new Set([
   'index.html', 'favicon.svg', 'manifest.webmanifest', 'sw.js', 'offline.html', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'style.css', 'start.js', 'key.js', 'app.js', 'api.js', 'dom.js', 'form.js', 'icons.js', 'keys.js', 'model.js', 'themes.js', 'toast.js', 'tour.js', 'theme-template.css', 'tokens.js', 'usage.js',
-  'sessions-list.js', 'terminal.js', 'file-drop.js', 'desk.js', 'board.js', 'repositories.js', 'timeline.js', 'detail.js', 'changes.js', 'seen.js', 'palette.js', 'search.js', 'sounds.js', 'inbox.js', 'new-session.js', 'folder-chooser.js', 'settings.js', 'accounts-settings.js', 'schedules-settings.js', 'auto-review-settings.js', 'health-settings.js', 'worktrees-settings.js', 'image-preview.js', 'images.js', 'comfort.js', 'comfort-settings.js',
+  'sessions-list.js', 'terminal.js', 'file-drop.js', 'desk.js', 'board.js', 'repositories.js', 'timeline.js', 'detail.js', 'changes.js', 'seen.js', 'own-news.js', 'palette.js', 'search.js', 'sounds.js', 'inbox.js', 'new-session.js', 'folder-chooser.js', 'settings.js', 'accounts-settings.js', 'schedules-settings.js', 'auto-review-settings.js', 'health-settings.js', 'worktrees-settings.js', 'image-preview.js', 'images.js', 'comfort.js', 'comfort-settings.js',
 ]);
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml',
@@ -380,12 +380,12 @@ export function createApp({ access, manager, changes, repositories, timeline, se
     broadcastInbox: () => sendAll(inboxMessage()),
     broadcastAutoReview: (status) => sendAll(autoReviewMessage(status)),
     broadcastSchedules: () => sendAll(JSON.stringify({ type: 'schedules' })),
-    broadcastToast: ({ title, body, url }) => sendAll(JSON.stringify({ type: 'toast', title, body, url })),
+    broadcastToast: ({ title, body, url, prs }) => sendAll(JSON.stringify({ type: 'toast', title, body, url, prs })),
     // A session that waits is told by one page, the one used last among those that can, so it shows as foreman and a
     // click opens it. False when no page can: then the system tells it, once.
     notifyInPage: ({ id, title, asks }) => tellPage({ type: 'notify', id, title, asks: asks ?? null }),
     // The same for something that is not about a session.
-    noticeInPage: ({ title, body }) => tellPage({ type: 'notice', title, body }),
+    noticeInPage: ({ title, body, url, prs }) => tellPage({ type: 'notice', title, body, url, prs }),
     close() {
       for (const ws of wss.clients) ws.terminate();
       server.close();

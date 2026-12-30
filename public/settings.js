@@ -367,6 +367,7 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
   const notificationsTab = () => el('div', {}, panel('Notifications', null,
     check('System notification when a session waits for you, even with no page open', () => draft.notifications.system, (on) => { draft.notifications.system = on; }),
     notificationPermission(),
+    check('Tell me when one of my own pull requests needs me: its CI failed, changes were requested, it has conflicts or it is ready to merge', () => draft.notifications.ownPrs, (on) => { draft.notifications.ownPrs = on; }),
     field('Tell me when little Claude usage is left', select(lowUsageChoices(draft.notifications.lowUsage), String(draft.notifications.lowUsage ?? ''), (v) => { draft.notifications.lowUsage = v === '' ? null : Number(v); }),
       'Told once for the 5-hour window and once for the week, until each starts over. It uses what the header reads, so it needs a foreman window open and covers the account shown there, and the one auto-review uses when it has a usage limit.')),
     panel('Sounds', null,

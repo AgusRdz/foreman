@@ -558,6 +558,17 @@ kbd { padding: 0 5px; border: 1px solid var(--line); border-radius: 4px; font-si
 #toasts { position: fixed; right: 16px; bottom: 16px; z-index: 10; display: flex; flex-direction: column; gap: 8px; width: min(360px, 90vw); }
 .toast { padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 14px var(--shadow); }
 .toast a { display: inline-block; margin-top: 4px; color: var(--accent); }
+/* Last, whatever comes after it, so the list does not move. */
+.own-news { order: 1; overflow: hidden; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 14px var(--shadow); }
+.own-news-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 6px 6px 12px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.own-news ul { margin: 0; padding: 0; list-style: none; max-height: min(320px, 50vh); overflow-y: auto; }
+.own-news li { display: flex; align-items: flex-start; padding-right: 6px; border-left: 3px solid var(--tone); }
+.own-news li.bad { --tone: var(--bad); } .own-news li.warn { --tone: var(--waiting); } .own-news li.good { --tone: var(--ok); }
+.own-news li + li { border-top: 1px solid var(--line); }
+.own-news li:hover { background: var(--selected); }
+.own-news a { flex: 1; min-width: 0; display: grid; gap: 2px; padding: 8px 8px 8px 10px; font-size: 13px; color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
+.own-news a .muted { font-size: 12px; }
+.own-news li .btn { margin-top: 5px; }
 
 /* ---- foreman not running ---- */
 .offline { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 24px; background: var(--scrim); }

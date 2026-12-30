@@ -42,6 +42,8 @@ test('a notice about no session opens foreman, and is not shown with notificatio
   notifier.tell({ title: 'Work: 8% of the week left', body: 'It resets Mon.' });
   const { env } = runs[0][2];
   assert.deepEqual([env.FOREMAN_TOAST_TITLE, env.FOREMAN_TOAST_BODY, env.FOREMAN_TOAST_URL], ['Work: 8% of the week left', 'It resets Mon.', 'http://127.0.0.1:7430/']);
+  notifier.tell({ title: '#1 CI failed', body: 'Change', url: 'https://github.com/octo/widgets/pull/1' });
+  assert.equal(runs[1][2].env.FOREMAN_TOAST_URL, 'https://github.com/octo/widgets/pull/1');
   const off = setup({ on: false });
   off.notifier.tell({ title: 't', body: 'b' });
   assert.equal(off.runs.length, 0);

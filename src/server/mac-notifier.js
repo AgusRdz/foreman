@@ -149,7 +149,9 @@ export function createMacNotifier({ home, icon, origin, appsDir = path.join(os.h
     installedApp,
     async notify({ title, body, url }) {
       await ready();
-      await run('open', ['-n', '-g', app, '--args', oneLine(title), oneLine(body), oneLine(url), await installedApp()]);
+      const installed = await installedApp();
+      // Any other link belongs in the browser.
+      await run('open', ['-n', '-g', app, '--args', oneLine(title), oneLine(body), oneLine(url), url.startsWith(origin) ? installed : '']);
     },
   };
 }

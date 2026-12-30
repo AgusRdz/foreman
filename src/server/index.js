@@ -24,6 +24,7 @@ import { createProviderSet } from './inbox/providers.js';
 import { createRenamed } from './inbox/renamed.js';
 import { createSnoozed } from './inbox/snoozed.js';
 import { createMacNotifier } from './mac-notifier.js';
+import { createOwnNews } from './own-news.js';
 import { createNotifier } from './notify.js';
 import { createRegistry } from './registry.js';
 import { createRepositories } from './repositories.js';
@@ -67,7 +68,10 @@ const inbox = createInbox({
   isLocked: screenLocked,
   isNeeded: () => autoReview.isDue(),
   onChange: () => app?.broadcastInbox(),
-  onRefreshed: () => autoReview.evaluate().catch(report('auto-review')),
+  onRefreshed: () => {
+    ownNews(inbox.snapshot());
+    autoReview.evaluate().catch(report('auto-review'));
+  },
   now: Date.now,
 });
 configStore.subscribe(() => {
@@ -81,6 +85,13 @@ const notifier = createNotifier({
   port, isOn: () => currentConfig().notifications.system,
   mac: process.platform === 'darwin' ? createMacNotifier({ home, icon: path.join(publicDir, 'icon-512.png'), origin: `http://127.0.0.1:${port}/` }) : null,
 });
+// Told by a page that can notify, else by the system, with a message in the open pages; with notifications off, only there.
+function tellNotice(notice) {
+  if (currentConfig().notifications.system && app?.noticeInPage(notice)) return;
+  toast(notice);
+  notifier.tell(notice);
+}
+const ownNews = createOwnNews({ file: path.join(home, 'own-prs.json'), isOn: () => currentConfig().notifications.ownPrs, tell: tellNotice, report: report('keeping what was told of your pull requests') });
 const timeline = createTimeline({
   dir: path.join(home, 'timeline'),
   // Settings that cannot be read say nothing of how many days to keep, and the default could delete some.
@@ -132,15 +143,10 @@ const doctor = createDoctor({
   self: true,
   autostart: autostartState,
 });
-// Told by a page that can notify, else by the system, with a message in the open pages; with notifications off, only there.
 const lowUsage = createLowUsage({
   getLimit: () => currentConfig().notifications.lowUsage,
   nameOf: (folder) => accountName(currentConfig().accounts, folder),
-  tell: (notice) => {
-    if (currentConfig().notifications.system && app?.noticeInPage(notice)) return;
-    toast(notice);
-    notifier.tell(notice);
-  },
+  tell: tellNotice,
 });
 const usage = createUsageReader({ run: createRunner({ batchViaShell: true }), envOf: (claudeDir) => accountEnv(process.env, { claudeDir, accounts: currentConfig().accounts }), onReading: lowUsage, now: Date.now });
 const scheduler = createScheduler({
