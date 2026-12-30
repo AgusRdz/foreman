@@ -57,7 +57,8 @@ test('seven days are kept, and only one of those can be read', () => {
     clock.now = new Date(2026, 0, 10 + i, 9, 0).getTime();
     timeline.record(null, sess('starting'));
   }
-  assert.deepEqual(fs.readdirSync(dir).length, 7);
+  timeline.beat();
+  assert.deepEqual(fs.readdirSync(dir).filter((f) => f !== 'alive').length, 7);
   assert.deepEqual([timeline.read().days.at(-1), timeline.read().days.length], ['2026-01-12', 7]);
   assert.equal(timeline.read('2026-01-12').steps.length, 1);
   for (const day of ['2026-01-10', '../config', '']) assert.throws(() => timeline.read(day), { status: 404 });
@@ -140,6 +141,28 @@ test('foreman writes down when it was off, and what goes on into the next day', 
   assert.deepEqual(timeline.read('2026-01-10').steps.at(-1), { at: iso(T0 + 2 * MIN), kind: 'off' });
   timeline.record(sess('working'), sess('ended'));
   clock.now = new Date(2026, 0, 12, 8, 0).getTime();
+  assert.deepEqual(timeline.read().carried, []);
+});
+
+test('a session that waits for longer than the days kept is still there, and a quiet foreman clears the old ones', () => {
+  const { dir, clock, timeline } = setup();
+  timeline.record(sess('working'), sess('waiting'));
+  timeline.record(null, sess('starting', { id: 'b' }));
+  const waits = [{ id: 'a', title: 'app', repo: 'app', edits: 0, doing: 'waiting' }];
+  for (let i = 0; i < 12; i += 1) {
+    clock.now = new Date(2026, 0, 10 + i, 9, 0).getTime();
+    for (let m = 0; m < 3; m += 1) {
+      timeline.beat();
+      clock.now += MIN;
+    }
+    if (i) assert.deepEqual(timeline.read().carried, waits, `day ${i}`);
+  }
+  assert.deepEqual([timeline.read().days.length, timeline.read().days.at(-1), fs.existsSync(path.join(dir, '2026-01-10.jsonl'))], [7, '2026-01-15', false]);
+  assert.deepEqual(timeline.read('2026-01-15').carried, waits, 'the oldest day needs none before it');
+  assert.ok(timeline.read().steps.every((s) => s.kind !== 'day'));
+  timeline.record(sess('waiting'), sess('ended'));
+  clock.now += 24 * 60 * MIN;
+  timeline.beat();
   assert.deepEqual(timeline.read().carried, []);
 });
 

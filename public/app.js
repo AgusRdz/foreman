@@ -331,8 +331,9 @@ function showView(name) {
   }
   if (name === 'session') refit();
   if (name === 'repositories') repositories.load();
-  if (name === 'timeline') timeline.load();
   renderAll();
+  // After it has the sessions, whose states go with the steps it reads.
+  if (name === 'timeline') timeline.load();
 }
 
 // True when Settings can be left; with unsaved changes it asks first, and go runs again if they are dropped.

@@ -62,7 +62,7 @@ export function createTimeline({ dir, now = Date.now, onError = (err) => console
   function prune() {
     for (const day of days().filter((d) => d < firstKept())) {
       try {
-        fs.rmSync(path.join(dir, `${day}.jsonl`), { force: true });
+        fs.rmSync(fileOf(day), { force: true });
       } catch {
         // held open by another program: the next day tries again
       }
@@ -70,18 +70,27 @@ export function createTimeline({ dir, now = Date.now, onError = (err) => console
   }
   const kept = () => days().filter((day) => day >= firstKept());
 
+  const fileOf = (day) => path.join(dir, `${day}.jsonl`);
+  const append = (day, steps) => fs.appendFileSync(fileOf(day), steps.map((step) => `${JSON.stringify(step)}\n`).join(''));
+
+  // A day's file begins with what goes on into it, so it needs none of those before it, which are deleted in time.
+  function begin(day) {
+    if (fs.existsSync(fileOf(day))) return;
+    const into = carriedInto(day);
+    if (into.carried.length) append(day, [{ at: new Date(`${day}T00:00:00`).toISOString(), kind: 'day', ...into }]);
+  }
+
   function write(at, steps) {
     const day = dayOf(at);
     fs.mkdirSync(dir, { recursive: true });
-    if (day !== today) prune();
-    today = day;
-    fs.appendFileSync(path.join(dir, `${day}.jsonl`), steps.map((step) => `${JSON.stringify({ at: new Date(at).toISOString(), ...step })}\n`).join(''));
+    begin(day);
+    append(day, steps.map((step) => ({ at: new Date(at).toISOString(), ...step })));
   }
 
   function stepsOf(day) {
     let text = '';
     try {
-      text = fs.readFileSync(path.join(dir, `${day}.jsonl`), 'utf8');
+      text = fs.readFileSync(fileOf(day), 'utf8');
     } catch {
       // nothing happened that day
     }
@@ -96,10 +105,15 @@ export function createTimeline({ dir, now = Date.now, onError = (err) => console
 
   // The sessions that were still at something when the day began, and whether foreman was off by then.
   function carriedInto(day) {
-    const open = new Map();
+    let open = new Map();
     let off = false;
-    for (const step of kept().filter((d) => d < day).sort().flatMap(stepsOf)) {
-      if (step.kind === 'off' || step.kind === 'on') off = step.kind === 'off';
+    const own = stepsOf(day)[0];
+    if (own?.kind === 'day') return { carried: own.carried, off: own.off };
+    for (const step of days().filter((d) => d < day).sort().flatMap(stepsOf)) {
+      if (step.kind === 'day') {
+        open = new Map(step.carried.map((c) => [c.id, c]));
+        off = step.off;
+      } else if (step.kind === 'off' || step.kind === 'on') off = step.kind === 'off';
       else if (RESTS.has(step.kind)) open.delete(step.id);
       else if (DOING[step.kind] || open.has(step.id)) open.set(step.id, { id: step.id, title: step.title, repo: step.repo, edits: step.edits, doing: DOING[step.kind] ?? open.get(step.id).doing });
     }
@@ -128,7 +142,7 @@ export function createTimeline({ dir, now = Date.now, onError = (err) => console
       }
     },
 
-    // Called when foreman starts and every minute since. After a gap, which nobody knows what happened in, the days say when
+    // Called when foreman starts and every minute since, which is also what begins a day nothing happens in. After a gap, which nobody knows what happened in, the days say when
     // it began and ended, so that no session seems to have worked through it.
     beat() {
       try {
@@ -138,6 +152,12 @@ export function createTimeline({ dir, now = Date.now, onError = (err) => console
           write(now(), [{ kind: 'on' }]);
         }
         fs.mkdirSync(dir, { recursive: true });
+        const day = dayOf(now());
+        if (day !== today) {
+          begin(day);
+          prune();
+          today = day;
+        }
         fs.writeFileSync(aliveFile, new Date(now()).toISOString());
       } catch (err) {
         onError(err);
@@ -150,7 +170,7 @@ export function createTimeline({ dir, now = Date.now, onError = (err) => console
       const known = [...new Set([current, ...kept()])];
       const asked = day ?? current;
       if (!known.includes(asked)) throw Object.assign(new Error('that day is not kept'), { status: 404 });
-      return { day: asked, today: current, days: known, steps: stepsOf(asked), ...carriedInto(asked) };
+      return { day: asked, today: current, days: known, steps: stepsOf(asked).filter((s) => s.kind !== 'day'), ...carriedInto(asked) };
     },
   };
 }

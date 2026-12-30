@@ -16,6 +16,9 @@ export function createTimeline(root, { onOpen }) {
   let day = null;
   let asked = 0;
   let due = null;
+  // The state each session was in when the steps were read. One that changed since is drawn as it was until they are read
+  // again, or what it was doing would seem to have stopped at its last step.
+  let states = new Map();
   // The sessions whose steps are open, across redraws.
   const open = new Set();
 
@@ -29,10 +32,13 @@ export function createTimeline(root, { onOpen }) {
     const mine = asked;
     clearTimeout(due);
     due = null;
+    // Taken before asking: a change that comes meanwhile may not be in the answer.
+    const then = new Map((state?.sessions ?? []).map((s) => [s.id, s.state]));
     try {
       const next = await api('GET', `/api/timeline${day ? `?day=${day}` : ''}`);
       if (mine !== asked) return;
       data = next;
+      states = then;
       problem = null;
     } catch (err) {
       if (mine !== asked) return;
@@ -72,7 +78,7 @@ export function createTimeline(root, { onOpen }) {
     const shown = data?.day;
     days.replaceChildren(...(data?.days ?? []).map((d) => el('button', { type: 'button', class: `pill${d === shown ? ' on' : ''}`, 'aria-pressed': String(d === shown), 'data-at': `day:${d}`, onclick: () => pick(d === data.today ? null : d) }, dayLabel(d, data.today))));
     const now = Date.now();
-    const rows = data ? timelineRows(data, state.sessions, now) : [];
+    const rows = data ? timelineRows(data, state.sessions.map((s) => ({ ...s, state: states.get(s.id) ?? s.state })), now) : [];
     const axis = rows.length ? timelineAxis(rows, data.day === data.today ? now : null) : null;
     list.replaceChildren(
       ...(problem ? [el('p', { class: 'source-error', role: 'alert' }, problem)] : []),
