@@ -10,7 +10,7 @@ import { createInbox } from './inbox.js';
 import { icon } from './icons.js';
 import { savedKey } from './key.js';
 import { isMac, setShortcutStyle, shortcutOf, withKeys } from './keys.js';
-import { accountFilters, accountLabel, cardTitle, hasNews, isDone, isLive, itemKey, keyOnlyActions, kindOf, needsKey, nextWaiting, sinceLooked, soundEvent, stateCounts, filterByAccount, usageAccount } from './model.js';
+import { accountFilters, accountLabel, cardTitle, deskSections, hasNews, isDone, isLive, itemKey, keyOnlyActions, kindOf, needsKey, neighbor, nextWaiting, sinceLooked, soundEvent, stateCounts, filterByAccount, usageAccount } from './model.js';
 import { busyButtons, openNewSession } from './new-session.js';
 import { createOwnNews } from './own-news.js';
 import { openPalette } from './palette.js';
@@ -797,6 +797,13 @@ function goToWaiting(among = () => true) {
   pick(target.id);
 }
 
+// In the order on screen, which on a desktop starts with its own.
+function goToNeighbor(step) {
+  const listed = view === 'desk' ? deskSections(numbered(), desk.list()).flatMap((section) => section.sessions) : numbered();
+  const target = neighbor(listed, viewingId(), step);
+  if (target && target.id !== viewingId()) pick(target.id);
+}
+
 // On a desktop, a session on one is focused there, on the current one first; any other opens on its own.
 function pick(id) {
   const where = view === 'desk' && desk.deskOf(id);
@@ -897,15 +904,21 @@ function paletteItems() {
 // ---- keyboard ----------------------------------------------------------------------------------------------------
 
 const typing = (node) => ['INPUT', 'TEXTAREA', 'SELECT'].includes(node.tagName);
+const inField = (node) => typing(node) && !node.closest('.tile, #term-host');
 
 // Focus has a key only where there is something to focus on; anywhere else it is the page's.
-const takesKey = ({ action }, target) => (action === 'focus' ? canFocus() : !action.endsWith('-tile') || takesTileKey(action, target));
+function takesKey({ action }, target) {
+  if (action === 'focus') return canFocus();
+  // Alt with an arrow opens a drop-down or a time, and moves through a text on a Mac.
+  if (action === 'neighbor') return !inField(target);
+  return !action.endsWith('-tile') || takesTileKey(action, target);
+}
 
 // Only a desktop has tiles, and only a session on one has a tile to go back to: anywhere else their keys are the
 // terminal's. A name being typed keeps the keyboard too.
 function takesTileKey(action, target) {
   const goesBack = action === 'open-tile' && view === 'session' && desk.deskOf(selectedId) !== null;
-  return (view === 'desk' || goesBack) && (!typing(target) || Boolean(target.closest('.tile, #term-host')));
+  return (view === 'desk' || goesBack) && !inField(target);
 }
 
 // Captured before the terminal sees the key, so Alt+digit never reaches claude as an escape sequence.
@@ -922,6 +935,7 @@ document.addEventListener('keydown', (ev) => {
     else if (shortcut.action === 'settings') toggleSettings();
     else if (shortcut.action === 'new') openNew();
     else if (shortcut.action === 'next-waiting') goToWaiting();
+    else if (shortcut.action === 'neighbor') { if (!ev.repeat) goToNeighbor(step); }
     else if (shortcut.action === 'desk') cycleDesks(ev.repeat, step);
     else if (shortcut.action === 'next-tile') { if (!ev.repeat) desk.next(step); }
     else if (shortcut.action === 'large-tile') { if (!ev.repeat && desk.isLarge !== null) desk.resize(); }

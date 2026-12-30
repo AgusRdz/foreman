@@ -154,3 +154,18 @@ test('a Mac is told apart by its platform', () => {
   // null, not undefined, which would read the navigator Node has of its own: on a Mac, that of a Mac.
   assert.equal(isMac(null), false);
 });
+
+test('Alt with the up or down arrow goes to the session above or below, and with Control+Option chosen it takes Control too', () => {
+  const press = (mods) => ['ArrowUp', 'ArrowDown', 'ArrowLeft'].map((code) => shortcutOf(key(code, mods)));
+  const both = [{ action: 'neighbor', back: true }, { action: 'neighbor' }, null];
+  const none = [null, null, null];
+  assert.deepEqual(press({ altKey: true }), both);
+  for (const mods of [{}, { altKey: true, shiftKey: true }, { altKey: true, ctrlKey: true }, { altKey: true, metaKey: true }]) assert.deepEqual(press(mods), none);
+  setShortcutStyle(true);
+  try {
+    assert.deepEqual([press({ altKey: true, ctrlKey: true }), press({ altKey: true })], [both, none]);
+    assert.equal(withKeys('Alt+↑ / Alt+↓'), '⌃⌥↑ / ⌃⌥↓');
+  } finally {
+    setShortcutStyle(false);
+  }
+});

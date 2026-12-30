@@ -169,6 +169,14 @@ export function nextWaiting(sessions, selectedId) {
   return around.find((s) => s.state === 'waiting') ?? around.find((s) => s.done) ?? null;
 }
 
+// The live session after (step 1) or before (step -1) the selected one in a list, going round. With none selected, or one
+// that is not in the list, the first or the last.
+export function neighbor(listed, selectedId, step) {
+  const list = step > 0 ? listed : [...listed].reverse();
+  const from = list.findIndex((s) => s.id === selectedId) + 1;
+  return [...list.slice(from), ...list.slice(0, from)].find(isLive) ?? null;
+}
+
 // The server stamps a time only on some transitions, so the latest of those stands in for "last activity".
 export const lastActivityAt = (s) => [s.createdAt, s.lastAnsweredAt, s.waitingSince, s.stopped?.at, s.endedAt].filter(Boolean).sort().at(-1);
 

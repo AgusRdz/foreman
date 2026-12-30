@@ -5,6 +5,7 @@
 | Shortcut | Does |
 | - | - |
 | `Alt+1` to `Alt+9` | select the session listed in that position |
+| `Alt+↑` / `Alt+↓` | select the live session above / below in the list, going round; a field you type in keeps them |
 | `Alt+J` | select the next session waiting for you, or else the next one done |
 | `Alt+I` / `Alt+,` | Inbox / Settings; `Alt+,` again goes back to where you were |
 | `Alt+M` / `Alt+Shift+M` | the desktop; on one, the next desktop / the one before |

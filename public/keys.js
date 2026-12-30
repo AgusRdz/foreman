@@ -31,6 +31,7 @@ const CYCLES = new Set(['KeyM', 'KeyG']);
 // The ones that do something else with Shift.
 const SHIFTED = { 'large-tile': { action: 'open-tile' }, sidebar: { action: 'focus' } };
 const DIGIT = /^Digit([1-9])$/;
+const ARROWS = { ArrowUp: { action: 'neighbor', back: true }, ArrowDown: { action: 'neighbor' } };
 
 // On a Mac, Option types characters (Option+N then n is ñ, Option+1 is ¡), so Settings can move foreman's shortcuts to
 // Control+Option, and desktops to Control+Option+Shift, leaving Option to the terminal.
@@ -54,9 +55,14 @@ export function shortcutOf(ev) {
     return digit ? { action: 'desktop', index: Number(digit[1]) - 1 } : null;
   }
   if (ev.type !== 'keydown' || !ev.altKey || ev.ctrlKey || ev.metaKey) return null;
-  if (ev.shiftKey) return shiftActionOf(ev);
+  return ev.shiftKey ? shiftActionOf(ev) : plainActionOf(ev);
+}
+
+// What the key does with the modifiers of the shortcuts in use, and no other.
+function plainActionOf(ev) {
   const action = altActionOf(ev);
   if (action) return { action };
+  if (ARROWS[ev.code]) return ARROWS[ev.code];
   const digit = DIGIT.exec(ev.code);
   return digit ? { action: 'session', index: Number(digit[1]) - 1 } : null;
 }
@@ -72,7 +78,5 @@ function controlOptionShortcut(ev) {
   if (ev.type !== 'keydown' || !ev.ctrlKey || !ev.altKey || ev.metaKey) return null;
   const digit = DIGIT.exec(ev.code);
   if (ev.shiftKey) return digit ? { action: 'desktop', index: Number(digit[1]) - 1 } : shiftActionOf(ev);
-  const action = altActionOf(ev);
-  if (action) return { action };
-  return digit ? { action: 'session', index: Number(digit[1]) - 1 } : null;
+  return plainActionOf(ev);
 }

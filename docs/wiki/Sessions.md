@@ -44,7 +44,7 @@ how many there are, and the dot of the one that most needs you (waiting, then wo
 repository, and so does a folder inside it.
 
 Click a heading to fold or unfold the group, also with one of its sessions selected. The browser remembers it, and a
-folded group opens when you select a session in it, until you select one elsewhere. A repository with one live session has no heading. `Alt+1` to `Alt+9` and `Alt+J` follow this order, folded or not; `Alt+J` goes to the next session waiting for you, or with
+folded group opens when you select a session in it, until you select one elsewhere. A repository with one live session has no heading. `Alt+1` to `Alt+9`, `Alt+↑` / `Alt+↓` and `Alt+J` follow this order, folded or not; `Alt+J` goes to the next session waiting for you, or with
 none waiting, to the next one done.
 
 ### On a desktop
