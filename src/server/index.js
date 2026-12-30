@@ -82,6 +82,8 @@ const notifier = createNotifier({
   mac: process.platform === 'darwin' ? createMacNotifier({ home, icon: path.join(publicDir, 'icon-512.png'), origin: `http://127.0.0.1:${port}/` }) : null,
 });
 const timeline = createTimeline({ dir: path.join(home, 'timeline') });
+// Not before the port is this server's: a second foreman start ends there, and must write nothing.
+const BEAT_MS = 60_000;
 const claudeProcesses = () => processDirs({ accounts: currentConfig().accounts, sessions: manager.list() });
 const manager = createSessionManager({
   registry: createRegistry(path.join(home, 'sessions.json')),
@@ -177,6 +179,8 @@ app.server.listen(port, '127.0.0.1', () => {
   fs.mkdirSync(home, { recursive: true });
   fs.writeFileSync(pidFile, JSON.stringify({ pid: process.pid, port }));
   console.log(`foreman listening on http://127.0.0.1:${port}`);
+  timeline.beat();
+  setInterval(timeline.beat, BEAT_MS).unref();
   inbox.start().catch(report('inbox'));
   scheduler.start();
   setInterval(() => { manager.pruneOutside(); manager.sweepEnded(); manager.closeFinished().catch(report('closing finished reviews')); }, PRUNE_MS).unref();

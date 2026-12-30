@@ -209,7 +209,8 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
       registry.remove(id);
       throw err;
     }
-    onStep(null, view(session));
+    // Told with the time it began: claude's first hooks may have come before this.
+    onStep(null, view(session), Date.parse(session.createdAt));
     onChange();
     return view(session);
   }
@@ -281,6 +282,7 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
         }
       }
       await untilExited(id);
+      const began = now();
       // Stored before the spawn for the same reason as in create.
       registry.put(next);
       try {
@@ -289,7 +291,7 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
         registry.put(session);
         throw err;
       }
-      onStep(session, view(next));
+      onStep(session, view(next), began);
       onChange();
       return view(next);
     },

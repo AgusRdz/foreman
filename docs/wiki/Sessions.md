@@ -90,8 +90,9 @@ whole window: when it worked and when it waited for you, its commits, and its te
 is a summary; open it for the steps with their time. Press a name to open the session.
 
 foreman keeps the last seven days, one button each. It saves when each step happened, its kind, how many edits there
-were, and the session's name and repository: never a prompt, a command or a file's name. A session you dismissed stays
-in its days. Those started outside foreman are not in it, and neither is what happened while foreman was not running.
+were, and the session's name or title and its repository: never a prompt, a command or a file's name. A session you
+dismissed stays in its days. Those started outside foreman are not in it, and the time when foreman was not running or the
+computer slept is left empty.
 
 ## A session open
 

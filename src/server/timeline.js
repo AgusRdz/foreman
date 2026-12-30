@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const DAYS_KEPT = 7;
+// Longer than this without a beat, foreman was not running or the computer slept.
+const GAP_MS = 3 * 60_000;
 const DAY_FILE = /^(\d{4}-\d{2}-\d{2})\.jsonl$/;
 
 // Days are those of the computer's clock, as the person sees them.
@@ -24,7 +26,8 @@ export function stepsBetween(before, after) {
     more('commits') && { kind: 'commit' },
     more('tests') && { kind: 'tests', result: is.lastTest },
     turned && after.state === 'waiting' && { kind: 'waiting' },
-    turned && before.state === 'waiting' && after.state === 'working' && !more('prompts') && { kind: 'goes-on' },
+    // After an answer of mine in the terminal, or by itself, as when a task in the background reports back.
+    turned && after.state === 'working' && !more('prompts') && { kind: 'goes-on' },
     answered && { kind: 'answered' },
     stopped && { kind: 'stopped', why: after.stopped.why },
     // A /clear in the middle of a turn leaves it neither answered nor stopped.
@@ -32,6 +35,13 @@ export function stepsBetween(before, after) {
     turned && after.state === 'ended' && { kind: 'ended' },
   ].filter(Boolean);
 }
+
+// What a step leaves a session doing; any other of those that end a turn leaves it doing nothing.
+const DOING = { prompt: 'working', 'goes-on': 'working', waiting: 'waiting' };
+const RESTS = new Set(['started', 'resumed', 'answered', 'stopped', 'rest', 'ended']);
+
+// Its title in the list may be the start of its first prompt, which is not for keeping.
+const titleOf = (s) => s.name || (s.action ? `${s.action}${s.key ? ` #${s.key}` : ''}: ${s.repo}` : s.aiTitle) || path.basename(s.cwd);
 
 // What each session did, a file a day, for a week: when, which session, under which name and repository, and what kind of
 // step. Never a prompt's text, a command or a file's name. A session dismissed since is still in its days.
@@ -50,22 +60,85 @@ export function createTimeline({ dir, now = Date.now, onError = (err) => console
     return dayOf(new Date(d.getFullYear(), d.getMonth(), d.getDate() - (DAYS_KEPT - 1)).getTime());
   }
   function prune() {
-    for (const day of days()) if (day < firstKept()) fs.rmSync(path.join(dir, `${day}.jsonl`), { force: true });
+    for (const day of days().filter((d) => d < firstKept())) {
+      try {
+        fs.rmSync(path.join(dir, `${day}.jsonl`), { force: true });
+      } catch {
+        // held open by another program: the next day tries again
+      }
+    }
   }
   const kept = () => days().filter((day) => day >= firstKept());
 
+  function write(at, steps) {
+    const day = dayOf(at);
+    fs.mkdirSync(dir, { recursive: true });
+    if (day !== today) prune();
+    today = day;
+    fs.appendFileSync(path.join(dir, `${day}.jsonl`), steps.map((step) => `${JSON.stringify({ at: new Date(at).toISOString(), ...step })}\n`).join(''));
+  }
+
+  function stepsOf(day) {
+    let text = '';
+    try {
+      text = fs.readFileSync(path.join(dir, `${day}.jsonl`), 'utf8');
+    } catch {
+      // nothing happened that day
+    }
+    return text.split('\n').filter(Boolean).flatMap((line) => {
+      try {
+        return [JSON.parse(line)];
+      } catch {
+        return []; // a line cut short by a crash
+      }
+    }).sort((a, b) => a.at.localeCompare(b.at));
+  }
+
+  // The sessions that were still at something when the day began, and whether foreman was off by then.
+  function carriedInto(day) {
+    const open = new Map();
+    let off = false;
+    for (const step of kept().filter((d) => d < day).sort().flatMap(stepsOf)) {
+      if (step.kind === 'off' || step.kind === 'on') off = step.kind === 'off';
+      else if (RESTS.has(step.kind)) open.delete(step.id);
+      else if (DOING[step.kind] || open.has(step.id)) open.set(step.id, { id: step.id, title: step.title, repo: step.repo, edits: step.edits, doing: DOING[step.kind] ?? open.get(step.id).doing });
+    }
+    return { carried: [...open.values()], off };
+  }
+
+  const aliveFile = path.join(dir, 'alive');
+  function lastBeat() {
+    try {
+      return Date.parse(fs.readFileSync(aliveFile, 'utf8'));
+    } catch {
+      return NaN;
+    }
+  }
+
   return {
     // The number of edits goes on every step: what a turn edited is the difference between two of them.
-    record(before, after) {
+    record(before, after, at = now()) {
       const steps = stepsBetween(before, after);
       if (!steps.length) return;
-      const day = dayOf(now());
-      const facts = { at: new Date(now()).toISOString(), id: after.id, title: after.title, repo: path.basename(after.workspace ?? after.cwd), edits: after.activity?.edits ?? 0 };
+      const facts = { id: after.id, title: titleOf(after), repo: path.basename(after.workspace ?? after.cwd), edits: after.activity?.edits ?? 0 };
       try {
+        write(at, steps.map((step) => ({ ...facts, ...step })));
+      } catch (err) {
+        onError(err);
+      }
+    },
+
+    // Called when foreman starts and every minute since. After a gap, which nobody knows what happened in, the days say when
+    // it began and ended, so that no session seems to have worked through it.
+    beat() {
+      try {
+        const last = lastBeat();
+        if (now() - last > GAP_MS) {
+          write(last, [{ kind: 'off' }]);
+          write(now(), [{ kind: 'on' }]);
+        }
         fs.mkdirSync(dir, { recursive: true });
-        if (day !== today) prune();
-        today = day;
-        fs.appendFileSync(path.join(dir, `${day}.jsonl`), steps.map((step) => `${JSON.stringify({ ...facts, ...step })}\n`).join(''));
+        fs.writeFileSync(aliveFile, new Date(now()).toISOString());
       } catch (err) {
         onError(err);
       }
@@ -77,20 +150,7 @@ export function createTimeline({ dir, now = Date.now, onError = (err) => console
       const known = [...new Set([current, ...kept()])];
       const asked = day ?? current;
       if (!known.includes(asked)) throw Object.assign(new Error('that day is not kept'), { status: 404 });
-      let text = '';
-      try {
-        text = fs.readFileSync(path.join(dir, `${asked}.jsonl`), 'utf8');
-      } catch {
-        // nothing happened yet
-      }
-      const steps = text.split('\n').filter(Boolean).flatMap((line) => {
-        try {
-          return [JSON.parse(line)];
-        } catch {
-          return []; // a line cut short by a crash
-        }
-      });
-      return { day: asked, today: current, days: known, steps };
+      return { day: asked, today: current, days: known, steps: stepsOf(asked), ...carriedInto(asked) };
     },
   };
 }

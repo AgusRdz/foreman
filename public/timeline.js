@@ -44,7 +44,7 @@ export function createTimeline(root, { onOpen }) {
   // Null is today, so a page left open goes on to the next day.
   function pick(next) {
     day = next;
-    data = data && { ...data, day: next ?? data.today, steps: [] };
+    data = data && { ...data, day: next ?? data.today, steps: [], carried: [] };
     load();
   }
 
@@ -72,8 +72,8 @@ export function createTimeline(root, { onOpen }) {
     const shown = data?.day;
     days.replaceChildren(...(data?.days ?? []).map((d) => el('button', { type: 'button', class: `pill${d === shown ? ' on' : ''}`, 'aria-pressed': String(d === shown), 'data-at': `day:${d}`, onclick: () => pick(d === data.today ? null : d) }, dayLabel(d, data.today))));
     const now = Date.now();
-    const rows = data ? timelineRows(data.steps, state.sessions, { now, isToday: data.day === data.today }) : [];
-    const axis = rows.length ? timelineAxis(rows, { now, isToday: data.day === data.today }) : null;
+    const rows = data ? timelineRows(data, state.sessions, now) : [];
+    const axis = rows.length ? timelineAxis(rows, data.day === data.today ? now : null) : null;
     list.replaceChildren(
       ...(problem ? [el('p', { class: 'source-error', role: 'alert' }, problem)] : []),
       ...(axis ? [
@@ -85,17 +85,22 @@ export function createTimeline(root, { onOpen }) {
     if (focused) root.querySelector(`[data-at="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
   }
   const redraw = deferWhilePressed(root, draw);
+  // Read again, once for all the changes that come together.
+  const soon = () => { due ??= setTimeout(load, RELOAD_MS); };
 
   return {
     load,
     // Null while it is not on screen: it draws when it is.
     update(next) {
       state = next;
-      if (state) redraw();
+      if (!state) return;
+      // Left open past midnight, today is another day.
+      if (data && day === null && new Date().toDateString() !== new Date(`${data.today}T12:00:00`).toDateString()) soon();
+      redraw();
     },
-    // Sessions changed: today is read again, once for all that come together.
+    // Sessions changed, which only today shows.
     changed() {
-      if (state && day === null) due ??= setTimeout(load, RELOAD_MS);
+      if (state && day === null) soon();
     },
   };
 }
