@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { ask, git } from './changes.js';
 import { eachLimit } from './inbox/item.js';
@@ -19,33 +20,45 @@ export function parseBranches(text) {
   });
 }
 
-// The folder that stands for a repository: that of its main checkout, whichever of its worktrees or folders is asked. With
-// a bare repository, or as a submodule, git keeps the main one somewhere nobody works in, so the checkout itself is it.
-async function checkoutOf(folder, trees) {
-  const main = trees[0]?.path;
-  if (main && await fs.stat(path.join(main, '.git')).catch(() => null)) return realPath(main);
-  const top = await ask(folder, ['rev-parse', '--show-toplevel']);
-  return realPath(top ?? folder);
-}
+const isCheckout = async (dir) => Boolean(await fs.stat(path.join(dir, '.git')).catch(() => null));
 
 // The repositories something is going on in: those of the sessions listed, the favorites, and the ones the Inbox has an
 // item of. Each says its branches and worktrees, and the folders it was found by, so the page can put the rest under it.
 // It only reads, and never fetches.
-export function createRepositories({ getSessions, getFavorites, getItems }) {
+export function createRepositories({ getSessions, getFavorites, getItems, home = os.homedir() }) {
   async function look(folder) {
     if (!(await fs.stat(folder).catch(() => null))?.isDirectory()) return { path: folder, git: false, gone: true };
-    const listing = await ask(folder, ['worktree', 'list', '--porcelain', '-z']);
-    if (!listing) return { path: await realPath(folder), git: false };
-    const trees = parseWorktrees(listing);
-    return { path: await checkoutOf(folder, trees), git: true, trees };
+    const here = await realPath(folder);
+    let top;
+    try {
+      top = await realPath((await git(folder, ['rev-parse', '--show-toplevel'])).trim());
+    } catch (err) {
+      // Outside a repository git fails too, so its reason is told only when it did not answer, or in a checkout.
+      return { path: here, git: false, ...((err.status !== 502 || await isCheckout(folder)) && { problem: err.message }) };
+    }
+    // A home folder kept in git, for its dotfiles, does not make every folder in it part of that repository.
+    if (top === await realPath(home) && here !== top) return { path: here, git: false };
+    let trees;
+    try {
+      trees = parseWorktrees(await git(folder, ['worktree', 'list', '--porcelain', '-z']));
+    } catch (err) {
+      return { path: top, git: true, trees: [], problem: err.message };
+    }
+    // The main checkout stands for the repository, whichever of its worktrees was asked. With a bare repository, or in a
+    // submodule, git keeps the main one where nobody works, so it is no worktree and the checkout asked stands for itself.
+    if (await isCheckout(trees[0].path)) return { path: await realPath(trees[0].path), git: true, trees };
+    return { path: top, git: true, trees: trees.slice(1) };
   }
 
   async function describe(root, trees) {
     const worktrees = await Promise.all(trees.filter((t) => !t.gone).map(async (t) => ({ path: await realPath(t.path), branch: t.branch })));
     const branches = parseBranches(await git(root, ['for-each-ref', '--sort=-committerdate', `--format=${BRANCH_FORMAT}`, 'refs/heads']));
+    // A branch pushed without -u has no upstream, and one made from origin/main has that of another, so a remote branch of
+    // its own name is what tells it was pushed.
+    const pushed = new Set((await git(root, ['for-each-ref', '--format=%(refname:lstrip=3)', 'refs/remotes'])).split('\n'));
     return {
       branch: await ask(root, ['symbolic-ref', '--quiet', '--short', 'HEAD']),
-      branches: branches.slice(0, BRANCHES_MAX), branchCount: branches.length,
+      branches: branches.slice(0, BRANCHES_MAX).map((b) => ({ ...b, pushed: pushed.has(b.name) })), branchCount: branches.length,
       worktrees: worktrees.filter((t) => t.path !== root).map((t) => ({ ...t, name: path.basename(t.path) })),
     };
   }
@@ -65,7 +78,7 @@ export function createRepositories({ getSessions, getFavorites, getItems }) {
         try {
           Object.assign(repo, await describe(repo.path, repo.trees));
         } catch (err) {
-          repo.problem = err.message;
+          repo.problem ??= err.message;
         }
       });
       return list.map(({ trees, ...repo }) => ({ ...repo, folders: repo.folders.sort() })).sort((a, b) => a.name.localeCompare(b.name) || a.path.localeCompare(b.path));

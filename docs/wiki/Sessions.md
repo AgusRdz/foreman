@@ -76,12 +76,12 @@ worktrees. **New session** on one opens the dialog with it already picked.
 - It lists the repositories with a session, live or ended, those with a [favorite](Launching-sessions.md) star, and
   those with something of yours in the Inbox. The ones with a live session go first.
 - A session or a clone in a worktree goes under its main checkout.
-- A branch says when it is checked out or in a worktree, how many commits it has to push or is behind, when it is only
-  on this computer, and when its remote branch is gone.
+- A branch says when it is checked out or in a worktree, how many commits it has to push or is behind, when no remote
+  has one of its name, and when the one it followed is gone.
 - Pull requests and issues come from the Inbox, so they need GitHub or GitLab on in Settings, Integrations.
 
 foreman only reads the repositories, and never fetches: the counts are those of your last fetch. It reads them when you
-open the view, when a session finishes a turn, and with the refresh button.
+open the view, when a session finishes a turn, and with the refresh button. It needs git 2.36 or later.
 
 ## A session open
 

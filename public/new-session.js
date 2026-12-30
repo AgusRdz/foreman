@@ -15,11 +15,11 @@ export function busyButtons(err, { onShow, onWorktree }) {
 const baseName = (path) => path.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || path;
 
 // The dialog is built fresh on each open: its state is one choice of place, action, number, name and options.
-export function openNewSession(dialog, { repos, roots, actions, accounts = [], sessions = [], action = null, path = '', onLaunch, onStarted, onFavorite, onShow, onResume }) {
+export function openNewSession(dialog, { repos, roots, actions, accounts = [], sessions = [], action = null, path = '', plainFolder = false, onLaunch, onStarted, onFavorite, onShow, onResume }) {
   const usable = keyOnlyActions(actions);
   // With a repository already picked, the tab is one that lists it.
   const starred = repos.some((r) => r.favorite && (!path || r.path === path));
-  const choice = { tab: starred ? 'favorites' : 'all', query: '', path, action, key: '', name: '', worktree: false, options: launchOptions(action) };
+  const choice = { tab: plainFolder ? 'folders' : starred ? 'favorites' : 'all', query: '', path, action, key: '', name: '', worktree: false, options: launchOptions(action) };
   const placesOf = {
     favorites: () => repos.filter((r) => r.favorite),
     all: () => repos,

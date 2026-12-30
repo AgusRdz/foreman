@@ -327,6 +327,7 @@ function showView(name) {
     desk.show();
   }
   if (name === 'session') refit();
+  if (name === 'repositories') repositories.load();
   renderAll();
 }
 
@@ -546,13 +547,12 @@ function showBoard() {
   localStorage.setItem(HOME_KEY, 'board');
   showView('board');
 }
-const repositories = createRepositories($('repositories-view'), { onOpen: (id) => select(id), onNew: (repo) => openNew(null, repo.folders) });
+const repositories = createRepositories($('repositories-view'), { onOpen: (id) => select(id), onNew: (repo) => openNew(null, repo) });
 function showRepositories() {
   if (!leaving(showRepositories)) return;
   selectedId = null;
   localStorage.setItem(HOME_KEY, 'repositories');
   showView('repositories');
-  repositories.load();
 }
 $('open-repositories').onclick = showRepositories;
 const showHome = () => ({ board: showBoard, repositories: showRepositories }[localStorage.getItem(HOME_KEY)] ?? showInbox)();
@@ -590,7 +590,7 @@ function renderAll() {
   usageMeter.show(usageAccount(shown.find((s) => s.id === viewingId()), config.accounts));
   images.update(view === 'session' ? session ?? null : null);
   desk.render(shown, config.actions);
-  repositories.update(view === 'repositories' ? { sessions: shown, actions: config.actions, items: inboxSnapshot?.items ?? [], sources: inboxSnapshot?.enabled ?? [], order: numbered().map((s) => s.id) } : null);
+  repositories.update(view === 'repositories' ? { sessions: shown, actions: config.actions, inbox: inboxSnapshot ?? { items: [], enabled: [] }, order: numbered().map((s) => s.id) } : null);
   board.update(view === 'board' ? { sessions: shown, actions: config.actions, accounts: config.accounts, tokens, order: numbered().map((s) => s.id) } : null);
   inbox.update({ snapshot: inboxSnapshot, autoReview: autoReviewStatus, actions: config.actions, sessions });
 }
@@ -623,12 +623,12 @@ function settle(id, on) {
   return select(id);
 }
 
-// With folders, the repository found by them is already picked.
-const openNew = guard(async (action, folders = []) => {
+// With a repository of that view, it is already picked: under the path Settings knows it by, or else its main checkout.
+const openNew = guard(async (action, repo = null) => {
   const on = view === 'desk' ? desk.list().find((d) => d.current) : null;
   const repos = await api('GET', '/api/repos?refresh=1');
   openNewSession($('new-dialog'), {
-    repos, roots: config.roots, actions: config.actions, accounts: config.accounts, sessions, action, path: folders.length ? (repos.find((r) => folders.includes(r.path))?.path ?? folders[0]) : '',
+    repos, roots: config.roots, actions: config.actions, accounts: config.accounts, sessions, action, path: repo ? (repos.find((r) => r.path === repo.path || repo.folders.includes(r.path))?.path ?? repo.path) : '', plainFolder: repo?.git === false,
     onShow: select,
     onStarted: (id) => settle(id, on),
     onResume: guard(async (id) => {
@@ -921,8 +921,8 @@ function connect() {
       if (sessions.find((s) => s.id === attachedId)?.state === 'ended') attachedId = null;
       const was = before.find((s) => s.id === selectedId)?.state;
       if (view === 'session' && was === 'working' && tabOf(selectedId) === 'changes' && sessions.find((s) => s.id === selectedId)?.state !== 'working') changes.refresh();
-      // A turn may have left a commit, a branch or a worktree, and a new session a repository not listed yet.
-      if (view === 'repositories' && (before.some((s) => s.state === 'working' && sessions.find((x) => x.id === s.id)?.state !== 'working') || sessions.some((s) => !before.some((x) => x.id === s.id)))) repositories.load();
+      // A turn may have left a commit, a branch or a worktree.
+      if (view === 'repositories' && before.some((s) => s.state === 'working' && sessions.find((x) => x.id === s.id)?.state !== 'working')) repositories.load();
       openFromLink();
       renderAll();
     } else if (msg.type === 'inbox') {

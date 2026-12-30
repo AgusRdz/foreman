@@ -200,10 +200,12 @@ export function repositoryBlocks(repos, sessions, items) {
   return [...blocks.filter((b) => b.live), ...blocks.filter((b) => !b.live)];
 }
 
+const isOwn = (b) => b.upstream?.endsWith(`/${b.name}`);
 // What to know of a branch, as [text, tone] tags.
 export const branchTags = (b, { branch, worktrees = [] }) => [
   b.name === branch && ['checked out', 'good'], worktrees.some((t) => t.branch === b.name) && ['in a worktree', ''],
-  b.gone ? ['its remote branch is gone', 'warn'] : !b.upstream && ['only here', ''], b.ahead > 0 && [`${b.ahead} to push`, 'warn'], b.behind > 0 && [`${b.behind} behind`, ''],
+  b.gone ? ['its remote branch is gone', 'warn'] : !b.pushed && ['only here', ''],
+  b.ahead > 0 && (isOwn(b) ? [`${b.ahead} to push`, 'warn'] : [`${b.ahead} ahead of ${b.upstream}`, '']), b.behind > 0 && [`${b.behind} behind${isOwn(b) ? '' : ` ${b.upstream}`}`, ''],
 ].filter(Boolean);
 
 export const stateCounts = (sessions) => ({

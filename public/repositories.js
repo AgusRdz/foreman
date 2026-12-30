@@ -2,7 +2,7 @@ import { api } from './api.js';
 import { deferWhilePressed, el } from './dom.js';
 import { icon } from './icons.js';
 import { ageLabel, withKeys } from './keys.js';
-import { branchTags, cardTitle, itemKey, lastActivityAt, repositoryBlocks, reviewTags, shownState, stateLabel } from './model.js';
+import { branchTags, cardTitle, itemKey, lastActivityAt, repositoryBlocks, reviewTags, shownState, stateLabel, workspaceOf } from './model.js';
 
 // Everything of one repository together: its sessions and its pull requests, which the page knows, and its branches and
 // worktrees, which the server reads from git when the view opens, when a session finishes a turn, or when asked.
@@ -11,6 +11,8 @@ export function createRepositories(root, { onOpen, onNew }) {
   let repos = null;
   let problem = null;
   let asked = 0;
+  // Folders the page heard of after the server listed the repositories, each asked for once.
+  const wanted = new Set();
 
   const hint = el('span', { class: 'muted' });
   const refresh = el('button', { type: 'button', class: 'btn icon', title: 'Refresh now', 'aria-label': 'Refresh now', onclick: () => load() }, icon('refresh'));
@@ -34,6 +36,14 @@ export function createRepositories(root, { onOpen, onNew }) {
     redraw();
   }
 
+  function askForNew() {
+    const known = new Set(repos.flatMap((r) => r.folders));
+    const fresh = [...state.sessions.map(workspaceOf), ...state.inbox.items.map((i) => i.clone)].filter((f) => f && !known.has(f) && !wanted.has(f));
+    if (!fresh.length) return;
+    for (const folder of fresh) wanted.add(folder);
+    load();
+  }
+
   const part = (label, count, rows, empty) => el('section', { class: 'repo-part', 'aria-label': label },
     el('h3', {}, label, count > 0 && el('span', { class: 'count' }, String(count))), rows.length ? rows : el('p', { class: 'muted' }, empty));
 
@@ -54,27 +64,28 @@ export function createRepositories(root, { onOpen, onNew }) {
   const treeRow = (t) => el('div', { class: 'repo-line-row', title: t.path }, el('span', { class: 'name mono' }, t.name), el('span', { class: 'tag' }, t.branch ?? 'no branch'));
 
   function block({ repo, sessions, items }) {
+    const { enabled, pending = [], errors = {} } = state.inbox;
     const more = (repo.branchCount ?? 0) - (repo.branches?.length ?? 0);
     return el('article', { class: 'repo-block', 'aria-label': repo.name },
       el('header', {}, el('h2', {}, repo.name), el('span', { class: 'path muted', title: repo.path }, repo.path), repo.branch && el('span', { class: 'tag mono' }, repo.branch),
         !repo.gone && el('button', { type: 'button', class: 'btn sm', 'data-at': `new:${repo.path}`, onclick: () => onNew(repo) }, 'New session')),
       el('div', { class: 'repo-parts' },
         part('Sessions', sessions.length, sessions.map(sessionRow), 'No session here.'),
-        state.sources.length > 0 && part('Pull requests and issues', items.length, items.map(itemRow), 'None of yours.'),
-        repo.git && !repo.problem && part('Branches', repo.branchCount, [...repo.branches.map((b) => branchRow(b, repo)), more > 0 && el('p', { class: 'muted' }, `and ${more} older`)].filter(Boolean), 'No branch yet.'),
+        enabled.length > 0 && part('Pull requests and issues', items.length, items.map(itemRow), pending.length ? 'Loading the inbox\u2026' : Object.keys(errors).length ? 'Not known, since the Inbox has an error.' : 'None of yours.'),
+        repo.branches && part('Branches', repo.branchCount, [...repo.branches.map((b) => branchRow(b, repo)), more > 0 && el('p', { class: 'muted' }, `and ${more} older`)].filter(Boolean), 'No branch yet.'),
         repo.worktrees?.length > 0 && part('Worktrees', repo.worktrees.length, repo.worktrees.map(treeRow))),
       repo.problem && el('p', { class: 'source-error', role: 'alert' }, repo.problem),
-      !repo.git && el('p', { class: 'muted' }, repo.gone ? 'This folder is gone.' : 'This folder is not a git repository.'));
+      !repo.git && !repo.problem && el('p', { class: 'muted' }, repo.gone ? 'This folder is gone.' : 'This folder is not a git repository.'));
   }
 
   function draw() {
     if (!state) return;
     const focused = root.contains(document.activeElement) ? document.activeElement.dataset.at : null;
-    hint.textContent = state.sources.length ? 'Repositories with a session, a favorite star, or something of yours in the Inbox.'
+    hint.textContent = state.inbox.enabled.length ? 'Repositories with a session, a favorite star, or something of yours in the Inbox.'
       : 'Repositories with a session or a favorite star. Turn GitHub or GitLab on in Settings, Integrations, to see your pull requests too.';
-    const blocks = repos ? repositoryBlocks(repos, state.sessions, state.items) : [];
+    const blocks = repos ? repositoryBlocks(repos, state.sessions, state.inbox.items) : [];
     list.replaceChildren(
-      ...(problem ? [el('p', { class: 'source-error', role: 'alert' }, problem)] : []),
+      ...[problem, ...Object.entries(state.inbox.errors ?? {}).map(([source, text]) => `${{ github: 'GitHub', gitlab: 'GitLab' }[source] ?? source}: ${text}`)].filter(Boolean).map((text) => el('p', { class: 'source-error', role: 'alert' }, text)),
       ...(blocks.length ? blocks.map(block) : problem ? [] : [el('p', { class: 'placeholder' }, repos ? 'No repository yet. Start a session, or star one in New session.' : 'Reading the repositories\u2026')]));
     // A row drawn again keeps the keyboard.
     if (focused) root.querySelector(`[data-at="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
@@ -86,7 +97,9 @@ export function createRepositories(root, { onOpen, onNew }) {
     // Null while it is not on screen: it draws when it is.
     update(next) {
       state = next;
-      if (state) redraw();
+      if (!state) return;
+      if (repos) askForNew();
+      redraw();
     },
   };
 }

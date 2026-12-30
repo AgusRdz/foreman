@@ -48,6 +48,7 @@ test('branches say how far they are from their remote one, and the latest are to
   for (let i = 0; i < 10; i += 1) git('branch', `b${i}`);
   const [repo] = await reader({ favorites: [dir] }).list();
   assert.deepEqual([repo.branchCount, repo.branches.length], [12, 10]);
+  assert.ok(repo.branches.filter((b) => b.name.startsWith('b')).every((b) => b.pushed === false));
   const all = parseBranches(git('for-each-ref', '--format=%(refname:short)%00%(committerdate:iso-strict)%00%(upstream:short)%00%(upstream:track,nobracket)', 'refs/heads'));
   const { at, ...main } = all.find((b) => b.name === 'main');
   assert.ok(Date.parse(at));
@@ -72,7 +73,31 @@ test('the checkouts of a bare repository stay on their own', async () => {
   const tree = path.join(path.dirname(bare), 'work');
   gitIn(bare)('worktree', 'add', '-q', tree, 'main');
   const [repo] = await reader({ sessions: [{ workspace: tree }] }).list();
-  assert.deepEqual([repo.path, repo.branch], [tree, 'main']);
+  assert.deepEqual([repo.path, repo.branch, repo.worktrees], [tree, 'main', []], 'the bare one is no place to work in');
+});
+
+test('a home folder kept in git does not take in the folders inside it', async () => {
+  const { dir } = makeRepo();
+  const notes = path.join(dir, 'notes');
+  fs.mkdirSync(notes);
+  const repositories = createRepositories({ getSessions: () => [{ workspace: notes }, { workspace: dir }], getFavorites: () => [], getItems: () => [], home: dir });
+  assert.deepEqual((await repositories.list()).map((r) => [r.path, r.git]).sort(), [[dir, true], [notes, false]].sort());
+});
+
+test('a checkout git cannot read says why', async () => {
+  const dir = tmp();
+  fs.writeFileSync(path.join(dir, '.git'), 'gitdir: /nowhere\n');
+  const [repo] = await reader({ sessions: [{ workspace: dir }] }).list();
+  assert.equal(repo.git, false);
+  assert.match(repo.problem, /^git rev-parse failed/);
+});
+
+test('a branch with a remote one of its name was pushed, whatever it follows', async () => {
+  const { dir, git } = makeRepo();
+  git('update-ref', 'refs/remotes/origin/feat/a', 'main');
+  for (const name of ['feat/a', 'feat/b']) git('branch', name);
+  const [repo] = await reader({ favorites: [dir] }).list();
+  assert.deepEqual(Object.fromEntries(repo.branches.map((b) => [b.name, b.pushed])), { main: false, 'feat/a': true, 'feat/b': false });
 });
 
 test('the page puts sessions and items under the repository their folder belongs to, the ones with a live session first', () => {
@@ -84,10 +109,12 @@ test('the page puts sessions and items under the repository their folder belongs
 });
 
 test('a branch says where it is checked out and what its remote lacks', () => {
-  const branch = (more) => ({ name: 'fix', upstream: 'origin/fix', ahead: 0, behind: 0, gone: false, ...more });
+  const branch = (more) => ({ name: 'fix', pushed: true, upstream: 'origin/fix', ahead: 0, behind: 0, gone: false, ...more });
   const tags = (b, repo = { branch: 'main' }) => branchTags(b, repo).map(([text]) => text);
   assert.deepEqual(tags(branch()), []);
   assert.deepEqual(tags(branch({ ahead: 2, behind: 1 }), { branch: 'fix' }), ['checked out', '2 to push', '1 behind']);
-  assert.deepEqual(tags(branch({ upstream: null }), { branch: 'main', worktrees: [{ branch: 'fix' }] }), ['in a worktree', 'only here']);
+  assert.deepEqual(tags(branch({ upstream: null })), [], 'pushed without -u');
+  assert.deepEqual(tags(branch({ upstream: 'origin/main', pushed: false, ahead: 2, behind: 3 })), ['only here', '2 ahead of origin/main', '3 behind origin/main']);
+  assert.deepEqual(tags(branch({ upstream: null, pushed: false }), { branch: 'main', worktrees: [{ branch: 'fix' }] }), ['in a worktree', 'only here']);
   assert.deepEqual(tags(branch({ gone: true })), ['its remote branch is gone']);
 });
