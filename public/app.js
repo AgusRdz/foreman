@@ -77,9 +77,10 @@ $('open-inbox').append(icon('inbox'));
 $('open-settings').append(icon('settings'));
 $('new-session').append(icon('plus'));
 $('open-desk').append(icon('layout-grid'));
-$('open-board').append(icon('columns'));
-$('open-repositories').append(icon('repo'));
-$('open-timeline').append(icon('clock'));
+$('open-views').append(icon('columns'));
+$('open-board').prepend(icon('columns'));
+$('open-repositories').prepend(icon('repo'));
+$('open-timeline').prepend(icon('clock'));
 
 // Below 640 px wide, a window or a wide one zoomed in, the list shows as the rail whatever was chosen, which is kept
 // for when the window is wide again; the toggle still opens it.
@@ -113,6 +114,7 @@ let focusOn = false;
 const canFocus = () => view === 'session' || view === 'desk';
 const inFocus = () => focusOn && canFocus();
 function setFocus(on) {
+  $('views-menu').hidePopover();
   focusOn = on;
   renderAll();
   // Hidden with the header or the list, or gone with the button that left, what had the keyboard gives it to the session.
@@ -350,6 +352,7 @@ const settings = createSettings($('settings-view'), {
 const WHOLE = new Set(['board', 'repositories', 'timeline']);
 
 function showView(name) {
+  $('views-menu').hidePopover();
   const was = view;
   // An error is about what was on screen when it happened, so it goes when the view does.
   if (name !== was) showError(null);
@@ -612,7 +615,7 @@ function showTimeline() {
   showView('timeline');
 }
 $('open-timeline').onclick = showTimeline;
-// Turned off in Settings, it has no button, and foreman does not open on it.
+// Turned off in Settings, it is not in the menu, and foreman does not open on it.
 const timelineOn = () => config.timelineDays !== null;
 function applyTimeline() {
   $('open-timeline').hidden = !timelineOn();
@@ -622,6 +625,30 @@ function applyTimeline() {
 }
 const showHome = () => ({ board: showBoard, repositories: showRepositories, timeline: showTimeline }[localStorage.getItem(HOME_KEY)] ?? showInbox)();
 $('open-board').onclick = showBoard;
+
+// The menu of the views: the browser opens it from its button and closes it with Escape or a press outside.
+const viewsMenu = $('views-menu');
+const viewItems = () => [...viewsMenu.children].filter((item) => !item.hidden);
+viewsMenu.addEventListener('beforetoggle', (ev) => {
+  if (ev.newState !== 'open') return;
+  const button = $('open-views').getBoundingClientRect();
+  viewsMenu.style.top = `${button.bottom + 6}px`;
+  viewsMenu.style.right = `${document.documentElement.clientWidth - button.right}px`;
+  for (const item of viewItems()) item.setAttribute('aria-checked', String(item.id === `open-${view}`));
+});
+viewsMenu.addEventListener('toggle', (ev) => {
+  if (ev.newState === 'open') (viewItems().find((item) => item.getAttribute('aria-checked') === 'true') ?? viewItems()[0]).focus();
+});
+viewsMenu.addEventListener('keydown', (ev) => {
+  const items = viewItems();
+  const at = items.indexOf(document.activeElement);
+  const to = { ArrowDown: (at + 1) % items.length, ArrowUp: (at - 1 + items.length) % items.length, Home: 0, End: items.length - 1 }[ev.key];
+  if (ev.key === 'Tab') viewsMenu.hidePopover();
+  if (to === undefined) return;
+  ev.preventDefault();
+  items[to].focus();
+});
+window.addEventListener('resize', () => viewsMenu.hidePopover());
 
 function toggleSettings() {
   if (leaving(toggleSettings)) showView(view === 'settings' ? beforeSettings : 'settings');

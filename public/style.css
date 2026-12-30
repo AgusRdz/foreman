@@ -163,6 +163,12 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .top .btn.icon { width: 32px; height: 32px; padding: 0; }
 .top .btn.ghost.icon { border-color: transparent; }
 .brand { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-weight: 700; font-size: 15px; letter-spacing: .3px; }
+.menu { position: fixed; inset: auto; margin: 0; padding: 4px; min-width: 170px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 20px var(--shadow); }
+.menu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 10px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.menu button:hover, .menu button:focus-visible { background: var(--selected); outline: none; }
+.menu button[aria-checked="true"] { color: var(--accent); }
+/* The last room there is, before the header is wider than the window. */
+@media (max-width: 440px) { .top { gap: 5px; padding: 0 8px; } }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .brand #brand-mark { display: inline-flex; color: var(--accent); }
 .brand #brand-mark path:last-child { stroke: var(--text); }

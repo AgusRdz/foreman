@@ -58,7 +58,7 @@ only the sessions of the desktop on screen show.
 
 ## The board
 
-The columns button in the header, or **Open the board** in the palette, shows every live session as a card in the column
+**Board** in the views menu of the header, or **Open the board** in the palette, shows every live session as a card in the column
 of its state, over the whole window: **Waiting for you**, the one that waits longest first, with what it asks;
 **Working**; **Done**, finished while you looked elsewhere; and **Idle**, where parked ones go last. A card changes
 column by itself. Press one to open its session; the arrow keys go from card to card and `Enter` opens one.
@@ -69,7 +69,7 @@ foreman opens on the board, the [repositories](#repositories), the [timeline](#t
 
 ## Repositories
 
-The book button in the header, or **Open the repositories** in the palette, puts what belongs to one repository
+**Repositories** in the views menu of the header, or **Open the repositories** in the palette, puts what belongs to one repository
 together, over the whole window: its sessions, your pull requests and issues in it, its ten latest branches and its
 worktrees. **New session** on one opens the dialog with it already picked.
 
@@ -85,7 +85,7 @@ open the view, when a session finishes a turn, and with the refresh button. It n
 
 ## The timeline
 
-The clock button in the header, or **Open the timeline** in the palette, shows what each session did today, over the
+**Timeline** in the views menu of the header, or **Open the timeline** in the palette, shows what each session did today, over the
 whole window: when it worked and when it waited for you, its commits, and its test runs in green or red. Under each one
 is a summary; open it for the steps with their time. Press a name to open the session.
 
