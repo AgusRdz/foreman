@@ -28,6 +28,7 @@ import { createNotifier } from './notify.js';
 import { createRegistry } from './registry.js';
 import { createRepositories } from './repositories.js';
 import { createRepoIndex } from './repos.js';
+import { CONSOLE_CLEANUP_MS, createConsoleCleanup } from './leftover-consoles.js';
 import { resolveExecutable } from './resolve.js';
 import { createScheduler } from './schedules.js';
 import { rotateLogs } from './logs.js';
@@ -169,6 +170,14 @@ const link = createHostLink({
   onExit: (id, code) => manager.exited(id, code),
   onGone: (id) => manager.lost(id),
 });
+const closeLeftoverConsoles = createConsoleCleanup({
+  // Asking the link starts a pty-host that is not running, so it is asked only with a session open.
+  livePids: async () => {
+    if (!manager.list().some((s) => !s.external && s.state !== 'ended')) return [];
+    return (await (await link.get()).list()).filter((p) => p.alive).map((p) => p.pid);
+  },
+  report: report('closing leftover consoles'),
+});
 const updates = createUpdateWatch({ current: version, binary: isBinary, manager: packageManager, exe: process.execPath, home, enabled: () => currentConfig().updates.check });
 updates.start();
 app = createApp({ access: createAccess({ key: ensurePageKey(home), openBrowser }), manager, changes, search: createSearch({ getSessions: () => manager.list() }), worktrees, worktreeInclude: createWorktreeInclude({ getRepos: () => repos.list(), getSessions: () => manager.list() }), skills: createSkills({ dir: path.join(defaultClaudeDir(), 'skills'), getAccounts: () => currentConfig().accounts }), images: claudeImages, favorites, repositories, timeline, configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks: () => allHooksFacts(settingsFiles(), hookSignature), installHooks: () => installHooksFiles(settingsFiles(), hookCommand(hookEntry)), openHost: link.open, publicDir, vendor, home, updates, onQuit: () => shutdown() });
@@ -195,6 +204,7 @@ app.server.listen(port, '127.0.0.1', () => {
   const keepLogsSmall = () => { if (currentConfig().cleanup.serverLogs) rotateLogs(home); };
   keepLogsSmall();
   setInterval(keepLogsSmall, LOG_CHECK_MS).unref();
+  setInterval(closeLeftoverConsoles, CONSOLE_CLEANUP_MS).unref();
   manager.reconcile().catch((err) => console.error(`foreman: could not reach the pty-host: ${err.message}`));
 });
 

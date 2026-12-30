@@ -37,3 +37,7 @@ The same checklist is in Settings, Integrations, with whether autostart is insta
 The sessions' terminals live in a separate process, the pty-host, which the server starts when it needs it. That is
 why sessions survive `foreman stop`, a crash of the server and `foreman update`. Only `foreman stop --all`, **Quit and
 end every session** in the page, or the machine shutting down end them.
+
+On Windows, a session that ends by itself leaves its console process (`conhost.exe`, about 8 MB) in the pty-host. The
+server closes it 30 to 60 minutes later, with any program still running in it. While no session is open it waits, because
+it finds the pty-host through one.
