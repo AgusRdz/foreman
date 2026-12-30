@@ -64,7 +64,7 @@ export function createAutoReview({ getConfig, getItems, getSessions, launch, usa
 
   // Gates 2 to 4. Seeing a head with running CI for the first time starts its wait.
   function isReady(item, cfg) {
-    if (item.kind !== 'review' || !item.clone || item.draft || !item.headSha) return false;
+    if (item.kind !== 'review' || !item.clone || item.draft || item.held || !item.headSha) return false;
     const entry = ledger[keyOf(item)];
     if (entry?.reviewedShas.includes(item.headSha)) return false;
     if (entry?.reviewedShas.length && (!cfg.rereviewOnPush || entry.rounds >= cfg.maxRoundsPerPr)) return false;
@@ -126,6 +126,9 @@ export function createAutoReview({ getConfig, getItems, getSessions, launch, usa
     }
   }
 
+  // Reading the usage takes a while, and the item can be put on hold meanwhile.
+  const isHeldNow = (item) => getItems().some((i) => i.url === item.url && i.held);
+
   async function launchReady(cfg, inFlight) {
     const ready = getItems().filter((i) => i.kind === 'review').sort((a, b) => a.updatedAt.localeCompare(b.updatedAt)).filter((i) => isReady(i, cfg));
     if (!ready.length || inFlight >= cfg.maxParallel) return inFlight;
@@ -143,7 +146,7 @@ export function createAutoReview({ getConfig, getItems, getSessions, launch, usa
         if (block) reasons.set(key, block.detail);
         else reasons.delete(key);
       }
-      if (!blocks.get(key) && await launchOne(item, cfg)) running += 1;
+      if (!blocks.get(key) && !isHeldNow(item) && await launchOne(item, cfg)) running += 1;
     }
     paused = [...new Set([...blocks.values()].filter(Boolean).map((b) => b.short))].join('; ') || null;
     return running;

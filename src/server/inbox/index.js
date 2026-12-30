@@ -1,7 +1,7 @@
 import { withinActiveHours } from '../active-hours.js';
 
 // Polls the enabled providers and keeps the last answer, so a page opening later sees it without waiting on a CLI.
-export function createInbox({ getConfig, getProviders, repos, snoozed, findRenamed = async () => new Map(), isLocked = async () => false, isNeeded = () => false, onChange, onRefreshed = () => {}, now, setTimer = setTimeout, clearTimer = clearTimeout }) {
+export function createInbox({ getConfig, getProviders, repos, snoozed, held, findRenamed = async () => new Map(), isLocked = async () => false, isNeeded = () => false, onChange, onRefreshed = () => {}, now, setTimer = setTimeout, clearTimer = clearTimeout }) {
   let results = {};
   let renamed = new Map();
   let refreshedAt = null;
@@ -15,7 +15,7 @@ export function createInbox({ getConfig, getProviders, repos, snoozed, findRenam
       .map((item) => {
         const clone = repos.byRemote(item.remote);
         const old = clone ? null : renamed.get(item.remote);
-        return { ...item, clone: clone ?? old ?? null, ...(old && { oldOrigin: true }), ...(snoozed?.has(item) && { snoozed: true }) };
+        return { ...item, clone: clone ?? old ?? null, ...(old && { oldOrigin: true }), ...(snoozed?.has(item) && { snoozed: true }), ...(held?.has(item) && { held: true }) };
       })
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
     const errors = Object.fromEntries(Object.entries(results).filter(([, r]) => r.error).map(([source, r]) => [source, r.error]));
@@ -71,14 +71,24 @@ export function createInbox({ getConfig, getProviders, repos, snoozed, findRenam
     return running;
   }
 
+  function reviewAt(url) {
+    const item = snapshot().items.find((i) => i.url === url && i.kind === 'review');
+    if (!item) throw Object.assign(new Error('not a review request in the inbox'), { status: 404 });
+    return item;
+  }
+
   return {
     snapshot,
     refresh,
     snooze(url, on) {
-      const item = snapshot().items.find((i) => i.url === url && i.kind === 'review');
-      if (!item) throw Object.assign(new Error('not a review request in the inbox'), { status: 404 });
-      snoozed.set(item, on);
+      snoozed.set(reviewAt(url), on);
       onChange();
+    },
+    hold(url, on) {
+      held.set(reviewAt(url), on);
+      onChange();
+      // Auto-review starts from a refresh, so this starts the review that waited.
+      if (!on) refresh();
     },
     start() {
       started = true;

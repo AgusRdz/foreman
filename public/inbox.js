@@ -4,7 +4,7 @@ import { ageLabel } from './keys.js';
 import { actionsFor, autoReviewLine, inboxView, itemKey, reviewTags, sessionFor, syncLabel } from './model.js';
 
 // The filter box lives across redraws so a snapshot arriving while you type never takes the focus or the text away.
-export function createInbox(root, { onRefresh, onLaunch, onLaunchMany = () => {}, onShow, onSnooze }) {
+export function createInbox(root, { onRefresh, onLaunch, onLaunchMany = () => {}, onShow, onSnooze, onHold }) {
   const ui = { source: null, query: '', showSnoozed: false, at: null };
   // The items picked to run one action on all of them, by link.
   const picked = new Set();
@@ -72,6 +72,9 @@ export function createInbox(root, { onRefresh, onLaunch, onLaunchMany = () => {}
   }
 
   const snooze = (item) => onSnooze(item.url, !item.snoozed);
+  const hold = (item) => onHold(item.url, !item.held);
+  // With auto-review off there is nothing to hold, but a hold set before can still be released.
+  const canHold = (item) => item.kind === 'review' && Boolean(item.held || state.autoReview?.enabled);
 
   function itemRow(item) {
     const buttons = choicesOf(item).map(({ action, running, run }, i) => (running
@@ -94,10 +97,12 @@ export function createInbox(root, { onRefresh, onLaunch, onLaunchMany = () => {}
           item.ci !== 'none' && el('span', { class: `tag ci-${item.ci}` }, `CI ${item.ci}`),
           choicesOf(item).filter((c) => c.running?.parked).slice(0, 1).map((c) => el('span', { class: 'tag' }, `parked: ${c.running.parked.reason}`)),
           reviewTags(item).map(([label, tone]) => el('span', { class: `tag ${tone}` }, label)),
+          item.held && el('span', { class: 'tag warn', title: 'Auto-review leaves it alone until you press Release' }, 'auto-review on hold'),
           item.oldOrigin && el('span', { class: 'tag warn', title: `The project was renamed or moved. In ${item.clone} run: git remote set-url origin <new url>` }, 'origin uses old path'),
           !item.clone && el('span', { class: 'tag muted' }, 'no local clone'))),
       el('div', { class: 'acts' },
         buttons,
+        canHold(item) && el('button', { type: 'button', class: 'btn sm ghost', title: item.held ? 'Let auto-review take it again (h)' : 'Keep auto-review away until you release it (h)', onclick: () => hold(item) }, item.held ? 'Release' : 'Hold'),
         item.kind === 'review' && el('button', { type: 'button', class: 'btn sm ghost', title: 'Hide until it changes (s)', onclick: () => snooze(item) }, item.snoozed ? 'Unsnooze' : 'Snooze'),
         el('a', { href: item.url, target: '_blank', rel: 'noopener noreferrer', class: 'btn icon sm', title: 'Open in the browser', 'aria-label': 'Open in the browser' }, icon('external', 15))));
   }
@@ -164,6 +169,7 @@ export function createInbox(root, { onRefresh, onLaunch, onLaunchMany = () => {}
       else if (!item) return false;
       else if (ev.key === 'o') window.open(item.url, '_blank', 'noopener,noreferrer');
       else if (ev.key === 's' && item.kind === 'review') snooze(item);
+      else if (ev.key === 'h' && canHold(item)) hold(item);
       else if (ev.key === 'x') pick(item, !picked.has(item.url));
       // A focused button or link already answers Enter with a click.
       else if (ev.key === 'Enter' && !['BUTTON', 'A'].includes(ev.target.tagName)) choicesOf(item)[0]?.run();

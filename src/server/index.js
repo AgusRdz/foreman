@@ -22,6 +22,7 @@ import { createRunner } from './inbox/exec.js';
 import { createInbox } from './inbox/index.js';
 import { createProviderSet } from './inbox/providers.js';
 import { createRenamed } from './inbox/renamed.js';
+import { createHeld } from './inbox/held.js';
 import { createSnoozed } from './inbox/snoozed.js';
 import { createMacNotifier } from './mac-notifier.js';
 import { createNotifier } from './notify.js';
@@ -64,6 +65,7 @@ const inbox = createInbox({
   getProviders: () => providers.forConfig(currentConfig()),
   repos,
   snoozed: createSnoozed(path.join(home, 'snoozed.json')),
+  held: createHeld(path.join(home, 'held-reviews.json')),
   findRenamed: createRenamed(path.join(home, 'project-ids.json')),
   isLocked: screenLocked,
   isNeeded: () => autoReview.isDue(),
