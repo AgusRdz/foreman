@@ -208,6 +208,79 @@ export const branchTags = (b, { branch, worktrees = [] }) => [
   b.ahead > 0 && (isOwn(b) ? [`${b.ahead} to push`, 'warn'] : [`${b.ahead} ahead of ${b.upstream}`, '']), b.behind > 0 && [`${b.behind} behind${isOwn(b) ? '' : ` ${b.upstream}`}`, ''],
 ].filter(Boolean);
 
+// ---- timeline ----
+
+const HOUR_MS = 3_600_000;
+const some = (count, one) => (count > 0 ? `${count} ${one}${count === 1 ? '' : 's'}` : '');
+const spent = (ms) => (ms < 60_000 ? '' : ms < HOUR_MS ? `${Math.floor(ms / 60_000)}m` : `${Math.floor(ms / HOUR_MS)}h ${Math.floor((ms % HOUR_MS) / 60_000)}m`);
+
+// What a step leaves the session doing: null when it does nothing after it. A step not here changes nothing.
+const AFTER = { prompt: 'working', 'goes-on': 'working', waiting: 'waiting', started: null, resumed: null, answered: null, stopped: null, rest: null, ended: null };
+const STEP_TEXT = {
+  started: () => 'Started', resumed: () => 'Resumed', prompt: () => 'You sent a prompt', commit: () => 'Made a commit', waiting: () => 'Waited for you',
+  tests: (s) => `Ran tests${s.result === 'unknown' ? '' : `: ${s.result}`}`, answered: (s, edits) => `Finished its turn${edits > 0 ? `, with ${some(edits, 'edit')}` : ''}`,
+  stopped: (s) => `Stopped short: ${STOPPED[s.why] ?? 'API error'}`, ended: () => 'Ended',
+};
+const markOf = (s) => (s.kind === 'commit' ? 'diamond' : s.kind === 'stopped' && s.why !== 'interrupted' ? 'bad' : s.kind === 'tests' ? { passed: 'good', failed: 'bad' }[s.result] ?? 'plain' : null);
+
+// The steps of a day by session, the one that did something last first: when it worked and waited, its marks, a summary
+// and the steps in words. What it was still doing goes on until now only today and while it does; else what came next is
+// not known, so it stops at its last step.
+export function timelineRows(steps, sessions, { now, isToday }) {
+  const bySession = new Map();
+  for (const step of steps) bySession.set(step.id, [...(bySession.get(step.id) ?? []), { ...step, at: Date.parse(step.at) }]);
+  return [...bySession].map(([id, own]) => {
+    own.sort((a, b) => a.at - b.at);
+    const listed = sessions.find((s) => s.id === id);
+    const last = own.at(-1);
+    const spans = [];
+    let doing = null;
+    let since = 0;
+    const close = (to) => { if (doing) spans.push({ kind: doing, from: since, to }); };
+    // The edits of a turn count from the prompt that asked for it.
+    let base = own[0].edits;
+    const told = [];
+    for (const step of own) {
+      if (step.kind in AFTER && AFTER[step.kind] !== doing) {
+        close(step.at);
+        doing = AFTER[step.kind];
+        since = step.at;
+      }
+      const text = STEP_TEXT[step.kind]?.(step, step.edits - base);
+      if (step.kind === 'answered') base = step.edits;
+      if (text) told.push({ at: step.at, text });
+    }
+    close(isToday && listed?.state === doing ? now : last.at);
+    const count = (kind) => own.filter((s) => s.kind === kind).length;
+    const tests = own.filter((s) => s.kind === 'tests');
+    const worked = spans.filter((s) => s.kind === 'working').reduce((sum, s) => sum + s.to - s.from, 0);
+    return {
+      id, title: listed?.title ?? last.title, repo: last.repo, listed: Boolean(listed), last: last.at, first: own[0].at, spans, steps: told,
+      marks: own.filter(markOf).map((s) => ({ at: s.at, tone: markOf(s), text: STEP_TEXT[s.kind](s) })),
+      summary: [spent(worked) && `worked ${spent(worked)}`, some(count('prompt'), 'prompt'), some(last.edits - own[0].edits, 'edit'), some(count('commit'), 'commit'),
+        tests.length && `${some(tests.length, 'test run')}${tests.at(-1).result === 'unknown' ? '' : `, the last ${tests.at(-1).result}`}`].filter(Boolean).join(', ') || told.at(-1).text,
+    };
+  }).sort((a, b) => b.last - a.last);
+}
+
+// From the hour of the first step to now, or to the end of the hour of the last one, with at most eight hours named.
+export function timelineAxis(rows, { now, isToday }) {
+  const hourOf = (ms) => new Date(ms).setMinutes(0, 0, 0);
+  const from = hourOf(Math.min(...rows.map((r) => r.first)));
+  const end = Math.max(...rows.map((r) => r.last));
+  const to = Math.max(from + HOUR_MS, isToday ? Math.max(now, end) : hourOf(end) + HOUR_MS);
+  const step = Math.ceil((to - from) / HOUR_MS / 8) * HOUR_MS;
+  const hours = [];
+  for (let at = from; at < to; at += step) hours.push(at);
+  return { from, to, hours };
+}
+
+export function dayLabel(day, today) {
+  const [at, now] = [day, today].map((d) => new Date(`${d}T12:00:00`));
+  const ago = Math.round((now - at) / DAY_MS);
+  return ago === 0 ? 'Today' : ago === 1 ? 'Yesterday' : at.toLocaleDateString('en', { weekday: 'short', day: 'numeric' });
+}
+
 export const stateCounts = (sessions) => ({
   waiting: sessions.filter((s) => s.state === 'waiting' && !s.parked).length,
   done: sessions.filter((s) => s.done && !s.parked).length,

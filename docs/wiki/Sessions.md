@@ -65,7 +65,7 @@ column by itself. Press one to open its session; the arrow keys go from card to 
 
 It shows the sessions of every kind and account, each with its `Alt` number. Ended ones stay in the list of any other view.
 
-foreman opens on the board, the [repositories](#repositories) or the [Inbox](Inbox.md), the one you opened last.
+foreman opens on the board, the [repositories](#repositories), the [timeline](#the-timeline) or the [Inbox](Inbox.md), the one you opened last.
 
 ## Repositories
 
@@ -82,6 +82,16 @@ worktrees. **New session** on one opens the dialog with it already picked.
 
 foreman only reads the repositories, and never fetches: the counts are those of your last fetch. It reads them when you
 open the view, when a session finishes a turn, and with the refresh button. It needs git 2.36 or later.
+
+## The timeline
+
+The clock button in the header, or **Open the timeline** in the palette, shows what each session did today, over the
+whole window: when it worked and when it waited for you, its commits, and its test runs in green or red. Under each one
+is a summary; open it for the steps with their time. Press a name to open the session.
+
+foreman keeps the last seven days, one button each. It saves when each step happened, its kind, how many edits there
+were, and the session's name and repository: never a prompt, a command or a file's name. A session you dismissed stays
+in its days. Those started outside foreman are not in it, and neither is what happened while foreman was not running.
 
 ## A session open
 

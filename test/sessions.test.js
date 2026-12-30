@@ -14,7 +14,7 @@ const ACTIONS = [
 ];
 const ITEM = { key: '42', url: 'https://example.com/octo/widgets/pull/42', repo: 'octo/widgets', title: 'T' };
 
-function setup({ onWaiting, running, showExternalSessions = true, claude = '/bin/claude', ptys = [], actions = ACTIONS, dismissEnded = null, closeFinished = null, exitWait, onDismissed, accounts, env = { PATH: 'x' } } = {}) {
+function setup({ onWaiting, running, showExternalSessions = true, claude = '/bin/claude', ptys = [], actions = ACTIONS, dismissEnded = null, closeFinished = null, exitWait, onDismissed, accounts, onStep, env = { PATH: 'x' } } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'foreman-sess-'));
   const calls = [];
   const host = {
@@ -39,6 +39,7 @@ function setup({ onWaiting, running, showExternalSessions = true, claude = '/bin
     onChange: () => changes.push(manager.list().map((s) => `${s.id}:${s.state}`)),
     exitWait,
     onDismissed,
+    onStep,
   });
   return { dir, calls, host, manager, changes, tick: (ms) => { now += ms; } };
 }
@@ -1064,4 +1065,18 @@ test('what is open is asked while a dismissed session is still listed, since its
   made.manager.exited(id, 0);
   await made.manager.dismiss(id);
   assert.deepEqual(seen, [['/h/.claude-work']]);
+});
+
+test('each change of a session of foreman is told with what it was, and none of one started outside', async () => {
+  const told = [];
+  const { dir, manager, host } = setup({ onStep: (before, after) => told.push([before?.state ?? null, after.state, after.title]) });
+  await manager.create({ cwd: dir, name: 'mine' });
+  manager.hook({ session: 'id-1', event: 'SessionStart' });
+  manager.hook({ session: 'out-1', event: 'UserPromptSubmit', cwd: dir, prompt: 'x', external: true });
+  manager.exited('id-1', 0);
+  await manager.resume('id-1');
+  assert.deepEqual(told, [[null, 'starting', 'mine'], ['starting', 'idle', 'mine'], ['idle', 'ended', 'mine'], ['ended', 'starting', 'mine']]);
+  host.failSpawn = true;
+  await assert.rejects(manager.create({ cwd: dir }));
+  assert.equal(told.length, 4, 'one that did not start did nothing');
 });

@@ -69,6 +69,7 @@ Everything is under `~/.foreman`, or `FOREMAN_HOME`:
 | `favorite-repos.json` | starred repositories |
 | `snoozed.json`, `project-ids.json` | snoozed review requests, and the ids that find renamed projects |
 | `schedules.json`, `schedule-runs/` | schedule history and run logs |
+| `timeline/` | what each session did, a file a day, for seven days; delete it to clear the [timeline](Sessions.md#the-timeline) |
 | `auto-review.json` | pull request heads already reviewed |
 | `themes/` | your own themes |
 | `sounds/` | your own sounds |
