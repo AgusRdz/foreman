@@ -12,6 +12,7 @@ import { savedKey } from './key.js';
 import { isMac, setShortcutStyle, shortcutOf, withKeys } from './keys.js';
 import { accountFilters, accountLabel, cardTitle, hasNews, isDone, isLive, itemKey, keyOnlyActions, kindOf, needsKey, nextWaiting, sinceLooked, soundEvent, stateCounts, filterByAccount, usageAccount } from './model.js';
 import { busyButtons, openNewSession } from './new-session.js';
+import { createOwnNews } from './own-news.js';
 import { openPalette } from './palette.js';
 import { openSearch } from './search.js';
 import { createRepositories } from './repositories.js';
@@ -54,6 +55,7 @@ let inboxSnapshot = null;
 let autoReviewStatus = null;
 const seen = createSeen();
 const toaster = createToaster($('toasts'));
+const ownNews = createOwnNews($('toasts'));
 
 function showError(message, buttons = []) {
   $('error').hidden = !message;
@@ -977,11 +979,20 @@ function notifyHere({ id, title, asks }) {
     select(id);
   };
 }
+// What is about my own pull requests stays on the page until I deal with it.
+const showMessage = (message) => (message.prs ? ownNews.add(message.prs) : toaster.show(message));
 // One that is not about a session, such as little usage left: a window in front of you says it itself.
-function noticeHere({ title, body }) {
-  if (document.hasFocus()) return toaster.show({ title, body });
+function noticeHere({ title, body, url, prs }) {
+  if (prs) ownNews.add(prs);
+  if (document.hasFocus()) return prs ? undefined : toaster.show({ title, body });
   const note = new Notification(title, { body, icon: '/icon-192.png' });
-  note.onclick = () => { window.focus(); note.close(); };
+  note.onclick = () => {
+    window.focus();
+    note.close();
+    if (!url) return;
+    window.open(url, '_blank', 'noopener,noreferrer');
+    ownNews.remove([url]);
+  };
   return undefined;
 }
 addEventListener('focus', () => reportPage(true));
@@ -1040,7 +1051,7 @@ function connect() {
     } else if (msg.type === 'schedules') {
       settings.refreshSchedules().catch((err) => showError(err.message));
     } else if (msg.type === 'toast') {
-      toaster.show(msg);
+      showMessage(msg);
     } else if (msg.id && view === 'desk') {
       desk.receive(msg);
     } else if (msg.id && msg.id === term.id) {

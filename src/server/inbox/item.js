@@ -36,6 +36,9 @@ export const issueItem = (source, { key, url, repo, title }, { author, updatedAt
   updatedAt, headSha: null, ci: 'none', projectId: String(projectId ?? ''), conflicts: false, approvals: null, changesRequested: false, myReview: null,
 });
 
+// Where nothing has to pass, a pull request can be merged from the start, which is no news: a CI or a review said yes first.
+export const isReady = (mergeable, ci, approvals) => mergeable && (ci === 'success' || approvals?.given > 0);
+
 // A provider fetches each kind on its own, so one failing query still leaves the other kinds on the page.
 export async function listKinds(fetchKind) {
   const results = await Promise.allSettled(QUERIES.map(fetchKind));

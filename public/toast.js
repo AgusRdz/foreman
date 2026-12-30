@@ -11,7 +11,8 @@ export function createToaster(root) {
         body && el('div', {}, body),
         url?.startsWith('https://') && el('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, 'Open'));
       root.append(node);
-      while (root.children.length > MAX_VISIBLE) root.firstElementChild.remove();
+      const shown = root.querySelectorAll(':scope > .toast');
+      if (shown.length > MAX_VISIBLE) shown[0].remove();
       setTimeout(() => node.remove(), SHOW_MS);
     },
   };

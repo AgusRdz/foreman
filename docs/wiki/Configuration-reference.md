@@ -29,6 +29,7 @@ hand while foreman runs; a value foreman cannot use is refused with the reason.
 | `notifications.sound` | `true` | sounds in the page |
 | `notifications.waitingSound`, `notifications.doneSound` | `"nudge"`, `"settle"` | a built-in sound, or `own:<name>` |
 | `notifications.lowUsage` | `null` | percentage left at which [little usage](Notifications-and-sounds.md#little-usage-left) is told, 1 to 50; `null` never does |
+| `notifications.ownPrs` | `true` | tell when [one of your own pull requests](Notifications-and-sounds.md#your-own-pull-requests) needs you |
 | `terminal.fontFamily` | `""` | a CSS font list |
 | `terminal.fontSize` | `14` | 8 to 32 |
 | `terminal.lineHeight` | `1` | 1 to 2 |
@@ -73,6 +74,7 @@ Everything is under `~/.foreman`, or `FOREMAN_HOME`:
 | `schedules.json`, `schedule-runs/` | schedule history and run logs |
 | `timeline/` | what each session did, a file a day, for the days in `timelineDays`; delete it to clear the [timeline](Sessions.md#the-timeline) |
 | `auto-review.json` | pull request heads already reviewed |
+| `own-prs.json` | what was already told about your own open pull requests |
 | `themes/` | your own themes |
 | `sounds/` | your own sounds |
 | `pastes/` | copies of the images pasted into a terminal and the files dropped on one; the next paste or drop deletes those older than a day |

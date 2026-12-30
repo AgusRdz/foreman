@@ -35,7 +35,9 @@ test('a root that starts with ~ is stored as the full path under the home folder
 });
 
 test('notifications are on by default, and a sound must be one the page offers', () => {
-  assert.deepEqual(validateConfig({ notifications: { sound: false } }).notifications, { system: true, sound: false, waitingSound: 'nudge', doneSound: 'settle', lowUsage: null });
+  assert.deepEqual(validateConfig({ notifications: { sound: false } }).notifications, { system: true, sound: false, waitingSound: 'nudge', doneSound: 'settle', lowUsage: null, ownPrs: true });
+  assert.equal(validateConfig({ notifications: { ownPrs: false } }).notifications.ownPrs, false);
+  bad({ notifications: { ownPrs: 'yes' } }, /notifications\.ownPrs/);
   assert.equal(validateConfig({ notifications: { lowUsage: 10 } }).notifications.lowUsage, 10);
   for (const lowUsage of [0, 51, 2.5, '10']) bad({ notifications: { lowUsage } }, /notifications\.lowUsage/);
   assert.deepEqual(SOUND_OPTIONS.map(([sound]) => sound), SOUNDS);

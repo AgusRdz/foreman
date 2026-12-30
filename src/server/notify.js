@@ -44,9 +44,9 @@ export function createNotifier({ port, isOn, platform = process.platform, wsl = 
         url: `http://127.0.0.1:${port}/#session=${session.id}`,
       });
     },
-    // One about no session: a click opens foreman.
-    tell({ title, body }) {
-      this.show({ title: title.slice(0, TITLE_MAX), body: body.slice(0, BODY_MAX), url: `http://127.0.0.1:${port}/` });
+    // One about no session: a click opens its link, or foreman.
+    tell({ title, body, url = `http://127.0.0.1:${port}/` }) {
+      this.show({ title: title.slice(0, TITLE_MAX), body: body.slice(0, BODY_MAX), url });
     },
     show(message) {
       if (!isOn()) return;

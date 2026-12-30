@@ -248,3 +248,51 @@ test('a batch file such as npm\'s claude.cmd can be run when the runner is told 
   assert.equal((await createRunner({ resolve: () => shim, batchViaShell: true })('tool', ['-p', '/usage'])).trim(), 'got -p /usage');
   await assert.rejects(createRunner({ resolve: () => shim })('tool', []), /tool failed|EINVAL/);
 });
+
+test('github says what holds for a pull request of mine, and what it has not worked out yet', async () => {
+  const ci = (state) => ({ commits: { nodes: [{ commit: { statusCheckRollup: state && { state } } }] } });
+  const approved = { latestOpinionatedReviews: { nodes: [{ state: 'APPROVED', author: { login: 'bob' } }] } };
+  const { items } = await createGithubProvider({ run: gh({ mine: [
+    pr(1, { ...ci('FAILURE'), mergeable: 'CONFLICTING', mergeStateStatus: 'DIRTY', latestOpinionatedReviews: { nodes: [{ state: 'CHANGES_REQUESTED', author: { login: 'bob' } }] } }),
+    pr(2, { ...ci(null), mergeable: 'UNKNOWN', mergeStateStatus: 'UNKNOWN' }),
+    pr(3, { mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN' }),
+    pr(4, { ...ci(null), ...approved, mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN' }),
+    pr(5, { ...ci(null), mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN' }),
+    pr(6, { ...approved, mergeable: 'MERGEABLE', mergeStateStatus: 'BLOCKED' }),
+  ], review: [pr(9)] }) }).list();
+  assert.deepEqual(items.map((i) => i.own), [
+    undefined,
+    { failedRun: 'sha1', changes: true, conflicts: true, ready: false },
+    { failedRun: null, changes: false, conflicts: null, ready: false },
+    { failedRun: false, changes: false, conflicts: false, ready: true },
+    { failedRun: null, changes: false, conflicts: false, ready: true },
+    { failedRun: null, changes: false, conflicts: false, ready: false },
+    { failedRun: false, changes: false, conflicts: false, ready: false },
+  ]);
+});
+
+test('gitlab says what holds for a merge request of mine, and what it did not answer', async () => {
+  const at = (n) => `projects/9/merge_requests/${n}`;
+  const { run } = glab({
+    user: { username: 'carol' },
+    [`${at(1)}/approvals`]: { approvals_required: 1, approved_by: [] },
+    [`${at(1)}/reviewers`]: [{ user: { username: 'dan' }, state: 'requested_changes' }],
+    [at(1)]: { head_pipeline: { id: 55, status: 'failed' }, has_conflicts: true, detailed_merge_status: 'conflict' },
+    [`${at(2)}/approvals`]: { approvals_required: 1, approved_by: [{ user: { username: 'dan' } }] },
+    [`${at(2)}/reviewers`]: [],
+    [at(2)]: { head_pipeline: { id: 56, status: 'success' }, has_conflicts: false, detailed_merge_status: 'mergeable' },
+    [`${at(3)}/approvals`]: { approvals_required: 1, approved_by: [] },
+    [`${at(3)}/reviewers`]: [],
+    [at(3)]: { head_pipeline: { id: 57, status: 'running' }, has_conflicts: false, detailed_merge_status: 'checking' },
+    [`${at(4)}/`]: new Error('glab failed: 403'),
+    [at(4)]: new Error('glab failed: 403'),
+    'merge_requests?scope=all&state=opened&author_username': [1, 2, 3, 4].map((n) => mr(n, { project_id: 9 })),
+  });
+  const { items } = await createGitlabProvider({ run }).list();
+  assert.deepEqual(items.map((i) => i.own), [
+    { failedRun: '55', changes: true, conflicts: true, ready: false },
+    { failedRun: false, changes: false, conflicts: false, ready: true },
+    { failedRun: false, changes: false, conflicts: null, ready: false },
+    { failedRun: null, changes: null, conflicts: null, ready: false },
+  ]);
+});

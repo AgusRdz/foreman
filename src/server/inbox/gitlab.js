@@ -1,10 +1,11 @@
 import { normalizeRemote } from '../repos.js';
-import { cleanItemFields, eachLimit, issueItem, listKinds, parseJson, requestKind } from './item.js';
+import { cleanItemFields, eachLimit, isReady, issueItem, listKinds, parseJson, requestKind } from './item.js';
 
 const DETAILS_AT_ONCE = 4;
 const CI = {
   success: 'success', failed: 'failed', running: 'running', pending: 'running', created: 'running', preparing: 'running', waiting_for_resource: 'running', scheduled: 'running',
 };
+const NOT_CHECKED = ['unchecked', 'checking', 'preparing', 'approvals_syncing'];
 const MY_REVIEW = { approved: 'approved', requested_changes: 'changes', reviewed: 'commented', review_started: 'started', unapproved: 'removed' };
 // Assigned leaves out what the other two already list, so no merge request shows twice.
 const FILTER = {
@@ -26,6 +27,7 @@ export function createGitlabProvider({ run, host }) {
       source: 'gitlab', ...requestKind(kind), key: fields.key, title: fields.title, url: fields.url, repo: fields.repo, remote: normalizeRemote(`https://${new URL(fields.url).hostname}/${fields.repo}`),
       author: mr.author?.username ?? '', draft: (mr.draft ?? mr.work_in_progress) === true, updatedAt: mr.updated_at, headSha: mr.sha, ci: 'none',
       projectId: String(mr.project_id ?? ''), conflicts: mr.has_conflicts === true, approvals: null, changesRequested: false, myReview: kind !== 'mine' ? 'none' : null,
+      ...(kind === 'mine' && { own: { failedRun: null, changes: null, conflicts: null, ready: false } }),
     };
   }
 
@@ -35,8 +37,14 @@ export function createGitlabProvider({ run, host }) {
     const [mr, approvals, reviewers] = await Promise.all([at, `${at}/approvals`, `${at}/reviewers`].map((endpoint) => glab(endpoint).catch(() => null)));
     if (mr) item.ci = CI[mr.head_pipeline?.status] ?? 'none';
     if (Array.isArray(approvals?.approved_by)) item.approvals = { given: approvals.approved_by.length, required: approvals.approvals_required || null };
+    if (mr && item.own) {
+      item.own.failedRun = item.ci === 'failed' ? String(mr.head_pipeline.id) : item.ci === 'none' ? null : false;
+      item.own.conflicts = NOT_CHECKED.includes(mr.detailed_merge_status) ? null : mr.has_conflicts === true;
+      item.own.ready = isReady(mr.detailed_merge_status === 'mergeable', item.ci, item.approvals);
+    }
     if (!Array.isArray(reviewers)) return;
     item.changesRequested = reviewers.some((r) => r.state === 'requested_changes' && r.user?.username !== me);
+    if (item.own) item.own.changes = item.changesRequested;
     if (item.kind === 'review') item.myReview = MY_REVIEW[reviewers.find((r) => r.user?.username === me)?.state] ?? 'none';
   }
 

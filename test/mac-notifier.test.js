@@ -52,9 +52,11 @@ test('a click goes to the foreman app installed from the browser, found by its a
   const mine = path.join(apps, 'Edge Apps.localized', 'foreman.app');
   const other = path.join(apps, 'Chrome Apps.localized', 'Mail.app');
   for (const app of [mine, other]) fs.mkdirSync(path.join(app, 'Contents'), { recursive: true });
-  const { run } = tools({ [mine]: 'http://127.0.0.1:7430/', [other]: 'https://mail.example.test/' });
+  const { calls, run } = tools({ [mine]: 'http://127.0.0.1:7430/', [other]: 'https://mail.example.test/' });
   const mac = createMacNotifier({ home, origin: 'http://127.0.0.1:7430/', appsDir: apps, run });
   assert.equal(await mac.installedApp(), mine);
+  for (const url of ['http://127.0.0.1:7430/', 'https://github.com/octo/widgets/pull/1']) await mac.notify({ title: 't', body: 'b', url });
+  assert.deepEqual(calls.filter((c) => c[0] === 'open').map((c) => c.at(-1)), [mine, ''], 'a link to elsewhere opens in the browser');
   const elsewhere = createMacNotifier({ home, origin: 'http://127.0.0.1:7999/', appsDir: apps, run });
   assert.equal(await elsewhere.installedApp(), '');
 });

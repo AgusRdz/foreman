@@ -23,6 +23,30 @@ The system's own notifications:
 
 Turn notifications off in Settings, Notifications.
 
+### Your own pull requests
+
+After each refresh of the [Inbox](Inbox.md), foreman tells what is new about your own open pull requests and merge
+requests:
+
+| Told | Told again |
+| - | - |
+| its CI failed | when it fails after a retry, or after a push |
+| changes were requested | once the request was gone and there is a new one |
+| it has conflicts | when they come back, or are still there after a push |
+| it is ready to merge: nothing blocks it, and its CI passed or someone approved it | after a push |
+
+- A click on the notification opens the pull request. With more than three at once there is a single notification with
+  the counts, and a click on it opens foreman.
+- The foreman window also lists them in its corner, the newest first, until you open or dismiss each one. Loading the
+  page again empties the list.
+- Drafts are left out until they are ready for review.
+- The first refresh of each source tells nothing. A restart repeats nothing, and what changed while foreman was off is
+  told at the next start.
+- They come as often as the Inbox refreshes, and only within its hours.
+
+Turn them off in Settings, Notifications, **Tell me when one of my own pull requests needs me**. With notifications off
+altogether, only the list in the window says it.
+
 ### Little usage left
 
 Settings, Notifications, **Tell me when little Claude usage is left** does so when the 5-hour window or the week of your plan is
