@@ -300,6 +300,26 @@ body.whole-pane .work, body.whole-pane.sidebar-collapsed .work { grid-template-c
 .board-card .repo, .board-card .account { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .board-card .ctx { margin-left: auto; }
 
+/* ---- repositories ---- */
+.repo-blocks { display: grid; gap: 14px; padding-top: 8px; }
+.repo-block { padding: 12px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+.repo-block > header { display: flex; align-items: center; gap: 10px; }
+.repo-block h2 { margin: 0; font-size: 15px; }
+.repo-block header .path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.repo-block > p { margin: 10px 0 0; font-size: 12px; }
+.repo-parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 8px 24px; margin-top: 10px; }
+.repo-part { min-width: 0; }
+.repo-part h3 { margin: 0 0 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.repo-part .count { margin-left: 6px; font-weight: 400; }
+.repo-part p { margin: 4px 0; font-size: 12px; }
+.repo-line-row { display: flex; align-items: center; gap: 8px; width: 100%; padding: 4px 6px; margin: 0 -6px; border: 0; border-radius: 6px; background: transparent; color: var(--text); font: inherit; font-size: 13px; text-align: left; text-decoration: none; }
+button.repo-line-row, a.repo-line-row { cursor: pointer; }
+button.repo-line-row:hover, a.repo-line-row:hover { background: var(--selected); }
+.repo-line-row .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.repo-line-row .tag { flex: none; }
+.repo-line-row .pos { flex: none; color: var(--muted); font-size: 11px; }
+.repo-line-row .key { flex: none; color: var(--accent); font-size: 12px; }
+
 /* ---- inbox ---- */
 .inbox { overflow-y: auto; padding: 0 20px 14px; }
 .bar { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 10px; margin: 0 -20px 6px; padding: 12px 20px 10px; background: var(--bg); border-bottom: 1px solid var(--line); font-size: 12px; }
