@@ -15,6 +15,7 @@
 | `Alt+N` | New session |
 | `Alt+K` | the command palette |
 | `Alt+S` | collapse or expand the sidebar |
+| `Alt+Shift+S` | on a session or a desktop, [focus](Sessions.md#focus): hide the header and the sidebar, or bring them back |
 | `F2` | on a card in the sidebar or a desktop's tab, rename it |
 | `Shift+Enter` | in the terminal, a line break instead of sending the prompt |
 
@@ -29,7 +30,7 @@ The [Inbox](Inbox.md#keys) and the [Changes tab](Sessions.md#the-changes-tab) ha
 Alt is Option, which also types characters: Option+N then n is `ñ`, Option+1 is `¡`. Settings, Sessions, Keyboard moves
 foreman's shortcuts to Control+Option, so Option types again in the terminal: `⌃⌥N`, `⌃⌥J`, `⌃⌥1` to `⌃⌥9`, and the
 desktops to Control+Option+Shift with their number: `⌃⌥⇧1`. Going back takes Shift there too: `⌃⌥⇧M`, `⌃⌥⇧G`, and so
-does opening a tile: `⌃⌥⇧Z`. Every hint in the page then shows the keys in use.
+do opening a tile, `⌃⌥⇧Z`, and focus, `⌃⌥⇧S`. Every hint in the page then shows the keys in use.
 
 ## Keyboard and screen readers
 

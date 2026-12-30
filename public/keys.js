@@ -28,6 +28,8 @@ function altActionOf({ code, key }) {
 }
 // The ones that go on to the next of several, and back with Shift.
 const CYCLES = new Set(['KeyM', 'KeyG']);
+// The ones that do something else with Shift.
+const SHIFTED = { 'large-tile': { action: 'open-tile' }, sidebar: { action: 'focus' } };
 const DIGIT = /^Digit([1-9])$/;
 
 // On a Mac, Option types characters (Option+N then n is ñ, Option+1 is ¡), so Settings can move foreman's shortcuts to
@@ -43,7 +45,7 @@ export const withKeys = (text) => (controlOption && typeof text === 'string'
   ? text.replace(/Ctrl\+Alt\+(\S)/g, '\u2303\u2325\u21e7$1').replace(/Alt\+Shift\+(\S)/g, '\u2303\u2325\u21e7$1').replace(/Alt\+(\S)/g, '\u2303\u2325$1')
   : text);
 
-// Alt alone, with Shift to go back or to open a tile, or Ctrl+Alt with a digit for a desktop: every other modifier mix is left to the page or the terminal. AltGr
+// Alt alone, with Shift to go back, to open a tile or to focus, or Ctrl+Alt with a digit for a desktop: every other modifier mix is left to the page or the terminal. AltGr
 // reaches the page as Ctrl+Alt on Windows and types @ or # on many layouts, so it is left to the terminal too.
 export function shortcutOf(ev) {
   if (controlOption) return controlOptionShortcut(ev);
@@ -61,10 +63,10 @@ export function shortcutOf(ev) {
 
 function shiftActionOf(ev) {
   if (CYCLES.has(ev.code)) return { action: ALT_ACTIONS[ev.code], back: true };
-  return altActionOf(ev) === 'large-tile' ? { action: 'open-tile' } : null;
+  return SHIFTED[altActionOf(ev)] ?? null;
 }
 
-// Control+Option for what Alt does, Control+Option+Shift with a digit for a desktop, to go back or to open a tile; Option
+// Control+Option for what Alt does, Control+Option+Shift with a digit for a desktop, to go back, to open a tile or to focus; Option
 // alone types.
 function controlOptionShortcut(ev) {
   if (ev.type !== 'keydown' || !ev.ctrlKey || !ev.altKey || ev.metaKey) return null;

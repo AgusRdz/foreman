@@ -32,6 +32,11 @@
     <button type="button" id="open-settings" class="btn icon" title="Settings (Alt+,)" aria-label="Settings"></button>
     <button type="button" id="new-session" class="btn icon primary" title="New session (Alt+N)" aria-label="New session"></button>
   </header>
+  <div id="focus-bar" class="focus-bar" role="group" aria-label="Focus">
+    <button type="button" id="focus-waiting" class="pill warn" title="Go to it" hidden></button>
+    <span class="spacer"></span>
+    <button type="button" id="focus-leave" class="pill" title="Bring the header and the sidebar back (Alt+Shift+S)">Leave focus</button>
+  </div>
   <div id="error" role="alert" hidden></div>
 
   <main class="work">
