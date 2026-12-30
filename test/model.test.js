@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { launchPlan } from '../src/server/actions.js';
 import {
   actionsFor, autoReviewLine, cardTitle, isDone, shownState, clonesUnder, commandPreview, contextLine, contextPercent, filterRepos, filterSessions, inboxView, itemKey,
-  keyOnlyActions, kindOf, lastActivityAt, launchBlocker, launchKinds, needsKey, nextWaiting, plainActions, branchLine, diffLineKind, rankItems, reviewTags, soundEvent, contextTone, hasNews, isStale, sinceLooked, stateLabel, cronWords, repoName, reviewActions, sessionFor, splitSessions,
+  keyOnlyActions, kindOf, lastActivityAt, launchBlocker, launchKinds, needsKey, neighbor, nextWaiting, plainActions, branchLine, diffLineKind, rankItems, reviewTags, soundEvent, contextTone, hasNews, isStale, sinceLooked, stateLabel, cronWords, repoName, reviewActions, sessionFor, splitSessions,
   stateCounts, syncLabel, tokenDetail, usageAccount, usageLeft, groupByWorkspace, groupState, sessionsHere, holdsCheckout, worktreeLoss,
   EFFORTS, MODELS, OTHER_MODEL, PERMISSION_MODES, accountChoices, accountFilters, accountLabel, filterByAccount, clockChoices, launchOptions, modelChoice, otherModelProblem,
 } from '../public/model.js';
@@ -498,4 +498,12 @@ test('the usage shown is that of the account of the session on screen, and of De
   // With no accounts in Settings nothing new shows, also for a session that keeps the folder foreman was started with. The
   // key is not that of Default, so the reading of that folder is not shown as Default's after the first account is added.
   for (const s of [undefined, { id: 'd', claudeDir: '/started' }]) assert.deepEqual(usageAccount(s, []), { session: null, key: '', label: null });
+});
+
+test('the session above or below goes round the list and passes over the ended ones, parked ones not', () => {
+  const list = [sess('a'), sess('b', { parked: { reason: 'x' } }), sess('c', { state: 'ended' }), sess('d', { state: 'ended' })];
+  const go = (step) => ['a', 'b', 'c', null].map((id) => neighbor(list, id, step).id);
+  assert.deepEqual(go(1), ['b', 'a', 'a', 'a']);
+  assert.deepEqual(go(-1), ['b', 'a', 'b', 'b']);
+  assert.equal(neighbor([sess('c', { state: 'ended' })], 'c', 1), null);
 });
