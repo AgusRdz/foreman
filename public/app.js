@@ -929,6 +929,8 @@ document.addEventListener('keydown', (ev) => {
       const target = numbered()[shortcut.index];
       if (target) pick(target.id);
     }
+  } else if (viewsMenu.matches(':popover-open')) {
+    // Its own keys: the view behind it takes none.
   } else if (view === 'inbox' && !typing(ev.target) && inbox.key(ev)) {
     ev.preventDefault();
   } else if (view === 'board' && !typing(ev.target) && board.key(ev)) {
