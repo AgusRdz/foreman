@@ -26,6 +26,7 @@ import { createSnoozed } from './inbox/snoozed.js';
 import { createMacNotifier } from './mac-notifier.js';
 import { createNotifier } from './notify.js';
 import { createRegistry } from './registry.js';
+import { createRepositories } from './repositories.js';
 import { createRepoIndex } from './repos.js';
 import { resolveExecutable } from './resolve.js';
 import { createScheduler } from './schedules.js';
@@ -100,6 +101,8 @@ const manager = createSessionManager({
 });
 const claudeImages = createClaudeImages({ getSessions: () => manager.list() });
 const changes = createChanges({ getSessions: () => manager.list() });
+const favorites = createFavorites(path.join(home, 'favorite-repos.json'));
+const repositories = createRepositories({ getSessions: () => manager.list(), getFavorites: favorites.list, getItems: () => inbox.snapshot().items });
 const worktrees = createWorktreeCleanup({ getRepos: () => repos.list(), getSessions: () => manager.list(), running: () => runningFolders(claudeProcesses()), isAlive, getConfig: currentConfig });
 const tokens = createTokenMeter({ getSessions: () => manager.list(), onTitles: (id, titles) => manager.adoptTitles(id, titles) });
 const settingsFile = settingsFileOf(defaultClaudeDir());
@@ -155,7 +158,7 @@ const link = createHostLink({
 });
 const updates = createUpdateWatch({ current: version, binary: isBinary, manager: packageManager, exe: process.execPath, home, enabled: () => currentConfig().updates.check });
 updates.start();
-app = createApp({ access: createAccess({ key: ensurePageKey(home), openBrowser }), manager, changes, search: createSearch({ getSessions: () => manager.list() }), worktrees, worktreeInclude: createWorktreeInclude({ getRepos: () => repos.list(), getSessions: () => manager.list() }), skills: createSkills({ dir: path.join(defaultClaudeDir(), 'skills'), getAccounts: () => currentConfig().accounts }), images: claudeImages, favorites: createFavorites(path.join(home, 'favorite-repos.json')), configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks: () => allHooksFacts(settingsFiles(), hookSignature), installHooks: () => installHooksFiles(settingsFiles(), hookCommand(hookEntry)), openHost: link.open, publicDir, vendor, home, updates, onQuit: () => shutdown() });
+app = createApp({ access: createAccess({ key: ensurePageKey(home), openBrowser }), manager, changes, search: createSearch({ getSessions: () => manager.list() }), worktrees, worktreeInclude: createWorktreeInclude({ getRepos: () => repos.list(), getSessions: () => manager.list() }), skills: createSkills({ dir: path.join(defaultClaudeDir(), 'skills'), getAccounts: () => currentConfig().accounts }), images: claudeImages, favorites, repositories, configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks: () => allHooksFacts(settingsFiles(), hookSignature), installHooks: () => installHooksFiles(settingsFiles(), hookCommand(hookEntry)), openHost: link.open, publicDir, vendor, home, updates, onQuit: () => shutdown() });
 
 // A foreman already on the port is not a failure: autostart restarts a server that fails, and would keep trying.
 app.server.on('error', async (err) => {

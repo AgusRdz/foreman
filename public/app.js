@@ -14,6 +14,7 @@ import { accountFilters, accountLabel, cardTitle, hasNews, isDone, isLive, itemK
 import { busyButtons, openNewSession } from './new-session.js';
 import { openPalette } from './palette.js';
 import { openSearch } from './search.js';
+import { createRepositories } from './repositories.js';
 import { createSeen } from './seen.js';
 import { listedSessions, renderSessions } from './sessions-list.js';
 import { createSettings } from './settings.js';
@@ -27,8 +28,8 @@ import { createUsageMeter } from './usage.js';
 
 const $ = (id) => document.getElementById(id);
 const COLLAPSED_KEY = 'foreman.sidebar-collapsed';
-// The view foreman opens on, the Inbox or the board: the one of the two opened last, which is also where a dismissed
-// session leaves me.
+// The view foreman opens on, the Inbox, the board or the repositories: the one of them opened last, which is also where a
+// dismissed session leaves me.
 const HOME_KEY = 'foreman.home-view';
 const STOP_WAIT_MS = 5000;
 
@@ -76,6 +77,7 @@ $('open-settings').append(icon('settings'));
 $('new-session').append(icon('plus'));
 $('open-desk').append(icon('layout-grid'));
 $('open-board').append(icon('columns'));
+$('open-repositories').append(icon('repo'));
 
 // Below 640 px wide, a window or a wide one zoomed in, the list shows as the rail whatever was chosen, which is kept
 // for when the window is wide again; the toggle still opens it.
@@ -192,7 +194,7 @@ function applyTerminal(font) {
 // The pane has no size while its view is hidden, so the view is laid out invisibly for the moment of measuring.
 function terminalSize() {
   const pane = $('detail-view');
-  // A session has the list beside it, which the board hides.
+  // A session has the list beside it, which some views hide.
   const whole = document.body.classList.contains('whole-pane');
   document.body.classList.remove('whole-pane');
   const was = [pane, $('term-host'), $('changes-view'), $('images-view')].map((node) => [node, node.hidden]);
@@ -298,6 +300,9 @@ const settings = createSettings($('settings-view'), {
   onHooks: () => checkHooks(),
 });
 
+// The views that take the whole window, without the list.
+const WHOLE = new Set(['board', 'repositories']);
+
 function showView(name) {
   const was = view;
   // An error is about what was on screen when it happened, so it goes when the view does.
@@ -309,9 +314,10 @@ function showView(name) {
   $('desk-view').hidden = name !== 'desk';
   $('settings-view').hidden = name !== 'settings';
   $('board-view').hidden = name !== 'board';
-  document.body.classList.toggle('whole-pane', name === 'board');
-  // What a restart ended is offered above the list, which the board hides.
-  (name === 'board' ? $('board-view') : document.querySelector('.sessions')).prepend($('cut-short'));
+  $('repositories-view').hidden = name !== 'repositories';
+  document.body.classList.toggle('whole-pane', WHOLE.has(name));
+  // What a restart ended is offered above the list, which these hide.
+  (WHOLE.has(name) ? $(`${name}-view`) : document.querySelector('.sessions')).prepend($('cut-short'));
   // A session is shown in one place at a time: the desktop lets its terminals go, and the single view its own.
   if (was === 'desk' && name !== 'desk') desk.hide();
   if (name === 'desk' && was !== 'desk') {
@@ -321,6 +327,7 @@ function showView(name) {
     desk.show();
   }
   if (name === 'session') refit();
+  if (name === 'repositories') repositories.load();
   renderAll();
 }
 
@@ -540,7 +547,15 @@ function showBoard() {
   localStorage.setItem(HOME_KEY, 'board');
   showView('board');
 }
-const showHome = () => (localStorage.getItem(HOME_KEY) === 'board' ? showBoard() : showInbox());
+const repositories = createRepositories($('repositories-view'), { onOpen: (id) => select(id), onNew: (repo) => openNew(null, repo) });
+function showRepositories() {
+  if (!leaving(showRepositories)) return;
+  selectedId = null;
+  localStorage.setItem(HOME_KEY, 'repositories');
+  showView('repositories');
+}
+$('open-repositories').onclick = showRepositories;
+const showHome = () => ({ board: showBoard, repositories: showRepositories }[localStorage.getItem(HOME_KEY)] ?? showInbox)();
 $('open-board').onclick = showBoard;
 
 function toggleSettings() {
@@ -551,8 +566,9 @@ $('open-inbox').onclick = showInbox;
 $('open-settings').onclick = toggleSettings;
 
 const ofAccount = () => filterByAccount(sessions, account, config.accounts);
-// The sessions in the order Alt+1 to 9 count in. The board shows all of them, whatever the list it hides is filtered by.
-const numbered = () => (view === 'board' ? listedSessions(sessions, 'all') : listedSessions(ofAccount(), kind)).all;
+// The sessions in the order Alt+1 to 9 count in. The views without the list show
+// all of them, whatever it is filtered by.
+const numbered = () => (WHOLE.has(view) ? listedSessions(sessions, 'all') : listedSessions(ofAccount(), kind)).all;
 
 // A filter whose button is gone, with its last session or with a change in Settings, would leave a list with no way out.
 function dropEmptyFilters() {
@@ -574,6 +590,7 @@ function renderAll() {
   usageMeter.show(usageAccount(shown.find((s) => s.id === viewingId()), config.accounts));
   images.update(view === 'session' ? session ?? null : null);
   desk.render(shown, config.actions);
+  repositories.update(view === 'repositories' ? { sessions: shown, actions: config.actions, inbox: inboxSnapshot ?? { items: [], enabled: [] }, order: numbered().map((s) => s.id) } : null);
   board.update(view === 'board' ? { sessions: shown, actions: config.actions, accounts: config.accounts, tokens, order: numbered().map((s) => s.id) } : null);
   inbox.update({ snapshot: inboxSnapshot, autoReview: autoReviewStatus, actions: config.actions, sessions });
 }
@@ -606,11 +623,12 @@ function settle(id, on) {
   return select(id);
 }
 
-const openNew = guard(async (action) => {
+// With a repository of that view, it is already picked: under the path Settings knows it by, or else its main checkout.
+const openNew = guard(async (action, repo = null) => {
   const on = view === 'desk' ? desk.list().find((d) => d.current) : null;
   const repos = await api('GET', '/api/repos?refresh=1');
   openNewSession($('new-dialog'), {
-    repos, roots: config.roots, actions: config.actions, accounts: config.accounts, sessions, action,
+    repos, roots: config.roots, actions: config.actions, accounts: config.accounts, sessions, action, path: repo ? (repos.find((r) => r.path === repo.path || repo.folders.includes(r.path))?.path ?? repo.path) : '', plainFolder: repo?.git === false,
     onShow: select,
     onStarted: (id) => settle(id, on),
     onResume: guard(async (id) => {
@@ -649,8 +667,8 @@ const TOUR_VERSION = 4;
 const tourSeen = () => Number(localStorage.getItem(TOUR_KEY)) || 0;
 
 function showTour(onlyNew = false) {
-  // The board has no list to point at.
-  if (view === 'board') showView('inbox');
+  // Some views have no list to point at.
+  if (WHOLE.has(view)) showView('inbox');
   const since = onlyNew ? tourSeen() : 0;
   localStorage.setItem(TOUR_KEY, String(TOUR_VERSION));
   const steps = [
@@ -763,8 +781,8 @@ function paletteItems() {
     })),
     ...keyOnlyActions(config.actions).map((a) => ({ group: 'Launch', label: a.label || a.id, run: () => openNew(a) })),
     ...[
-      ['New session', 'Alt+N', () => openNew()], ['Open the inbox', 'Alt+I', showInbox], ['Open the board', null, showBoard], ['Open the desktop', 'Alt+M', showDesk], ['Go to the next session waiting or done', 'Alt+J', goToWaiting],
-      ['Search the conversations', null, () => searchConversations('')], ['Open settings', 'Alt+,', () => showView('settings')], ['Show the tour', null, showTour], ...(installed() ? [] : [['Install foreman as an app', null, installApp]]), ['Check for updates', null, () => api('POST', '/api/update/check').then((next) => { update = next; renderPills(); settings.setUpdate(update); if (update.available) offerUpdate(); else if (update.problem) showError(update.problem); else toaster.show({ title: `foreman ${update.current} is the latest version` }); })], ...(view === 'board' ? [] : [['Collapse or expand the sidebar', 'Alt+S', () => $('sidebar-toggle').click()]]),
+      ['New session', 'Alt+N', () => openNew()], ['Open the inbox', 'Alt+I', showInbox], ['Open the board', null, showBoard], ['Open the repositories', null, showRepositories], ['Open the desktop', 'Alt+M', showDesk], ['Go to the next session waiting or done', 'Alt+J', goToWaiting],
+      ['Search the conversations', null, () => searchConversations('')], ['Open settings', 'Alt+,', () => showView('settings')], ['Show the tour', null, showTour], ...(installed() ? [] : [['Install foreman as an app', null, installApp]]), ['Check for updates', null, () => api('POST', '/api/update/check').then((next) => { update = next; renderPills(); settings.setUpdate(update); if (update.available) offerUpdate(); else if (update.problem) showError(update.problem); else toaster.show({ title: `foreman ${update.current} is the latest version` }); })], ...(WHOLE.has(view) ? [] : [['Collapse or expand the sidebar', 'Alt+S', () => $('sidebar-toggle').click()]]),
       ['Quit foreman (sessions keep running)', null, () => quitForeman(false)], ['Quit foreman and end every session', null, () => quitForeman(true)],
     ].map(([label, hint, run]) => ({ group: 'Command', label, hint, run })),
     ...desk.list().filter((d) => !(view === 'desk' && d.current)).map((d) => ({ group: 'Desktop', label: `Go to desktop: ${d.name}`, hint: d.index < 9 && withKeys(`Ctrl+Alt+${d.index + 1}`), run: () => goToDesk(d.index) })),
@@ -794,7 +812,7 @@ document.addEventListener('keydown', (ev) => {
   if (shortcut && (!shortcut.action.endsWith('-tile') || takesTileKey(shortcut.action, ev.target))) {
     ev.preventDefault();
     ev.stopPropagation();
-    if (shortcut.action === 'sidebar') { if (view !== 'board') $('sidebar-toggle').click(); }
+    if (shortcut.action === 'sidebar') { if (!WHOLE.has(view)) $('sidebar-toggle').click(); }
     else if (shortcut.action === 'inbox') showInbox();
     else if (shortcut.action === 'settings') toggleSettings();
     else if (shortcut.action === 'new') openNew();
@@ -903,6 +921,8 @@ function connect() {
       if (sessions.find((s) => s.id === attachedId)?.state === 'ended') attachedId = null;
       const was = before.find((s) => s.id === selectedId)?.state;
       if (view === 'session' && was === 'working' && tabOf(selectedId) === 'changes' && sessions.find((s) => s.id === selectedId)?.state !== 'working') changes.refresh();
+      // A turn may have left a commit, a branch or a worktree.
+      if (view === 'repositories' && before.some((s) => s.state === 'working' && sessions.find((x) => x.id === s.id)?.state !== 'working')) repositories.load();
       openFromLink();
       renderAll();
     } else if (msg.type === 'inbox') {
@@ -953,5 +973,5 @@ const linked = location.hash.startsWith('#session=');
 Promise.all([settings.load(), checkHooks().catch(() => {})]).then(([loaded]) => { config = loaded; setTheme(loaded.theme); applyTerminal(loaded.terminal); applyShortcuts(loaded.shortcuts); renderAll(); readUpdate();
   if (!linked && tourSeen() < TOUR_VERSION) showTour(tourSeen() > 0);
 }).catch((err) => showError(err.message));
-if (localStorage.getItem(HOME_KEY) === 'board') showBoard();
+if (['board', 'repositories'].includes(localStorage.getItem(HOME_KEY))) showHome();
 else renderAll();
