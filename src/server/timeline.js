@@ -166,8 +166,10 @@ export function createTimeline({ dir, getDays = () => 7, now = Date.now, onError
       if (!steps.length || !isOn()) return;
       const facts = { id: after.id, title: titleOf(after), repo: path.basename(after.workspace ?? after.cwd), edits: after.activity?.edits ?? 0 };
       try {
-        // The first step after a night asleep can come before the beat, and begins a day: the gap goes first.
-        if (now() - lastBeat() > GAP_MS) alive(at);
+        // The first step of a day can come before the beat. A gap goes before it, and the day has a beat of its own, or one
+        // that comes next would be told from the day before.
+        const last = lastBeat();
+        if (now() - last > GAP_MS || (last && dayOf(last) !== dayOf(now()))) alive(at);
         write(at, steps.map((step) => ({ ...facts, ...step })));
       } catch (err) {
         onError(err);

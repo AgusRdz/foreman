@@ -189,6 +189,21 @@ test('a night asleep is not work when a session does something before the first 
   }
 });
 
+test('a computer that sleeps right after midnight did not work all night', () => {
+  const { clock, timeline } = setup(new Date(2026, 0, 10, 23, 50).getTime());
+  timeline.record(sess('idle'), sess('working', { activity: { prompts: 1 } }));
+  for (let i = 0; i < 10; i += 1) {
+    clock.now = new Date(2026, 0, 10, 23, 50 + i, 30).getTime();
+    timeline.beat();
+  }
+  clock.now = new Date(2026, 0, 11, 0, 0, 10).getTime();
+  timeline.record(sess('working'), sess('working', { activity: { commits: 1 } }));
+  clock.now = new Date(2026, 0, 11, 8, 0).getTime();
+  timeline.beat();
+  timeline.record(sess('working'), sess('idle', { lastAnsweredAt: iso(clock.now) }));
+  assert.equal(timelineRows(timeline.read(), [sess('idle')], clock.now)[0].summary, '1 commit');
+});
+
 test('fewer days in the settings delete the others, none deletes all, and settings that cannot be read change neither', () => {
   const keep = { days: 30 };
   const { dir, clock, timeline } = setup(T0, keep);
