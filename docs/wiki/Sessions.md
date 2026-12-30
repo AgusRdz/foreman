@@ -58,18 +58,18 @@ only the sessions of the desktop on screen show.
 
 ## The board
 
-The columns button in the header, or **Open the board** in the palette, shows every live session as a card in the column
+**Board** in the views menu of the header, or **Open the board** in the palette, shows every live session as a card in the column
 of its state, over the whole window: **Waiting for you**, the one that waits longest first, with what it asks;
 **Working**; **Done**, finished while you looked elsewhere; and **Idle**, where parked ones go last. A card changes
 column by itself. Press one to open its session; the arrow keys go from card to card and `Enter` opens one.
 
 It shows the sessions of every kind and account, each with its `Alt` number. Ended ones stay in the list of any other view.
 
-foreman opens on the board, the [repositories](#repositories) or the [Inbox](Inbox.md), the one you opened last.
+foreman opens on the board, the [repositories](#repositories), the [timeline](#the-timeline) or the [Inbox](Inbox.md), the one you opened last.
 
 ## Repositories
 
-The book button in the header, or **Open the repositories** in the palette, puts what belongs to one repository
+**Repositories** in the views menu of the header, or **Open the repositories** in the palette, puts what belongs to one repository
 together, over the whole window: its sessions, your pull requests and issues in it, its ten latest branches and its
 worktrees. **New session** on one opens the dialog with it already picked.
 
@@ -82,6 +82,18 @@ worktrees. **New session** on one opens the dialog with it already picked.
 
 foreman only reads the repositories, and never fetches: the counts are those of your last fetch. It reads them when you
 open the view, when a session finishes a turn, and with the refresh button. It needs git 2.36 or later.
+
+## The timeline
+
+**Timeline** in the views menu of the header, or **Open the timeline** in the palette, shows what each session did today, over the
+whole window: when it worked and when it waited for you, its commits, and its test runs in green or red. Under each one
+is a summary; open it for the steps with their time. Press a name to open the session.
+
+foreman keeps the last seven days, one button each. **Settings, Sessions** changes how many, up to 30, or turns the
+timeline off, which deletes what there was. It saves when each step happened, its kind, how many edits there
+were, and the session's name or title and its repository: never a prompt, a command or a file's name. A session you
+dismissed stays in its days. Those started outside foreman are not in it, and the time when foreman was not running or the
+computer slept is left empty.
 
 ## A session open
 

@@ -31,6 +31,7 @@ foreman runs on your machine only, on `127.0.0.1`, under your own `claude`, `gh`
   foreman can also tell you when little of your Claude usage is left.
 - **A board.** Every session as a card in a column: waiting for you, working, done or idle.
 - **Each repository in one place.** Its sessions, your pull requests, its branches and its worktrees, together.
+- **What happened while you were away.** A timeline of each day: when a session worked or waited, its commits and tests.
 - **Desktops.** Up to 16 sessions side by side, each in its own terminal, on up to nine desktops. Drag a
   tile onto another to swap them, or make one large with the others beside it. `Alt+Shift+S` leaves only the terminals
   on screen, and tells you when another session waits.

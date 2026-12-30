@@ -101,7 +101,7 @@ function lastConversation(s) {
 
 const withoutEnd = ({ endedAt, exitCode, waitingSince, parked, background, stopped, killed, cutShort, conversation, inner, leftBy, finishedAt, ...rest }) => rest;
 
-export function createSessionManager({ registry, getHost, getConfig, port, env, resolveClaude, newId, now, onChange, onWaiting = () => {}, running = async () => null, exitWait = EXIT_WAIT_MS, onDismissed = () => {} }) {
+export function createSessionManager({ registry, getHost, getConfig, port, env, resolveClaude, newId, now, onChange, onWaiting = () => {}, running = async () => null, exitWait = EXIT_WAIT_MS, onDismissed = () => {}, onStep = () => {} }) {
   // Sessions started outside foreman, known only by their hooks and only while they live.
   const outside = new Map();
   const find = (id) => registry.get(id) ?? outside.get(id);
@@ -135,10 +135,13 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
 
   function patch(id, fields) {
     if (!fields) return false;
-    const next = { ...find(id), ...fields };
+    const before = find(id);
+    const next = { ...before, ...fields };
     if (!isLive(next)) delete next.parked;
-    if (!next.external) registry.put(next);
-    else if (isLive(next)) outside.set(id, next);
+    if (!next.external) {
+      registry.put(next);
+      onStep(before, view(next));
+    } else if (isLive(next)) outside.set(id, next);
     else outside.delete(id);
     onChange();
     return true;
@@ -206,6 +209,8 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
       registry.remove(id);
       throw err;
     }
+    // Told with the time it began: claude's first hooks may have come before this.
+    onStep(null, view(session), Date.parse(session.createdAt));
     onChange();
     return view(session);
   }
@@ -277,6 +282,7 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
         }
       }
       await untilExited(id);
+      const began = now();
       // Stored before the spawn for the same reason as in create.
       registry.put(next);
       try {
@@ -285,6 +291,7 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
         registry.put(session);
         throw err;
       }
+      onStep(session, view(next), began);
       onChange();
       return view(next);
     },

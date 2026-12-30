@@ -24,7 +24,7 @@ test('a full config round trips and unknown fields are dropped from the output',
   assert.deepEqual(validateConfig(input), {
     port: 7500, roots: [abs], accounts: [], actions: [action()],
     inbox: { github: { enabled: true }, gitlab: { enabled: true, host: 'git.example.org' }, pollMinutes: 10, activeHours: null },
-    schedules: [], autoReview: defaultConfig().autoReview, notifications: defaultConfig().notifications, terminal: { fontFamily: '', fontSize: 14, lineHeight: 1, letterSpacing: 0, fontWeight: 400, ligatures: true, writingTools: false, screenReader: false }, showExternalSessions: true, desktopSessions: 4, dismissEnded: null, cleanup: { sessionTemp: false, worktreeBranches: false, serverLogs: false }, shortcuts: { controlOption: false }, updates: { check: true }, theme: { mode: 'system', light: 'light', dark: 'dark' },
+    schedules: [], autoReview: defaultConfig().autoReview, notifications: defaultConfig().notifications, terminal: { fontFamily: '', fontSize: 14, lineHeight: 1, letterSpacing: 0, fontWeight: 400, ligatures: true, writingTools: false, screenReader: false }, showExternalSessions: true, desktopSessions: 4, dismissEnded: null, timelineDays: 7, cleanup: { sessionTemp: false, worktreeBranches: false, serverLogs: false }, shortcuts: { controlOption: false }, updates: { check: true }, theme: { mode: 'system', light: 'light', dark: 'dark' },
   });
 });
 
@@ -287,6 +287,12 @@ test('a notification sound is a built-in one or own:<name>, for a file of your o
 
 test('an action may apply to the issues assigned to me on GitHub and GitLab', () => {
   assert.deepEqual(validateConfig({ actions: [action({ id: 'fix', prompt: 'Fix {url}', appliesTo: ['github-issue', 'gitlab-issue'] })] }).actions[0].appliesTo, ['github-issue', 'gitlab-issue']);
+});
+
+test('the timeline keeps from 1 to 30 days, 7 when not set, or none', () => {
+  assert.equal(validateConfig({}).timelineDays, 7);
+  for (const days of [1, 30, null]) assert.equal(validateConfig({ timelineDays: days }).timelineDays, days);
+  for (const days of [0, 31, 2.5, '7', false]) bad({ timelineDays: days }, /timelineDays must be a whole number from 1 to 30/);
 });
 
 test('a cleanly ended session is kept, removed at once or after up to a day of minutes', () => {

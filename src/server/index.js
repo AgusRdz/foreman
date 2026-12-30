@@ -36,6 +36,7 @@ import { screenLocked } from './screen.js';
 import { createSessionManager } from './sessions.js';
 import { createSearch } from './search.js';
 import { createSkills } from './skills.js';
+import { createTimeline } from './timeline.js';
 import { createTokenMeter } from './tokens.js';
 import { createUsageReader } from './usage.js';
 import { createWorktreeCleanup } from './worktree-cleanup.js';
@@ -80,6 +81,17 @@ const notifier = createNotifier({
   port, isOn: () => currentConfig().notifications.system,
   mac: process.platform === 'darwin' ? createMacNotifier({ home, icon: path.join(publicDir, 'icon-512.png'), origin: `http://127.0.0.1:${port}/` }) : null,
 });
+const timeline = createTimeline({
+  dir: path.join(home, 'timeline'),
+  // Settings that cannot be read say nothing of how many days to keep, and the default could delete some.
+  getDays: () => {
+    const { config, problem } = configStore.read();
+    return problem ? undefined : config.timelineDays;
+  },
+});
+configStore.subscribe(timeline.beat);
+// Not before the port is this server's: a second foreman start ends there, and must write nothing.
+const BEAT_MS = 60_000;
 const claudeProcesses = () => processDirs({ accounts: currentConfig().accounts, sessions: manager.list() });
 const manager = createSessionManager({
   registry: createRegistry(path.join(home, 'sessions.json')),
@@ -97,6 +109,7 @@ const manager = createSessionManager({
     notifier.waiting(session);
   },
   running: () => runningSessions(claudeProcesses()),
+  onStep: timeline.record,
   onDismissed: (conversation) => { if (currentConfig().cleanup.sessionTemp) claudeImages.removeConversation(conversation); },
 });
 const claudeImages = createClaudeImages({ getSessions: () => manager.list() });
@@ -158,7 +171,7 @@ const link = createHostLink({
 });
 const updates = createUpdateWatch({ current: version, binary: isBinary, manager: packageManager, exe: process.execPath, home, enabled: () => currentConfig().updates.check });
 updates.start();
-app = createApp({ access: createAccess({ key: ensurePageKey(home), openBrowser }), manager, changes, search: createSearch({ getSessions: () => manager.list() }), worktrees, worktreeInclude: createWorktreeInclude({ getRepos: () => repos.list(), getSessions: () => manager.list() }), skills: createSkills({ dir: path.join(defaultClaudeDir(), 'skills'), getAccounts: () => currentConfig().accounts }), images: claudeImages, favorites, repositories, configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks: () => allHooksFacts(settingsFiles(), hookSignature), installHooks: () => installHooksFiles(settingsFiles(), hookCommand(hookEntry)), openHost: link.open, publicDir, vendor, home, updates, onQuit: () => shutdown() });
+app = createApp({ access: createAccess({ key: ensurePageKey(home), openBrowser }), manager, changes, search: createSearch({ getSessions: () => manager.list() }), worktrees, worktreeInclude: createWorktreeInclude({ getRepos: () => repos.list(), getSessions: () => manager.list() }), skills: createSkills({ dir: path.join(defaultClaudeDir(), 'skills'), getAccounts: () => currentConfig().accounts }), images: claudeImages, favorites, repositories, timeline, configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks: () => allHooksFacts(settingsFiles(), hookSignature), installHooks: () => installHooksFiles(settingsFiles(), hookCommand(hookEntry)), openHost: link.open, publicDir, vendor, home, updates, onQuit: () => shutdown() });
 
 // A foreman already on the port is not a failure: autostart restarts a server that fails, and would keep trying.
 app.server.on('error', async (err) => {
@@ -174,6 +187,8 @@ app.server.listen(port, '127.0.0.1', () => {
   fs.mkdirSync(home, { recursive: true });
   fs.writeFileSync(pidFile, JSON.stringify({ pid: process.pid, port }));
   console.log(`foreman listening on http://127.0.0.1:${port}`);
+  timeline.beat();
+  setInterval(timeline.beat, BEAT_MS).unref();
   inbox.start().catch(report('inbox'));
   scheduler.start();
   setInterval(() => { manager.pruneOutside(); manager.sweepEnded(); manager.closeFinished().catch(report('closing finished reviews')); }, PRUNE_MS).unref();

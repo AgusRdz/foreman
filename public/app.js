@@ -19,6 +19,7 @@ import { createSeen } from './seen.js';
 import { listedSessions, renderSessions } from './sessions-list.js';
 import { createSettings } from './settings.js';
 import { DEFAULT_SOUNDS, playSound } from './sounds.js';
+import { createTimeline } from './timeline.js';
 import { createTerminal } from './terminal.js';
 import { applyTheme, pickTheme } from './themes.js';
 import { createToaster } from './toast.js';
@@ -28,8 +29,8 @@ import { createUsageMeter } from './usage.js';
 
 const $ = (id) => document.getElementById(id);
 const COLLAPSED_KEY = 'foreman.sidebar-collapsed';
-// The view foreman opens on, the Inbox, the board or the repositories: the one of them opened last, which is also where a
-// dismissed session leaves me.
+// The view foreman opens on, the Inbox, the board, the repositories or the timeline: the one of them opened last, which
+// is also where a dismissed session leaves me.
 const HOME_KEY = 'foreman.home-view';
 const STOP_WAIT_MS = 5000;
 
@@ -76,8 +77,10 @@ $('open-inbox').append(icon('inbox'));
 $('open-settings').append(icon('settings'));
 $('new-session').append(icon('plus'));
 $('open-desk').append(icon('layout-grid'));
-$('open-board').append(icon('columns'));
-$('open-repositories').append(icon('repo'));
+$('open-views').append(icon('columns'));
+$('open-board').prepend(icon('columns'));
+$('open-repositories').prepend(icon('repo'));
+$('open-timeline').prepend(icon('clock'));
 
 // Below 640 px wide, a window or a wide one zoomed in, the list shows as the rail whatever was chosen, which is kept
 // for when the window is wide again; the toggle still opens it.
@@ -111,6 +114,7 @@ let focusOn = false;
 const canFocus = () => view === 'session' || view === 'desk';
 const inFocus = () => focusOn && canFocus();
 function setFocus(on) {
+  $('views-menu').hidePopover();
   focusOn = on;
   renderAll();
   // Hidden with the header or the list, or gone with the button that left, what had the keyboard gives it to the session.
@@ -333,7 +337,7 @@ async function launchMany(action, items) {
 
 const settings = createSettings($('settings-view'), {
   folderDialog: $('folder-dialog'),
-  onSaved: (saved) => { config = saved; setTheme(saved.theme); applyTerminal(saved.terminal); applyShortcuts(saved.shortcuts); renderAll(); checkHooks().catch(() => {}); },
+  onSaved: (saved) => { config = saved; setTheme(saved.theme); applyTerminal(saved.terminal); applyShortcuts(saved.shortcuts); applyTimeline(); renderAll(); checkHooks().catch(() => {}); },
   onTheme: setTheme,
   onThemesChanged: setOwnThemes,
   hasSession: (id) => sessions.some((s) => s.id === id),
@@ -345,9 +349,10 @@ const settings = createSettings($('settings-view'), {
 });
 
 // The views that take the whole window, without the list.
-const WHOLE = new Set(['board', 'repositories']);
+const WHOLE = new Set(['board', 'repositories', 'timeline']);
 
 function showView(name) {
+  $('views-menu').hidePopover();
   const was = view;
   // An error is about what was on screen when it happened, so it goes when the view does.
   if (name !== was) showError(null);
@@ -359,6 +364,7 @@ function showView(name) {
   $('settings-view').hidden = name !== 'settings';
   $('board-view').hidden = name !== 'board';
   $('repositories-view').hidden = name !== 'repositories';
+  $('timeline-view').hidden = name !== 'timeline';
   document.body.classList.toggle('whole-pane', WHOLE.has(name));
   // What a restart ended is offered above the list, which these hide.
   (WHOLE.has(name) ? $(`${name}-view`) : document.querySelector('.sessions')).prepend($('cut-short'));
@@ -373,6 +379,8 @@ function showView(name) {
   if (name === 'session') refit();
   if (name === 'repositories') repositories.load();
   renderAll();
+  // After it has the sessions, whose states go with the steps it reads.
+  if (name === 'timeline') timeline.load();
 }
 
 // True when Settings can be left; with unsaved changes it asks first, and go runs again if they are dropped.
@@ -599,8 +607,48 @@ function showRepositories() {
   showView('repositories');
 }
 $('open-repositories').onclick = showRepositories;
-const showHome = () => ({ board: showBoard, repositories: showRepositories }[localStorage.getItem(HOME_KEY)] ?? showInbox)();
+const timeline = createTimeline($('timeline-view'), { onOpen: (id) => select(id) });
+function showTimeline() {
+  if (!leaving(showTimeline)) return;
+  selectedId = null;
+  localStorage.setItem(HOME_KEY, 'timeline');
+  showView('timeline');
+}
+$('open-timeline').onclick = showTimeline;
+// Turned off in Settings, it is not in the menu, and foreman does not open on it.
+const timelineOn = () => config.timelineDays !== null;
+function applyTimeline() {
+  $('open-timeline').hidden = !timelineOn();
+  if (timelineOn()) return;
+  if (localStorage.getItem(HOME_KEY) === 'timeline') localStorage.removeItem(HOME_KEY);
+  if (view === 'timeline') showInbox();
+}
+const showHome = () => ({ board: showBoard, repositories: showRepositories, timeline: showTimeline }[localStorage.getItem(HOME_KEY)] ?? showInbox)();
 $('open-board').onclick = showBoard;
+
+// The menu of the views: the browser opens it from its button and closes it with Escape or a press outside.
+const viewsMenu = $('views-menu');
+const viewItems = () => [...viewsMenu.children].filter((item) => !item.hidden);
+viewsMenu.addEventListener('beforetoggle', (ev) => {
+  if (ev.newState !== 'open') return;
+  const button = $('open-views').getBoundingClientRect();
+  viewsMenu.style.top = `${button.bottom + 6}px`;
+  viewsMenu.style.right = `${document.documentElement.clientWidth - button.right}px`;
+  for (const item of viewItems()) item.setAttribute('aria-checked', String(item.id === `open-${view}`));
+});
+viewsMenu.addEventListener('toggle', (ev) => {
+  if (ev.newState === 'open') (viewItems().find((item) => item.getAttribute('aria-checked') === 'true') ?? viewItems()[0]).focus();
+});
+viewsMenu.addEventListener('keydown', (ev) => {
+  const items = viewItems();
+  const at = items.indexOf(document.activeElement);
+  const to = { ArrowDown: (at + 1) % items.length, ArrowUp: (at - 1 + items.length) % items.length, Home: 0, End: items.length - 1 }[ev.key];
+  if (ev.key === 'Tab') viewsMenu.hidePopover();
+  if (to === undefined) return;
+  ev.preventDefault();
+  items[to].focus();
+});
+window.addEventListener('resize', () => viewsMenu.hidePopover());
 
 function toggleSettings() {
   if (leaving(toggleSettings)) showView(view === 'settings' ? beforeSettings : 'settings');
@@ -635,6 +683,7 @@ function renderAll() {
   usageMeter.show(usageAccount(shown.find((s) => s.id === viewingId()), config.accounts));
   images.update(view === 'session' ? session ?? null : null);
   desk.render(shown, config.actions);
+  timeline.update(view === 'timeline' ? { sessions: shown } : null);
   repositories.update(view === 'repositories' ? { sessions: shown, actions: config.actions, inbox: inboxSnapshot ?? { items: [], enabled: [] }, order: numbered().map((s) => s.id) } : null);
   board.update(view === 'board' ? { sessions: shown, actions: config.actions, accounts: config.accounts, tokens, order: numbered().map((s) => s.id) } : null);
   inbox.update({ snapshot: inboxSnapshot, autoReview: autoReviewStatus, actions: config.actions, sessions });
@@ -829,7 +878,7 @@ function paletteItems() {
     })),
     ...keyOnlyActions(config.actions).map((a) => ({ group: 'Launch', label: a.label || a.id, run: () => openNew(a) })),
     ...[
-      ['New session', 'Alt+N', () => openNew()], ['Open the inbox', 'Alt+I', showInbox], ['Open the board', null, showBoard], ['Open the repositories', null, showRepositories], ['Open the desktop', 'Alt+M', showDesk], ['Go to the next session waiting or done', 'Alt+J', () => goToWaiting()],
+      ['New session', 'Alt+N', () => openNew()], ['Open the inbox', 'Alt+I', showInbox], ['Open the board', null, showBoard], ['Open the repositories', null, showRepositories], ...(timelineOn() ? [['Open the timeline', null, showTimeline]] : []), ['Open the desktop', 'Alt+M', showDesk], ['Go to the next session waiting or done', 'Alt+J', () => goToWaiting()],
       ['Search the conversations', null, () => searchConversations('')], ['Open settings', 'Alt+,', () => showView('settings')], ['Show the tour', null, showTour], ...(installed() ? [] : [['Install foreman as an app', null, installApp]]), ['Check for updates', null, () => api('POST', '/api/update/check').then((next) => { update = next; renderPills(); settings.setUpdate(update); if (update.available) offerUpdate(); else if (update.problem) showError(update.problem); else toaster.show({ title: `foreman ${update.current} is the latest version` }); })], ...(WHOLE.has(view) ? [] : [['Collapse or expand the sidebar', 'Alt+S', () => $('sidebar-toggle').click()]]),
       ...(canFocus() ? [[inFocus() ? 'Leave focus' : 'Focus: hide the header and the sidebar', 'Alt+Shift+S', () => setFocus(!focusOn)]] : []),
       ['Quit foreman (sessions keep running)', null, () => quitForeman(false)], ['Quit foreman and end every session', null, () => quitForeman(true)],
@@ -880,6 +929,8 @@ document.addEventListener('keydown', (ev) => {
       const target = numbered()[shortcut.index];
       if (target) pick(target.id);
     }
+  } else if (viewsMenu.matches(':popover-open')) {
+    // Its own keys: the view behind it takes none.
   } else if (view === 'inbox' && !typing(ev.target) && inbox.key(ev)) {
     ev.preventDefault();
   } else if (view === 'board' && !typing(ev.target) && board.key(ev)) {
@@ -976,6 +1027,7 @@ function connect() {
       if (view === 'session' && was === 'working' && tabOf(selectedId) === 'changes' && sessions.find((s) => s.id === selectedId)?.state !== 'working') changes.refresh();
       // A turn may have left a commit, a branch or a worktree.
       if (view === 'repositories' && before.some((s) => s.state === 'working' && sessions.find((x) => x.id === s.id)?.state !== 'working')) repositories.load();
+      timeline.changed();
       openFromLink();
       renderAll();
     } else if (msg.type === 'inbox') {
@@ -1023,8 +1075,8 @@ startTokenMeter({
   isVisible: () => document.visibilityState === 'visible',
 }).refresh();
 const linked = location.hash.startsWith('#session=');
-Promise.all([settings.load(), checkHooks().catch(() => {})]).then(([loaded]) => { config = loaded; setTheme(loaded.theme); applyTerminal(loaded.terminal); applyShortcuts(loaded.shortcuts); renderAll(); readUpdate();
+Promise.all([settings.load(), checkHooks().catch(() => {})]).then(([loaded]) => { config = loaded; setTheme(loaded.theme); applyTerminal(loaded.terminal); applyShortcuts(loaded.shortcuts); applyTimeline(); renderAll(); readUpdate();
   if (!linked && tourSeen() < TOUR_VERSION) showTour(tourSeen() > 0);
 }).catch((err) => showError(err.message));
-if (['board', 'repositories'].includes(localStorage.getItem(HOME_KEY))) showHome();
+if (WHOLE.has(localStorage.getItem(HOME_KEY))) showHome();
 else renderAll();

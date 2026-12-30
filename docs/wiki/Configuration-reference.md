@@ -40,6 +40,7 @@ hand while foreman runs; a value foreman cannot use is refused with the reason.
 | `showExternalSessions` | `true` | list sessions started outside foreman |
 | `desktopSessions` | `4` | sessions a desktop holds, 1 to 16 |
 | `dismissEnded` | `null` | minutes after which a session that ended with `exit` or Kill leaves the list, 0 to 1440; `null` keeps it |
+| `timelineDays` | `7` | days the [timeline](Sessions.md#the-timeline) keeps, 1 to 30; `null` turns it off and deletes them |
 | `shortcuts.controlOption` | `false` | on a Mac, foreman's shortcuts on Control+Option, and desktops on Control+Option+Shift |
 | `cleanup.sessionTemp` | `false` | remove Claude's temp files of a session when it is dismissed, except those of a conversation still open elsewhere |
 | `cleanup.worktreeBranches` | `false` | delete a worktree's branch when you remove the worktree |
@@ -69,6 +70,7 @@ Everything is under `~/.foreman`, or `FOREMAN_HOME`:
 | `favorite-repos.json` | starred repositories |
 | `snoozed.json`, `project-ids.json` | snoozed review requests, and the ids that find renamed projects |
 | `schedules.json`, `schedule-runs/` | schedule history and run logs |
+| `timeline/` | what each session did, a file a day, for the days in `timelineDays`; delete it to clear the [timeline](Sessions.md#the-timeline) |
 | `auto-review.json` | pull request heads already reviewed |
 | `themes/` | your own themes |
 | `sounds/` | your own sounds |

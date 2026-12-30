@@ -46,6 +46,9 @@ const dismissChoices = (minutes) => (minutes === null || DISMISS_CHOICES.some(([
 const LOW_USAGE = [5, 10, 15, 20, 25, 30, 40, 50];
 const lowUsageChoices = (percent) => [['', 'Never'], ...[...new Set([...LOW_USAGE, ...(percent ? [percent] : [])])].sort((a, b) => a - b).map((n) => [String(n), `With ${n}% left`])];
 
+const TIMELINE_DAYS = [1, 3, 7, 14, 30];
+const timelineChoices = (days) => [['', 'Off, and delete what there is'], ...[...new Set([...TIMELINE_DAYS, ...(days ? [days] : [])])].sort((a, b) => a - b).map((n) => [String(n), n === 1 ? 'Only today' : `${n} days`])];
+
 const newAction = () => ({ id: '', label: '', prompt: '', appliesTo: [], isolated: true });
 // A column with no title, the buttons', is named for screen readers.
 const table = (headers, rows) => el('div', { class: 'table-wrap' }, el('table', { class: 'grid' }, el('thead', {}, el('tr', {}, headers.map((h) => el('th', {}, h || el('span', { class: 'sr-only' }, 'Actions'))))), el('tbody', {}, rows)));
@@ -318,6 +321,9 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
       check('Show sessions started outside foreman', () => draft.showExternalSessions, (on) => { draft.showExternalSessions = on; }),
       field('When a session ends cleanly, with exit or Kill', select(dismissChoices(draft.dismissEnded), draft.dismissEnded === null ? '' : String(draft.dismissEnded), (v) => { draft.dismissEnded = v === '' ? null : Number(v); }),
         'An exit code of 0 or a Kill counts; a session that fails by itself stays, so you can read why.')),
+    panel('Timeline', null,
+      field('Days kept', select(timelineChoices(draft.timelineDays), draft.timelineDays === null ? '' : String(draft.timelineDays), (v) => { draft.timelineDays = v === '' ? null : Number(v); }),
+        'When each session worked, waited, committed and ran tests, never what was said. With fewer days, the older ones are deleted when you save.')),
     isMac() && panel('Keyboard', null,
       check('Shortcuts with Control+Option, so Option types characters', () => draft.shortcuts.controlOption, (on) => { draft.shortcuts.controlOption = on; }),
       el('p', { class: 'muted' }, 'Option+N then n types \u00f1 and Option+1 types \u00a1 in the terminal. foreman\u2019s shortcuts move to Control+Option (\u2303\u2325N, \u2303\u2325J, \u2303\u23251\u20269), and desktops to Control+Option+Shift with their number.')),
