@@ -93,10 +93,46 @@ function setCollapsed(collapsed) {
 showCollapsed(narrow.matches || Boolean(localStorage.getItem(COLLAPSED_KEY)));
 narrow.addEventListener('change', () => showCollapsed(narrow.matches || Boolean(localStorage.getItem(COLLAPSED_KEY))));
 $('sidebar-toggle').onclick = () => {
+  // Asked for with its key or from the palette while focus hides it, the list comes back, open.
+  if (inFocus()) {
+    setFocus(false);
+    if (narrow.matches) showCollapsed(false);
+    else setCollapsed(false);
+    return;
+  }
   const collapse = !document.body.classList.contains('sidebar-collapsed');
   if (narrow.matches) showCollapsed(collapse);
   else setCollapsed(collapse);
 };
+
+// Focus hides the header and the list around a session or a desktop, and only there: every other view needs them. It is
+// kept while the page is open, so going to the Inbox and back to a session finds it on.
+let focusOn = false;
+const canFocus = () => view === 'session' || view === 'desk';
+const inFocus = () => focusOn && canFocus();
+function setFocus(on) {
+  focusOn = on;
+  renderAll();
+  // Hidden with the header or the list, or gone with the button that left, what had the keyboard gives it to the session.
+  if (!document.activeElement?.closest('.pane')) keepWorking();
+}
+$('focus-leave').onclick = () => setFocus(false);
+// Only to one of those the button counts: the next one waiting may be a tile I already see.
+$('focus-waiting').onclick = () => goToWaiting((s) => !onScreen().includes(s.id));
+
+// The session on screen, or those of the desktop on screen.
+const onScreen = () => (view === 'desk' ? desk.list().find((d) => d.current)?.ids ?? [] : [selectedId]);
+
+// Says how many wait where I cannot see them.
+function renderFocus() {
+  const was = document.body.classList.contains('focus');
+  document.body.classList.toggle('focus', inFocus());
+  if (was !== inFocus() && view === 'session') refit();
+  const seeing = onScreen();
+  const count = sessions.filter((s) => s.state === 'waiting' && !s.parked && !seeing.includes(s.id)).length;
+  $('focus-waiting').hidden = !count;
+  $('focus-waiting').textContent = `${count === 1 ? 'Another session waits' : `${count} other sessions wait`} for you`;
+}
 
 let badge = null;
 // After a restart of the computer or the pty-host, the sessions it ended can all come back at once.
@@ -180,7 +216,7 @@ function setOwnThemes(themes) {
 }
 
 // The shortcuts Settings chose, and every title that names one.
-const KEY_TITLES = { 'sidebar-toggle': 'Toggle sidebar (Alt+S)', 'open-desk': 'Desktop (Alt+M)', 'open-inbox': 'Inbox (Alt+I)', 'open-settings': 'Settings (Alt+,)', 'new-session': 'New session (Alt+N)' };
+const KEY_TITLES = { 'sidebar-toggle': 'Toggle sidebar (Alt+S)', 'open-desk': 'Desktop (Alt+M)', 'open-inbox': 'Inbox (Alt+I)', 'open-settings': 'Settings (Alt+,)', 'new-session': 'New session (Alt+N)', 'focus-leave': 'Bring the header and the sidebar back (Alt+Shift+S)' };
 function applyShortcuts(shortcuts) {
   setShortcutStyle(isMac() && shortcuts?.controlOption === true);
   for (const [id, title] of Object.entries(KEY_TITLES)) $(id).title = withKeys(title);
@@ -197,6 +233,8 @@ function terminalSize() {
   // A session has the list beside it, which some views hide.
   const whole = document.body.classList.contains('whole-pane');
   document.body.classList.remove('whole-pane');
+  // In focus it has all the window, also when it starts from a view that shows the header.
+  document.body.classList.toggle('focus', focusOn);
   const was = [pane, $('term-host'), $('changes-view'), $('images-view')].map((node) => [node, node.hidden]);
   pane.style.visibility = 'hidden';
   pane.hidden = false;
@@ -207,6 +245,7 @@ function terminalSize() {
   for (const [node, hidden] of was) node.hidden = hidden;
   pane.style.visibility = '';
   document.body.classList.toggle('whole-pane', whole);
+  document.body.classList.toggle('focus', inFocus());
   return size;
 }
 
@@ -215,6 +254,11 @@ function terminalSize() {
 // After a name or a reason is typed, the keyboard goes back to the terminal on screen.
 function backToWork() {
   if (view === 'session') focusTab();
+  else if (view === 'desk' && desk.focused) desk.focus(desk.focused);
+}
+// The same, but a tab open on something else than the terminal keeps what it shows.
+function keepWorking() {
+  if (view === 'session') focusOpen();
   else if (view === 'desk' && desk.focused) desk.focus(desk.focused);
 }
 const rename = guard((s, name) => api('POST', `/api/sessions/${s.id}/rename`, { name }));
@@ -580,6 +624,7 @@ function renderAll() {
   dropEmptyFilters();
   seen.look(viewingId(), sessions);
   renderPills();
+  renderFocus();
   renderCut();
   const shown = withDone();
   renderSessions({ accountsRoot: $('accounts'), kindsRoot: $('kinds'), cardsRoot: $('cards') }, {
@@ -669,6 +714,8 @@ const tourSeen = () => Number(localStorage.getItem(TOUR_KEY)) || 0;
 function showTour(onlyNew = false) {
   // Some views have no list to point at.
   if (WHOLE.has(view)) showView('inbox');
+  // Most of what it points at is in the header.
+  if (inFocus()) setFocus(false);
   const since = onlyNew ? tourSeen() : 0;
   localStorage.setItem(TOUR_KEY, String(TOUR_VERSION));
   const steps = [
@@ -689,8 +736,9 @@ function showTour(onlyNew = false) {
 
 // ---- palette -----------------------------------------------------------------------------------------------------
 
-function goToWaiting() {
-  const target = nextWaiting(withDone(), view === 'desk' ? desk.focused : selectedId);
+function goToWaiting(among = () => true) {
+  const from = view === 'desk' ? desk.focused : selectedId;
+  const target = nextWaiting(withDone().filter((s) => s.id === from || among(s)), from);
   if (!target) return;
   if (kind !== 'all' && kindOf(target) !== kind) kind = 'all';
   if (account !== null && accountLabel(target, config.accounts) !== account) account = null;
@@ -781,8 +829,9 @@ function paletteItems() {
     })),
     ...keyOnlyActions(config.actions).map((a) => ({ group: 'Launch', label: a.label || a.id, run: () => openNew(a) })),
     ...[
-      ['New session', 'Alt+N', () => openNew()], ['Open the inbox', 'Alt+I', showInbox], ['Open the board', null, showBoard], ['Open the repositories', null, showRepositories], ['Open the desktop', 'Alt+M', showDesk], ['Go to the next session waiting or done', 'Alt+J', goToWaiting],
+      ['New session', 'Alt+N', () => openNew()], ['Open the inbox', 'Alt+I', showInbox], ['Open the board', null, showBoard], ['Open the repositories', null, showRepositories], ['Open the desktop', 'Alt+M', showDesk], ['Go to the next session waiting or done', 'Alt+J', () => goToWaiting()],
       ['Search the conversations', null, () => searchConversations('')], ['Open settings', 'Alt+,', () => showView('settings')], ['Show the tour', null, showTour], ...(installed() ? [] : [['Install foreman as an app', null, installApp]]), ['Check for updates', null, () => api('POST', '/api/update/check').then((next) => { update = next; renderPills(); settings.setUpdate(update); if (update.available) offerUpdate(); else if (update.problem) showError(update.problem); else toaster.show({ title: `foreman ${update.current} is the latest version` }); })], ...(WHOLE.has(view) ? [] : [['Collapse or expand the sidebar', 'Alt+S', () => $('sidebar-toggle').click()]]),
+      ...(canFocus() ? [[inFocus() ? 'Leave focus' : 'Focus: hide the header and the sidebar', 'Alt+Shift+S', () => setFocus(!focusOn)]] : []),
       ['Quit foreman (sessions keep running)', null, () => quitForeman(false)], ['Quit foreman and end every session', null, () => quitForeman(true)],
     ].map(([label, hint, run]) => ({ group: 'Command', label, hint, run })),
     ...desk.list().filter((d) => !(view === 'desk' && d.current)).map((d) => ({ group: 'Desktop', label: `Go to desktop: ${d.name}`, hint: d.index < 9 && withKeys(`Ctrl+Alt+${d.index + 1}`), run: () => goToDesk(d.index) })),
@@ -797,6 +846,9 @@ function paletteItems() {
 
 const typing = (node) => ['INPUT', 'TEXTAREA', 'SELECT'].includes(node.tagName);
 
+// Focus has a key only where there is something to focus on; anywhere else it is the page's.
+const takesKey = ({ action }, target) => (action === 'focus' ? canFocus() : !action.endsWith('-tile') || takesTileKey(action, target));
+
 // Only a desktop has tiles, and only a session on one has a tile to go back to: anywhere else their keys are the
 // terminal's. A name being typed keeps the keyboard too.
 function takesTileKey(action, target) {
@@ -809,10 +861,11 @@ document.addEventListener('keydown', (ev) => {
   if (document.querySelector('dialog[open]')) return;
   const shortcut = shortcutOf(ev);
   const step = shortcut?.back ? -1 : 1;
-  if (shortcut && (!shortcut.action.endsWith('-tile') || takesTileKey(shortcut.action, ev.target))) {
+  if (shortcut && takesKey(shortcut, ev.target)) {
     ev.preventDefault();
     ev.stopPropagation();
     if (shortcut.action === 'sidebar') { if (!WHOLE.has(view)) $('sidebar-toggle').click(); }
+    else if (shortcut.action === 'focus') { if (!ev.repeat) setFocus(!focusOn); }
     else if (shortcut.action === 'inbox') showInbox();
     else if (shortcut.action === 'settings') toggleSettings();
     else if (shortcut.action === 'new') openNew();

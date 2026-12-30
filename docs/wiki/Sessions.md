@@ -118,6 +118,15 @@ over with those of the new conversation.
 The system's writing and dictation tools are off in the terminal, so their button does not sit at its cursor.
 Settings, Sessions turns them on, for dictating a prompt.
 
+## Focus
+
+`Alt+Shift+S` on a session or a desktop hides the header and the sidebar and gives their room to the terminals; again
+brings them back, and so do **Leave focus** in the corner and `Alt+S`. It is in the palette too.
+
+Every shortcut works as before. When another session waits for you, one that is not on screen, the corner says so: press
+it to go there. The Inbox and Settings always show the header, and a session opened from there is in focus
+again. foreman opens with it off.
+
 ## Names
 
 **Rename**, or `F2` on a card, names a session, up to 80 characters. In the sidebar `Enter` saves, `Esc` or leaving the
