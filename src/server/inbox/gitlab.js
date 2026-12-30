@@ -41,7 +41,7 @@ export function createGitlabProvider({ run, host }) {
   }
 
   async function fetchIssues() {
-    const list = await glab(`issues?scope=all&state=opened&assignee_username=${encodeURIComponent(me)}&per_page=50`);
+    const list = await glab('issues?scope=assigned_to_me&state=opened&per_page=50');
     if (!Array.isArray(list)) throw new Error('glab returned an unexpected answer');
     return list.map((issue) => {
       const fields = cleanItemFields({ key: String(issue?.iid), url: issue?.web_url, repo: String(issue?.references?.full ?? '').split('#')[0], title: issue?.title });
