@@ -42,6 +42,8 @@ export function createTimeline(root, { onOpen }) {
       problem = null;
     } catch (err) {
       if (mine !== asked) return;
+      // Fewer days are kept now, or it was the oldest and midnight passed.
+      if (err.status === 404 && day) return pick(null);
       problem = err.message;
     }
     redraw();

@@ -44,8 +44,12 @@ const titleOf = (s) => s.name || (s.action ? `${s.action}${s.key ? ` #${s.key}` 
 
 // What each session did, a file a day, for as many days as getDays says: when, which session, under which name and repository, and what kind of
 // step. Never a prompt's text, a command or a file's name. A session dismissed since is still in its days. getDays gives
-// null for none, which also deletes what there was, and undefined when it cannot be told: then nothing is written or deleted.
+// null for none, which also deletes what there was, and undefined when it cannot be told: then nothing is deleted, and
+// it goes on if it was on, or a session that ends meanwhile would seem to work for good.
 export function createTimeline({ dir, getDays = () => 7, now = Date.now, onError = (err) => console.error(`foreman: the timeline was not saved: ${err.message}`) }) {
+  // Off deletes the folder, so with settings that cannot be read it tells whether the timeline was on.
+  const isOn = () => (getDays() === undefined ? fs.existsSync(dir) : getDays() !== null);
+
   // The day and the number of days the old ones were last cleared for.
   let cleared = null;
 
@@ -159,7 +163,7 @@ export function createTimeline({ dir, getDays = () => 7, now = Date.now, onError
     // The number of edits goes on every step: what a turn edited is the difference between two of them.
     record(before, after, at = now()) {
       const steps = stepsBetween(before, after);
-      if (!steps.length || !getDays()) return;
+      if (!steps.length || !isOn()) return;
       const facts = { id: after.id, title: titleOf(after), repo: path.basename(after.workspace ?? after.cwd), edits: after.activity?.edits ?? 0 };
       try {
         // The first step after a night asleep can come before the beat, and begins a day: the gap goes first.
@@ -173,11 +177,9 @@ export function createTimeline({ dir, getDays = () => 7, now = Date.now, onError
     // Called when foreman starts, every minute since and when the settings change, which is also what begins a day nothing
     // happens in.
     beat() {
-      const keep = getDays();
-      if (keep === undefined) return;
       try {
-        if (keep) alive(now());
-        else fs.rmSync(dir, { recursive: true, force: true });
+        if (isOn()) alive(now());
+        else if (getDays() === null) fs.rmSync(dir, { recursive: true, force: true });
       } catch (err) {
         onError(err);
       }

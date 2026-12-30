@@ -189,7 +189,7 @@ test('a night asleep is not work when a session does something before the first 
   }
 });
 
-test('fewer days in the settings delete the others, none deletes all, and settings that cannot be read delete nothing', () => {
+test('fewer days in the settings delete the others, none deletes all, and settings that cannot be read change neither', () => {
   const keep = { days: 30 };
   const { dir, clock, timeline } = setup(T0, keep);
   for (let i = 0; i < 12; i += 1) {
@@ -202,7 +202,7 @@ test('fewer days in the settings delete the others, none deletes all, and settin
   keep.days = undefined;
   timeline.beat();
   timeline.record(null, sess('starting'));
-  assert.deepEqual([files(), timeline.read().days.length, timeline.read().steps.filter((s) => s.kind === 'started').length], [12, 12, 1]);
+  assert.deepEqual([files(), timeline.read().days.length, timeline.read().steps.filter((s) => s.kind === 'started').length], [12, 12, 2]);
   keep.days = 3;
   timeline.beat();
   assert.deepEqual([files(), timeline.read().days.length], [3, 3]);
@@ -210,11 +210,38 @@ test('fewer days in the settings delete the others, none deletes all, and settin
   timeline.beat();
   timeline.record(null, sess('starting'));
   assert.equal(fs.existsSync(dir), false);
+  keep.days = undefined;
+  timeline.beat();
+  timeline.record(null, sess('starting'));
+  assert.equal(fs.existsSync(dir), false, 'it was off');
+  keep.days = null;
   assert.throws(() => timeline.read(), { status: 404, message: /the timeline is off/ });
   keep.days = 7;
   timeline.beat();
   timeline.record(null, sess('starting'));
   assert.deepEqual(timeline.read().steps.map((s) => s.kind), ['started']);
+});
+
+test('a session that ends while the settings cannot be read has ended', () => {
+  const keep = { days: 7 };
+  const { clock, timeline } = setup(T0, keep);
+  const minute = (n) => {
+    clock.now = T0 + n * MIN;
+    timeline.beat();
+  };
+  minute(0);
+  timeline.record(sess('idle'), sess('working', { activity: { prompts: 1 } }));
+  for (let n = 1; n <= 10; n += 1) {
+    if (n === 5) keep.days = undefined;
+    minute(n);
+    if (n === 6) timeline.record(sess('working'), sess('ended', { lastAnsweredAt: iso(clock.now) }));
+  }
+  keep.days = 7;
+  minute(11);
+  assert.match(timelineRows(timeline.read(), [], clock.now)[0].summary, /^worked 6m/);
+  clock.now += 24 * 60 * MIN;
+  timeline.beat();
+  assert.deepEqual(timeline.read().carried, []);
 });
 
 test('the axis covers the day from its first hour, with few enough hours to read', () => {
