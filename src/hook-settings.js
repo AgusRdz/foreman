@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const HOOK_EVENTS = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'Notification', 'Stop', 'StopFailure', 'Interrupt', 'SessionEnd'];
+export const HOOK_EVENTS = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'PermissionRequest', 'Notification', 'Stop', 'StopFailure', 'Interrupt', 'SessionEnd'];
 
 // Every tool call fires these; Claude would wait for each process start unless the hook runs in the background.
 const BACKGROUND_EVENTS = new Set(['PreToolUse', 'PostToolUse', 'PostToolUseFailure']);
@@ -18,9 +18,11 @@ const isForemanHook = (h) => h?.type === 'command' && typeof h.command === 'stri
 
 // Starting Git Bash and the hook can take seconds on a loaded computer, and an event that runs out of time is lost.
 const HOOK_TIMEOUT_S = 15;
+// A permission waits for a phone as long as it does in the terminal, a night included; see hook/foreman-hook.js.
+export const PERMISSION_TIMEOUT_S = 12 * 60 * 60;
 
 const entryFor = (event, command) => ({
-  hooks: [{ type: 'command', command, timeout: HOOK_TIMEOUT_S, ...(BACKGROUND_EVENTS.has(event) && { async: true }) }],
+  hooks: [{ type: 'command', command, timeout: event === 'PermissionRequest' ? PERMISSION_TIMEOUT_S : HOOK_TIMEOUT_S, ...(BACKGROUND_EVENTS.has(event) && { async: true }) }],
 });
 
 function validate(settings) {

@@ -29,6 +29,7 @@ import { createSnoozed } from './inbox/snoozed.js';
 import { createMacNotifier } from './mac-notifier.js';
 import { createOwnNews } from './own-news.js';
 import { createNotifier } from './notify.js';
+import { createPermissions } from './permissions.js';
 import { createPhoneAccess } from './phone-access.js';
 import { createRegistry } from './registry.js';
 import { createRepositories } from './repositories.js';
@@ -112,6 +113,7 @@ configStore.subscribe(timeline.beat);
 // Not before the port is this server's: a second foreman start ends there, and must write nothing.
 const BEAT_MS = 60_000;
 const claudeProcesses = () => processDirs({ accounts: currentConfig().accounts, sessions: manager.list() });
+const permissions = createPermissions({ onChange: () => app?.broadcastPermissions() });
 const manager = createSessionManager({
   registry: createRegistry(path.join(home, 'sessions.json')),
   getHost: () => link.get(),
@@ -129,6 +131,7 @@ const manager = createSessionManager({
   },
   running: () => runningSessions(claudeProcesses()),
   onStep: timeline.record,
+  isAsking: permissions.isAsking,
   onDismissed: (conversation) => { if (currentConfig().cleanup.sessionTemp) claudeImages.removeConversation(conversation); },
 });
 const claudeImages = createClaudeImages({ getSessions: () => manager.list() });
@@ -194,6 +197,7 @@ const closeLeftoverConsoles = createConsoleCleanup({
 const updates = createUpdateWatch({ current: version, binary: isBinary, manager: packageManager, exe: process.execPath, home, enabled: () => currentConfig().updates.check });
 updates.start();
 const phone = {
+  permissions,
   access: createPhoneAccess({ file: path.join(home, 'phone-access.json'), port, tailscale: createTailscale(), onChange: () => app?.broadcastPhoneAccess() }),
   devices: createDevices({ file: path.join(home, 'devices.json') }),
   unread: createUnread(path.join(home, 'phone-read.json')),

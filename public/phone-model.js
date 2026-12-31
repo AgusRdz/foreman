@@ -42,6 +42,28 @@ export function timeOf(at, now = new Date()) {
   return now - then < 6 * 86_400_000 ? then.toLocaleDateString([], { weekday: 'short' }) : then.toLocaleDateString([], { day: 'numeric', month: 'short' });
 }
 
+// What cannot be seen, or turns the text around it, is written out: a command must read as what it does.
+const HIDDEN = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u00ad\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g;
+const plain = (text) => String(text).replace(HIDDEN, (c) => `\\u{${c.codePointAt(0).toString(16)}}`);
+const signed = (sign, text) => String(text).split('\n').map((line) => `${sign} ${line}`).join('\n');
+
+// What a permission is for: a line that says it, and the texts to read before allowing it. All of the input is in them.
+export function askDetails({ tool, input }) {
+  const others = (of) => Object.entries(of).map(([name, value]) => `${name}: ${typeof value === 'string' ? value : JSON.stringify(value, null, 2)}`);
+  let [title, texts] = ['', others(input)];
+  if (tool === 'Bash' && typeof input.command === 'string') {
+    const { command, description, ...rest } = input;
+    [title, texts] = [description ?? '', [command, ...others(rest)]];
+  } else if (tool === 'Edit' && typeof input.file_path === 'string') {
+    const { file_path: file, old_string: old, new_string: next, ...rest } = input;
+    [title, texts] = [file, [[old && signed('-', old), next && signed('+', next)].filter(Boolean).join('\n'), ...others(rest)]];
+  } else if (tool === 'Write' && typeof input.file_path === 'string') {
+    const { file_path: file, content, ...rest } = input;
+    [title, texts] = [file, [content ?? '', ...others(rest)]];
+  }
+  return { title: plain(title), texts: texts.map(plain).filter(Boolean) };
+}
+
 // Why nothing can be written to a session now, which the server refuses too; null when it can.
 export function boxClosed(session, ask) {
   if (!session || !isLive(session)) return 'This session has ended.';

@@ -1,11 +1,16 @@
 // Claude Code command hook. It must stay silent and exit 0 whatever happens: its output can reach the session, and a
-// stopped server is the normal case.
+// stopped server is the normal case. The one thing it ever prints is my answer to a permission, given on a phone.
 import http from 'node:http';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { PERMISSION_TIMEOUT_S } from '../src/hook-settings.js';
 import { keyHeader, serverPort } from '../src/paths.js';
 
 const POST_TIMEOUT_MS = 2000;
+// It ends by itself before Claude stops it.
+const ANSWER_TIMEOUT_MS = (PERMISSION_TIMEOUT_S - 60) * 1000;
+const INPUT_MAX = 48 * 1024;
+const PART_MAX = 4000;
 const PROMPT_MAX = 300;
 const MESSAGE_MAX = 200;
 const PATH_MAX = 500;
@@ -74,15 +79,45 @@ export function hookPayload(raw, env) {
   return Object.assign(payload, toolFacts(raw));
 }
 
-function post(port, payload) {
+// What Claude asks leave for, cut when it is too long to send. Sent only when foreman says that a phone may answer.
+export function permissionRequest(raw, env) {
+  const whole = { session: env.FOREMAN_SESSION, conversation: raw.session_id, tool: raw.tool_name, input: raw.tool_input ?? {} };
+  const fits = (request) => Buffer.byteLength(JSON.stringify(request)) <= INPUT_MAX;
+  if (fits(whole)) return whole;
+  const input = JSON.parse(JSON.stringify(whole.input), (_key, value) => (typeof value === 'string' ? value.slice(0, PART_MAX) : value));
+  const cut = { ...whole, input, cut: true };
+  return fits(cut) ? cut : { ...cut, input: {} };
+}
+
+// A question and a plan are allowed only with their input given back, a question with its answers in it.
+export function decisionOutput(raw, { behavior, answers }) {
+  const decision = behavior === 'allow'
+    ? { behavior, ...(['AskUserQuestion', 'ExitPlanMode'].includes(raw.tool_name) && { updatedInput: { ...raw.tool_input, ...(answers && { answers }) } }) }
+    : { behavior: 'deny', message: 'The user said no from their phone. Stop, and wait for them to say how to go on.' };
+  return JSON.stringify({ hookSpecificOutput: { hookEventName: 'PermissionRequest', decision } });
+}
+
+function post(port, payload, { route = '/api/hook', timeout = POST_TIMEOUT_MS } = {}) {
   return new Promise((resolve) => {
     const body = JSON.stringify(payload);
     const req = http.request(
-      { host: '127.0.0.1', port, path: '/api/hook', method: 'POST', timeout: POST_TIMEOUT_MS, headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body), ...keyHeader() } },
-      (res) => { res.resume(); res.on('end', resolve); },
+      { host: '127.0.0.1', port, path: route, method: 'POST', timeout, headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body), ...keyHeader() } },
+      (res) => {
+        let text = '';
+        res.setEncoding('utf8');
+        res.on('data', (d) => { text += d; });
+        res.on('error', () => resolve(null));
+        res.on('end', () => {
+          try {
+            resolve(res.statusCode === 200 ? JSON.parse(text) : null);
+          } catch {
+            resolve(null);
+          }
+        });
+      },
     );
     req.on('timeout', () => req.destroy());
-    req.on('error', resolve);
+    req.on('error', () => resolve(null));
     req.end(body);
   });
 }
@@ -96,8 +131,14 @@ async function readStdin() {
 export async function main() {
   try {
     if (process.env.FOREMAN_IGNORE) return;
-    const payload = hookPayload(JSON.parse(await readStdin()), process.env);
-    if (payload?.event) await post(serverPort(), payload);
+    const raw = JSON.parse(await readStdin());
+    const payload = hookPayload(raw, process.env);
+    if (!payload?.event) return;
+    const told = await post(serverPort(), payload);
+    // In dontAsk mode Claude says no by itself, and shows no dialog to answer meanwhile.
+    if (payload.event !== 'PermissionRequest' || !told?.asks || raw.permission_mode === 'dontAsk') return;
+    const answer = await post(serverPort(), permissionRequest(raw, process.env), { route: '/api/permission', timeout: ANSWER_TIMEOUT_MS });
+    if (answer?.behavior) await new Promise((resolve) => { process.stdout.write(decisionOutput(raw, answer), resolve); });
   } catch {
     // a hook never disturbs the session
   }

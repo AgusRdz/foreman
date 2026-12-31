@@ -9,6 +9,7 @@ import { WebSocket } from 'ws';
 import { createAccess } from '../src/server/access.js';
 import { createApp } from '../src/server/app.js';
 import { createDevices } from '../src/server/devices.js';
+import { createPermissions } from '../src/server/permissions.js';
 import { createUnread } from '../src/server/unread.js';
 
 const publicDir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'foreman-pub-')));
@@ -29,6 +30,8 @@ function fakeManager() {
     async resume(id) { calls.push(['resume', id]); return { id, state: 'starting' }; },
     async kill(id) { calls.push(['kill', id]); },
     finish(id) { calls.push(['finish', id]); },
+    isCurrent: (id, conversation) => id === 'abc' && conversation === 'c1',
+    answered(id) { calls.push(['answered', id]); },
     async say(id, text) { calls.push(['say', id, text]); },
     async rename(id, name) { calls.push(['rename', id, name]); if (id === 'ghost') throw Object.assign(new Error('unknown session'), { status: 404 }); },
     hook(event) { calls.push(['hook', event]); return event.session === 'abc'; },
@@ -809,7 +812,7 @@ async function startWithPhone(extra = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'foreman-remote-'));
   let on = true;
   const access = { isOn: () => on, hasTablet: () => false, address: () => (on ? ADDRESS : null), status: () => ({ on }), check: async () => {}, turnOff: async () => { on = false; }, turnOn: async () => { on = true; } };
-  const phone = { access, devices: createDevices({ file: path.join(dir, 'devices.json') }), unread: createUnread(path.join(dir, 'read.json'), () => 0) };
+  const phone = { access, permissions: createPermissions({ onChange: () => s.app.broadcastPermissions() }), devices: createDevices({ file: path.join(dir, 'devices.json') }), unread: createUnread(path.join(dir, 'read.json'), () => 0) };
   const paired = [];
   const s = await start({ phone, onPaired: (d) => paired.push(d.name), conversations: { read: async () => ({ messages: [] }), lastLines: async () => ({}) }, ...extra });
   const remote = (method, url, { key, body, headers = {} } = {}) => new Promise((resolve, reject) => {
@@ -894,7 +897,7 @@ test('a phone hears of its sessions only, never resizes a terminal nor takes the
   s.app.broadcastToast({ title: 'x' });
   s.app.broadcastSessions();
   await until(() => phone.messages.filter((m) => m.type === 'sessions').length === 2);
-  assert.deepEqual([...new Set(phone.messages.map((m) => m.type))].sort(), ['hello', 'scrollback', 'sessions', 'size']);
+  assert.deepEqual([...new Set(phone.messages.map((m) => m.type))].sort(), ['hello', 'permissions', 'scrollback', 'sessions', 'size']);
   for (const wrong of [KEY, 'x']) {
     const other = await s.socket(wrong);
     await until(() => other.closed() === 4401);
@@ -917,5 +920,69 @@ test('a turn read on the phone is read on the computer', async () => {
   await until(() => desk.messages.filter((m) => m.type === 'sessions').length === 2);
   assert.equal(desk.messages.filter((m) => m.type === 'sessions')[1].sessions[0].unread, false);
   desk.ws.close();
+  s.stop();
+});
+
+const hookEvent = (event, conversation = 'c1') => ({ body: JSON.stringify({ session: 'abc', conversation, event }) });
+
+test('a permission waits for the phone, is answered once, and only when a device is paired is it asked for at all', async () => {
+  const s = await startWithPhone();
+  const tell = async (conversation) => (await s.call('POST', '/api/hook', hookEvent('PermissionRequest', conversation))).json();
+  const ask = (more) => s.call('POST', '/api/permission', { body: JSON.stringify({ session: 'abc', conversation: 'c1', tool: 'Bash', input: { command: 'ls' }, ...more }) }).then((r) => r.json());
+  assert.deepEqual(await tell(), { ok: true });
+  assert.deepEqual(await ask(), {});
+  const key = await s.pair();
+  assert.deepEqual([await tell(), await tell('inner')], [{ ok: true, asks: true }, { ok: true }]);
+  assert.deepEqual(await ask({ conversation: 'inner' }), {});
+  const phone = await s.socket(key);
+  const asks = () => phone.messages.filter((m) => m.type === 'permissions').at(-1)?.asks;
+  const reply = (id, body) => s.remote('POST', `/api/permissions/${id}`, { key, body });
+
+  const bash = ask();
+  await until(() => asks()?.length === 1);
+  const [{ id, tool, input, session }] = asks();
+  assert.deepEqual([tool, input, session], ['Bash', { command: 'ls' }, 'abc']);
+  assert.equal((await s.remote('POST', `/api/permissions/${id}`, { body: { behavior: 'allow' } })).status, 401);
+  assert.equal((await reply(id, { behavior: 'maybe' })).status, 400);
+  assert.equal((await reply(id, { behavior: 'allow' })).status, 200);
+  assert.deepEqual(await bash, { behavior: 'allow' });
+  assert.equal((await reply(id, { behavior: 'allow' })).status, 409);
+  assert.deepEqual(s.manager.calls.filter(([c]) => c === 'answered'), [['answered', 'abc']]);
+
+  const question = ask({ tool: 'AskUserQuestion', input: { questions: [{ question: 'A?' }, { question: 'B?' }] } });
+  await until(() => asks()[0]?.tool === 'AskUserQuestion');
+  assert.equal((await reply(asks()[0].id, { behavior: 'allow', answers: { 'A?': 'x' } })).status, 400);
+  assert.equal((await reply(asks()[0].id, { behavior: 'allow', answers: { 'A?': 'x', 'B?': 'y', other: 'z' } })).status, 200);
+  assert.deepEqual(await question, { behavior: 'allow', answers: { 'A?': 'x', 'B?': 'y' } });
+
+  const long = ask({ cut: true });
+  await until(() => asks()[0]?.cut);
+  assert.equal((await reply(asks()[0].id, { behavior: 'allow' })).status, 409);
+  assert.equal((await reply(asks()[0].id, { behavior: 'deny' })).status, 200);
+  assert.deepEqual(await long, { behavior: 'deny' });
+  phone.ws.close();
+  s.stop();
+});
+
+test('a permission answered in the terminal, of a turn that ended or of a phone that is gone waits no more', async () => {
+  const s = await startWithPhone();
+  await s.pair();
+  const open = () => s.phone.permissions.list().length;
+  const body = JSON.stringify({ session: 'abc', conversation: 'c1', tool: 'Bash', input: {} });
+  const ask = (signal) => fetch(`http://127.0.0.1:${s.port}/api/permission`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-foreman-key': KEY }, body, signal });
+  const stopped = new AbortController();
+  const killed = ask(stopped.signal).catch(() => 'killed');
+  await until(() => open() === 1);
+  stopped.abort();
+  assert.equal(await killed, 'killed');
+  await until(() => open() === 0);
+  for (const end of [() => s.call('POST', '/api/hook', hookEvent('Stop')), () => s.call('POST', '/api/phone-access/remove', { body: JSON.stringify({ id: s.phone.devices.list()[0].id }) })]) {
+    const waiting = ask();
+    await until(() => open() === 1);
+    await s.call('POST', '/api/hook', hookEvent('Stop', 'inner'));
+    assert.equal(open(), 1);
+    await end();
+    assert.deepEqual(await (await waiting).json(), {});
+  }
   s.stop();
 });

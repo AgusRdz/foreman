@@ -49,8 +49,8 @@ Only a phone you pair can reach it from elsewhere, over your own private network
   and a repository can choose its own.
 - **Worktrees** for sessions that need a checkout of their own, removed from Settings when nothing in them would be
   lost, and a **Changes** tab with what each session did.
-- **On your phone.** Your sessions as chats, to read and answer from the sofa or the street, over your own Tailscale
-  network. Off until you turn it on, and only for the devices you pair.
+- **On your phone.** Your sessions as chats, to read, answer and allow what they ask from the sofa or the street, over your
+  own Tailscale network. Off until you turn it on, and only for the devices you pair.
 - **Drop files on a terminal**, images, PDFs or text, and Claude gets them.
 - **The images you paste** in a tab of their own, and in a card when you point at an `[Image #N]` in the terminal.
 - **Tidy by choice.** Sessions that end with `exit` or Kill can leave the list by themselves, and Settings can clear what

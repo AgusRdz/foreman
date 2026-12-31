@@ -60,3 +60,15 @@
 .ph-locked p { overflow-wrap: anywhere; }
 .ph-locked input { width: 100%; min-height: 48px; margin: 8px 0 12px; font-size: 20px; letter-spacing: 3px; text-align: center; text-transform: uppercase; }
 .ph-locked .btn { width: 100%; min-height: 48px; }
+
+.ph-ask pre, .ph-plan { max-height: 45vh; overflow: auto; }
+.ph-ask pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ph-plan { margin-bottom: 10px; }
+.ph-answers { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.ph-answers .btn { flex: 1; }
+.ph-ask fieldset { margin: 0 0 12px; padding: 0; border: 0; }
+.ph-ask legend { padding: 0; font-weight: 600; }
+.ph-option { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding: 8px 0; }
+.ph-option input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; }
+.ph-option small { display: block; color: var(--muted); }
+.ph-ask input[type="text"] { width: 100%; min-height: 44px; font-size: 16px; }

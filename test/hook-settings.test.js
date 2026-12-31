@@ -17,7 +17,7 @@ test('the command quotes both paths and uses forward slashes for Git Bash', () =
 
 test('every foreman event gets exactly one hook entry', () => {
   const out = installHooks({}, CMD);
-  assert.deepEqual(HOOK_EVENTS, ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'Notification', 'Stop', 'StopFailure', 'Interrupt', 'SessionEnd']);
+  assert.deepEqual(HOOK_EVENTS, ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'PermissionRequest', 'Notification', 'Stop', 'StopFailure', 'Interrupt', 'SessionEnd']);
   for (const event of HOOK_EVENTS) {
     const hooks = foreman(out, event);
     assert.equal(hooks.length, 1, event);
@@ -31,13 +31,14 @@ test('tool events run in the background so they never slow a tool call', () => {
   assert.equal(foreman(out, 'PostToolUse')[0].async, true);
   assert.equal(foreman(out, 'PreToolUse')[0].async, true);
   assert.equal(foreman(out, 'Stop')[0].async, undefined);
+  assert.equal(foreman(out, 'PermissionRequest')[0].async, undefined);
 });
 
-test('a hook has 15 seconds, and installing again gives them to one that had less', () => {
+test('a hook has 15 seconds, one that waits for an answer 12 hours, and installing again gives them to one that had less', () => {
   const out = installHooks({}, CMD);
   const older = structuredClone(out);
   for (const event of HOOK_EVENTS) {
-    assert.equal(foreman(out, event)[0].timeout, 15, event);
+    assert.equal(foreman(out, event)[0].timeout, event === 'PermissionRequest' ? 43200 : 15, event);
     foreman(older, event)[0].timeout = 5;
   }
   assert.deepEqual(installHooks(older, CMD), out);

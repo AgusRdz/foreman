@@ -3,6 +3,7 @@ import { api } from './api.js';
 import { el } from './dom.js';
 import { icon } from './icons.js';
 import { saveKey, savedKey } from './key.js';
+import { createAsk } from './phone-asks.js';
 import { createChat } from './phone-chat.js';
 import { chatRows, newsOf, timeOf } from './phone-model.js';
 import { createPhoneTerminal } from './phone-terminal.js';
@@ -17,6 +18,7 @@ const LOCKED = 4401;
 
 let sessions = [];
 let lines = {};
+let asks = [];
 let socket = null;
 let shown = null;
 const drafts = new Map();
@@ -45,7 +47,7 @@ function createList() {
   return {
     node,
     update() {
-      const rows = chatRows(sessions, lines);
+      const rows = chatRows(sessions, lines, asks);
       cards.replaceChildren(...rows.map((row) => el('a', { class: `ph-chat ${row.rank}`, href: `#session=${row.id}` },
         el('span', { class: `dot ${row.state}`, 'aria-hidden': 'true' }),
         el('span', { class: 'ph-name' }, row.title),
@@ -65,7 +67,7 @@ function show() {
   const session = sessions.find((s) => s.id === id);
   const part = view === 'list' ? createList()
     : view === 'terminal' ? createPhoneTerminal({ id, title: session?.title ?? 'Session', send, onBack: () => go(`#session=${id}`) })
-      : createChat({ id, onBack: () => go(''), onTerminal: () => go(`#session=${id}/terminal`), onProblem: problem, onShown: readShown, draft: drafts.get(id), onDraft: (text) => drafts.set(id, text) });
+      : createChat({ id, onBack: () => go(''), onTerminal: () => go(`#session=${id}/terminal`), onProblem: problem, onShown: readShown, asks: (ask) => createAsk(ask, { onProblem: problem, onTerminal: () => go(`#session=${id}/terminal`) }), draft: drafts.get(id), onDraft: (text) => drafts.set(id, text) });
   shown = { id, view, part };
   $('screen').replaceChildren(part.node);
   part.open?.();
@@ -74,7 +76,7 @@ function show() {
 
 function update() {
   if (!shown) return;
-  shown.part.update?.(sessions.find((s) => s.id === shown.id));
+  shown.part.update?.(sessions.find((s) => s.id === shown.id), asks.find((a) => a.session === shown.id));
 }
 
 // The answer on screen is read, here and on the computer.
@@ -85,9 +87,12 @@ function readShown() {
   api('POST', `/api/sessions/${session.id}/read`).catch(() => {});
 }
 
+// A session with a permission open waits, some seconds before Claude Code says so.
+const withAsks = () => sessions.map((s) => (asks.some((a) => a.session === s.id) ? { ...s, state: 'waiting' } : s));
+
 // Told only while the page is open: there is no push, and what I miss is in the list when I come back.
 function tellNews(before) {
-  const news = newsOf(before, sessions, shown?.id);
+  const news = newsOf(before, withAsks(), shown?.id);
   if (!news.length) return;
   navigator.vibrate?.(200);
   if (shown?.view === 'list') return;
@@ -120,7 +125,7 @@ function connect() {
   socket.onmessage = (ev) => {
     const msg = JSON.parse(ev.data);
     if (msg.type === 'sessions') {
-      const before = sessions;
+      const before = withAsks();
       sessions = msg.sessions;
       readLines();
       if (shown) update();
@@ -129,6 +134,11 @@ function connect() {
       // A chat says itself when what it reads is on screen.
       if (shown.view === 'terminal') readShown();
       shown.part.refresh?.();
+    } else if (msg.type === 'permissions') {
+      const before = withAsks();
+      asks = msg.asks;
+      update();
+      tellNews(before);
     } else if (msg.id && msg.id === shown?.id && shown.view === 'terminal') shown.part.receive(msg);
   };
   socket.onclose = ({ code }) => {

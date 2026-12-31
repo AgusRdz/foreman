@@ -43,13 +43,13 @@ only.
 
 ## The hooks
 
-`foreman install-hooks` adds one foreman entry for each of ten events (session start and end, prompt submit, tool use,
-notification, and a turn that stops, fails or is interrupted) to `~/.claude/settings.json`, and to the `settings.json` of each account you added in Settings. It leaves every other hook and setting as it was, keeps a `.bak` copy,
+`foreman install-hooks` adds one foreman entry for each of eleven events (session start and end, prompt submit, tool use,
+permission request, notification, and a turn that stops, fails or is interrupted) to `~/.claude/settings.json`, and to the `settings.json` of each account you added in Settings. It leaves every other hook and setting as it was, keeps a `.bak` copy,
 and running it again, from a moved checkout or from a release after a checkout, replaces only foreman's own entries.
 Tool-use hooks run in the background, so they never slow a tool call.
 
-The hook runs for every `claude` on the computer. It exits 0 and prints nothing whatever happens, and a stopped server is
-the normal case. It talks only to `127.0.0.1`, shows the server foreman's key, and sends:
+The hook runs for every `claude` on the computer. It exits 0 whatever happens, and a stopped server is the normal case. It
+prints nothing, except the answer you give to a permission on your phone. It talks only to `127.0.0.1`, shows the server foreman's key, and sends:
 
 - the session id, Claude's own id of the conversation, the event name, the notification type and the tool name
 - when a conversation starts or ends, why, such as `startup` or `clear`
@@ -60,6 +60,10 @@ the normal case. It talks only to `127.0.0.1`, shows the server foreman's key, a
 - when a turn ends, how many subagents and shells still run, or the kind of API error that ended it, never its text
 - after a tool, the path of an edited file, the name of a skill, or that a command was a commit or a test run and whether
   it passed: never a command's text, a file's content or any other tool input
+
+Only while [phone access](#phone-access) is on with a device paired, it also sends what a session asks leave for: the whole
+command, change, question or plan, so that you can read it on the phone before you answer. The server keeps it in memory
+until it is answered, and writes it nowhere.
 
 With `FOREMAN_IGNORE` set in its environment, it does nothing. Sessions started outside foreman are kept in memory only,
 and not at all when they are turned off.

@@ -44,6 +44,10 @@ that works once, for five minutes. **Replace** pairs another device in the place
 - **A session** is a conversation: your prompts and Claude's answers, the latest first to load, with a box to write in.
   What Claude does in between is in the terminal. While a session waits for an answer the box is closed, so what you
   write never lands in a dialog.
+- **What a session asks** comes in the conversation, with buttons: allow a command or an edit once or deny it, answer
+  Claude's questions, approve a plan or keep planning. You see the whole command or change first; one too long to show
+  can only be denied there, or answered in the terminal. The same dialog is open on the computer, and the first answer
+  counts. Always allowing something stays in the terminal.
 - **Terminal** shows the session's terminal in the size it has on the computer, to move around in: it never changes the
   computer's. A row of keys has those a phone lacks, such as Esc, the arrows and Ctrl+C.
 
@@ -57,6 +61,9 @@ You can see the page on the computer too, without phone access: `Alt+K`, **Open 
 
 ## When it does not connect
 
+- **A session waits, and there are only words and no buttons**: foreman's hooks are from an earlier version (the header on
+  the computer says so; press **Install hooks** in Settings, Integrations), the session was already waiting when you
+  paired the phone, or foreman restarted meanwhile. Answer it in the terminal.
 - **The page does not open**: check that the computer is awake, and that Tailscale is on in the phone. Another VPN app
   turns it off.
 - **It asks for a code again**: the device was removed or replaced on the computer, or the browser cleared its data. Pair

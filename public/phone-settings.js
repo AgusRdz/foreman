@@ -9,7 +9,7 @@ const KINDS = { phone: 'Phone', tablet: 'Tablet' };
 // Kept across redraws of the form, like Health: none of this waits for Save.
 export function createPhoneSection() {
   const body = el('div', {}, el('p', { class: 'muted' }, 'Checking\u2026'));
-  const node = panel('Phone access', 'Read your sessions and write to them from your phone, over your own private network with Tailscale. Nothing is open to the internet.', body);
+  const node = panel('Phone access', 'Read your sessions, write to them and answer what they ask from your phone, over your own private network with Tailscale. Nothing is open to the internet.', body);
   let state = null;
   let pairing = null;
   let failed = null;

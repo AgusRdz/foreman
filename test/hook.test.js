@@ -4,7 +4,7 @@ import http from 'node:http';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { hookPayload } from '../hook/foreman-hook.js';
+import { decisionOutput, hookPayload, permissionRequest } from '../hook/foreman-hook.js';
 
 const script = fileURLToPath(new URL('../hook/foreman-hook.js', import.meta.url));
 const SESSION = '11111111-2222-4333-8444-555555555555';
@@ -153,4 +153,58 @@ test('StopFailure carries the kind of error and never its text, and Interrupt on
   assert.deepEqual(hookPayload(raw, env), { session: SESSION, event: 'StopFailure', error: 'rate_limit' });
   for (const error of ['API Error: secret', 7]) assert.deepEqual(hookPayload({ ...raw, error }, env), { session: SESSION, event: 'StopFailure' });
   assert.deepEqual(hookPayload({ hook_event_name: 'Interrupt', source: 'user', reason: 'stop', via: 'terminal' }, env), { session: SESSION, event: 'Interrupt' });
+});
+
+const BASH = { hook_event_name: 'PermissionRequest', session_id: 'c1', permission_mode: 'default', tool_name: 'Bash', tool_input: { command: 'npm test' } };
+
+// A server that answers each address with what it is given, or keeps the hook waiting for undefined.
+function answering(answers) {
+  const seen = [];
+  const server = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', (d) => { body += d; });
+    req.on('end', () => {
+      seen.push([req.url, JSON.parse(body)]);
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify(answers[req.url]));
+    });
+  });
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ server, seen, env: { FOREMAN_SESSION: SESSION, FOREMAN_PORT: String(server.address().port) } })));
+}
+
+test('a permission is sent only when a phone may answer it, and its answer is the one thing the hook prints', async () => {
+  const off = await answering({ '/api/hook': { ok: true } });
+  assert.deepEqual(await runHook(JSON.stringify(BASH), off.env), { code: 0, out: '' });
+  assert.deepEqual(off.seen, [['/api/hook', { session: SESSION, conversation: 'c1', event: 'PermissionRequest', toolName: 'Bash' }]]);
+  off.server.close();
+
+  const on = await answering({ '/api/hook': { ok: true, asks: true }, '/api/permission': { behavior: 'allow' } });
+  const { out } = await runHook(JSON.stringify(BASH), on.env);
+  assert.deepEqual(JSON.parse(out), { hookSpecificOutput: { hookEventName: 'PermissionRequest', decision: { behavior: 'allow' } } });
+  assert.deepEqual(on.seen[1], ['/api/permission', { session: SESSION, conversation: 'c1', tool: 'Bash', input: { command: 'npm test' } }]);
+  assert.deepEqual(await runHook(JSON.stringify({ ...BASH, permission_mode: 'dontAsk' }), on.env), { code: 0, out: '' });
+  assert.equal(on.seen.length, 3);
+  on.server.close();
+
+  const none = await answering({ '/api/hook': { ok: true, asks: true }, '/api/permission': {} });
+  assert.deepEqual(await runHook(JSON.stringify(BASH), none.env), { code: 0, out: '' });
+  none.server.close();
+});
+
+test('a question goes back with its answers and a plan with its input; no other tool has its input touched', () => {
+  const decision = (tool, input, answer) => JSON.parse(decisionOutput({ tool_name: tool, tool_input: input }, answer)).hookSpecificOutput.decision;
+  assert.deepEqual(decision('AskUserQuestion', { questions: [{ question: 'Q?' }] }, { behavior: 'allow', answers: { 'Q?': 'A' } }), { behavior: 'allow', updatedInput: { questions: [{ question: 'Q?' }], answers: { 'Q?': 'A' } } });
+  assert.deepEqual(decision('ExitPlanMode', { plan: 'p' }, { behavior: 'allow' }), { behavior: 'allow', updatedInput: { plan: 'p' } });
+  assert.deepEqual(decision('Bash', { command: 'x' }, { behavior: 'allow' }), { behavior: 'allow' });
+  const no = decision('Bash', { command: 'x' }, { behavior: 'deny' });
+  assert.deepEqual([no.behavior, typeof no.message, 'updatedInput' in no], ['deny', 'string', false]);
+});
+
+test('what is too long to send is cut, and says so', () => {
+  const env = { FOREMAN_SESSION: SESSION };
+  assert.equal('cut' in permissionRequest(BASH, env), false);
+  const long = permissionRequest({ ...BASH, tool_name: 'Write', tool_input: { file_path: '/a', content: 'x'.repeat(60_000) } }, env);
+  assert.deepEqual([long.cut, long.input.file_path, long.input.content.length], [true, '/a', 4000]);
+  const many = permissionRequest({ ...BASH, tool_input: { edits: Array(100).fill('y'.repeat(1000)) } }, env);
+  assert.deepEqual([many.cut, many.input], [true, {}]);
 });

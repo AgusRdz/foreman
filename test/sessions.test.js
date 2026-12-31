@@ -1112,3 +1112,17 @@ test('a message is refused while the session waits, and its Enter is not sent wh
   await assert.rejects(manager.say('out', 'hi'), { status: 409 });
   assert.equal(calls.length, 2);
 });
+
+test('only the conversation a session is in counts as its own, and an answer from a phone ends its wait', async () => {
+  const { dir, manager } = setup();
+  const { id } = await manager.create({ cwd: dir });
+  manager.hook({ session: id, event: 'SessionStart', conversation: id });
+  assert.deepEqual([manager.isCurrent(id, id), manager.isCurrent(id, 'inner'), manager.isCurrent(id, undefined), manager.isCurrent('ghost', 'ghost')], [true, false, false, false]);
+  manager.answered(id);
+  assert.equal(manager.list()[0].state, 'idle');
+  manager.hook({ session: id, event: 'Notification', conversation: id, notificationType: 'permission_prompt' });
+  manager.answered(id);
+  assert.deepEqual([manager.list()[0].state, manager.list()[0].waitingSince], ['working', null]);
+  moveTo(manager, id, 'next');
+  assert.deepEqual([manager.isCurrent(id, id), manager.isCurrent(id, 'next')], [false, true]);
+});

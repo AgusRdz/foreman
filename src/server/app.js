@@ -14,7 +14,7 @@ import { nextRuns } from './schedules.js';
 const PUBLIC_FILES = new Set([
   'index.html', 'favicon.svg', 'manifest.webmanifest', 'sw.js', 'offline.html', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'style.css', 'start.js', 'key.js', 'app.js', 'api.js', 'dom.js', 'form.js', 'icons.js', 'keys.js', 'model.js', 'themes.js', 'toast.js', 'tour.js', 'theme-template.css', 'tokens.js', 'usage.js',
   'sessions-list.js', 'terminal.js', 'file-drop.js', 'desk.js', 'board.js', 'repositories.js', 'timeline.js', 'detail.js', 'changes.js', 'seen.js', 'own-news.js', 'palette.js', 'search.js', 'sounds.js', 'inbox.js', 'new-session.js', 'folder-chooser.js', 'settings.js', 'accounts-settings.js', 'schedules-settings.js', 'auto-review-settings.js', 'health-settings.js', 'worktrees-settings.js', 'image-preview.js', 'images.js', 'comfort.js', 'comfort-settings.js',
-  'phone.html', 'phone.css', 'phone.js', 'phone-model.js', 'phone-chat.js', 'phone-terminal.js', 'phone-settings.js', 'qr.js',
+  'phone.html', 'phone.css', 'phone.js', 'phone-model.js', 'phone-asks.js', 'phone-chat.js', 'phone-terminal.js', 'phone-settings.js', 'qr.js',
 ]);
 const PAGES = { '/': 'index.html', '/phone': 'phone.html' };
 const TYPES = {
@@ -25,10 +25,13 @@ const IMAGE_EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif',
 const SESSION_PATH = /^\/api\/sessions\/([\w-]+)\/(resume|kill|rename|dismiss|park|unpark|finish)$/;
 const SESSION_CHAT = /^\/api\/sessions\/([\w-]+)\/(conversation|say|read)$/;
 // What a phone may ask for with its key, and the files of its page, which need none.
-const PHONE_ROUTES = /^(?:GET \/api\/(?:phone|sessions|last-lines|sessions\/[\w-]+\/conversation)|POST \/api\/sessions\/[\w-]+\/(?:say|read))$/;
+const PHONE_ROUTES = /^(?:GET \/api\/(?:phone|sessions|last-lines|sessions\/[\w-]+\/conversation)|POST \/api\/sessions\/[\w-]+\/(?:say|read)|POST \/api\/permissions\/[\w-]+)$/;
+const PERMISSION = /^\/api\/permissions\/([\w-]+)$/;
+// After these nothing of the turn waits for an answer.
+const TURN_ENDS = new Set(['UserPromptSubmit', 'Stop', 'StopFailure', 'Interrupt', 'SessionEnd']);
 const PHONE_FILES = new Set([
   '/', '/themes.css', '/favicon.svg', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png', '/apple-touch-icon.png', '/style.css', '/phone.css',
-  '/phone.js', '/phone-model.js', '/phone-chat.js', '/phone-terminal.js', '/api.js', '/dom.js', '/icons.js', '/key.js', '/keys.js', '/model.js', '/themes.js',
+  '/phone.js', '/phone-model.js', '/phone-asks.js', '/phone-chat.js', '/phone-terminal.js', '/api.js', '/dom.js', '/icons.js', '/key.js', '/keys.js', '/model.js', '/themes.js',
 ]);
 const SESSION_CHANGES = /^\/api\/sessions\/([\w-]+)\/(changes|diff)$/;
 const SCHEDULE_RUNS = /^\/api\/schedules\/([a-z0-9-]+)\/runs(?:\/([\w.-]+))?$/;
@@ -119,10 +122,23 @@ export function createApp({ access, manager, conversations, changes, repositorie
       const off = phone.access.turnOff();
       phone.devices.dropCode();
       closePhones();
+      phone.permissions.dropAll();
       await off;
     }
     sendAll(sessionsMessage());
     return phoneStatus();
+  }
+
+  const canAnswer = () => Boolean(phone?.access.isOn() && phone.devices.list().length);
+
+  // Claude waits in its hook until the phone answers, or until it is answered in the terminal, which ends the hook.
+  async function askPhone(req, res) {
+    const { session, conversation, tool, input, cut } = await jsonBody(req);
+    if (typeof tool !== 'string' || input === null || typeof input !== 'object') throw fail(400, 'tool and input are required');
+    if (!canAnswer() || !manager.isCurrent(session, conversation)) return sendJson(res, 200, {});
+    const { id, answer } = phone.permissions.ask({ session, tool, input, cut });
+    res.on('close', () => phone.permissions.drop(id));
+    return sendJson(res, 200, await answer ?? {});
   }
 
   function newPairing(kind) {
@@ -304,12 +320,21 @@ export function createApp({ access, manager, conversations, changes, repositorie
       const { id } = await jsonBody(req);
       phone.devices.remove(id);
       closePhones(id);
+      if (!canAnswer()) phone.permissions.dropAll();
       return sendJson(res, 200, phoneStatus());
     }
     if (pathname === '/api/hook') {
       const event = await jsonBody(req);
       if (typeof event.session !== 'string' || typeof event.event !== 'string') throw fail(400, 'session and event are required');
+      const isCurrent = Boolean(phone) && !event.external && manager.isCurrent(event.session, event.conversation);
       if (!manager.hook(event)) throw fail(404, 'unknown session');
+      if (isCurrent && TURN_ENDS.has(event.event)) phone.permissions.dropAll(event.session);
+      return sendJson(res, 200, { ok: true, ...(event.event === 'PermissionRequest' && isCurrent && canAnswer() && { asks: true }) });
+    }
+    if (pathname === '/api/permission') return askPhone(req, res);
+    const permission = PERMISSION.exec(pathname);
+    if (permission) {
+      manager.answered(phone.permissions.answer(permission[1], await jsonBody(req)));
       return sendJson(res, 200, { ok: true });
     }
     const chat = SESSION_CHAT.exec(pathname);
@@ -380,6 +405,7 @@ export function createApp({ access, manager, conversations, changes, repositorie
 
   const sessionsMessage = () => JSON.stringify({ type: 'sessions', sessions: sessionList() });
   const inboxMessage = () => JSON.stringify({ type: 'inbox', ...inbox.snapshot() });
+  const permissionsMessage = () => JSON.stringify({ type: 'permissions', asks: phone.permissions.list() });
   const autoReviewMessage = (status) => JSON.stringify({ type: 'auto-review', ...status });
 
   // The pages that showed the key, each with the device it is on, or null for this computer.
@@ -424,6 +450,7 @@ export function createApp({ access, manager, conversations, changes, repositorie
       const device = remote ? phone.access.isOn() && phone.devices.find(key)?.id : null;
       if (type !== 'key' || (remote ? !device : !access.isKey(key))) return ws.close(LOCKED, 'locked');
       unlocked.set(ws, device);
+      if (phone) ws.send(permissionsMessage());
       ws.send(sessionsMessage());
       if (remote) return undefined;
       ws.send(inboxMessage());
@@ -510,6 +537,7 @@ export function createApp({ access, manager, conversations, changes, repositorie
     broadcastInbox: () => sendHere(inboxMessage()),
     broadcastAutoReview: (status) => sendHere(autoReviewMessage(status)),
     broadcastPhoneAccess: tellPhoneAccess,
+    broadcastPermissions: () => sendAll(permissionsMessage()),
     broadcastSchedules: () => sendHere(JSON.stringify({ type: 'schedules' })),
     broadcastToast: ({ title, body, url, prs }) => sendHere(JSON.stringify({ type: 'toast', title, body, url, prs })),
     // A session that waits is told by one page, the one used last among those that can, so it shows as foreman and a

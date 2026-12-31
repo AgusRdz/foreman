@@ -344,6 +344,17 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
       host.input(id, '\r');
     },
 
+    // Whether an event is of the conversation the session is in, and not of a claude run inside it.
+    isCurrent(id, conversation) {
+      const session = registry.get(id);
+      return Boolean(session) && isLive(session) && (session.conversation === undefined ? session.id : session.conversation) === conversation;
+    },
+
+    // Answered from a phone, which no hook tells.
+    answered(id) {
+      if (registry.get(id)?.state === 'waiting') patch(id, { state: 'working', waitingSince: null });
+    },
+
     // A kill I asked for ends the session as cleanly as exit does, for Settings to remove it; one for Restart does not,
     // since the session comes straight back.
     async kill(id, { restart = false } = {}) {

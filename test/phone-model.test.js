@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { blocksOf, boxClosed, chatRows, inlineParts, timeOf } from '../public/phone-model.js';
+import { askDetails, blocksOf, boxClosed, chatRows, inlineParts, timeOf } from '../public/phone-model.js';
 
 const at = (n) => `2026-12-27T10:${String(n).padStart(2, '0')}:00.000Z`;
 const session = (id, more = {}) => ({ id, title: id, cwd: `/code/${id}`, state: 'idle', createdAt: at(0), ...more });
@@ -53,4 +53,12 @@ test('the time of today, the day of this week and the date before that', () => {
   assert.match(timeOf(new Date(2026, 11, 28, 9).toISOString(), now), /^\D+$/);
   assert.match(timeOf(new Date(2026, 10, 2, 9).toISOString(), now), /2/);
   assert.equal(timeOf(undefined, now), '');
+});
+
+test('all that a permission is for is shown, and what could hide in it is written out', () => {
+  assert.deepEqual(askDetails({ tool: 'Bash', input: { command: 'rm -rf build', description: 'Clean', run_in_background: true } }), { title: 'Clean', texts: ['rm -rf build', 'run_in_background: true'] });
+  assert.deepEqual(askDetails({ tool: 'Edit', input: { file_path: '/a.js', old_string: 'a\nb', new_string: 'c', replace_all: true } }), { title: '/a.js', texts: ['- a\n- b\n+ c', 'replace_all: true'] });
+  assert.deepEqual(askDetails({ tool: 'Write', input: { file_path: '/a.js', content: 'x' } }), { title: '/a.js', texts: ['x'] });
+  assert.deepEqual(askDetails({ tool: 'mcp__db__run', input: { sql: 'drop', opts: { force: true } } }), { title: '', texts: ['sql: drop', 'opts: {\n  "force": true\n}'] });
+  assert.deepEqual(askDetails({ tool: 'Bash', input: { command: 'ls \u202egnp\x1b[2K\r' } }).texts, ['ls \\u{202e}gnp\\u{1b}[2K\\u{d}']);
 });

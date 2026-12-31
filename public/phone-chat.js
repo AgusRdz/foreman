@@ -20,8 +20,8 @@ const bubble = (m) => el('article', { class: `ph-bubble ${m.mine ? 'mine' : ''}`
   m.cut && el('p', { class: 'muted' }, 'Cut here; the rest is in the terminal.'),
   el('time', {}, m.at ? timeOf(m.at) : 'Sent'));
 
-// One session as a chat. asks draws what it waits for, when foreman can answer it from here.
-export function createChat({ id, onBack, onTerminal, onProblem, asks = () => null, onShown, draft = '', onDraft }) {
+// One session as a chat. asks draws what it waits for, when it can be answered from here.
+export function createChat({ id, onBack, onTerminal, onProblem, asks, onShown, draft = '', onDraft }) {
   let page = null;
   let messages = [];
   let sent = [];
@@ -155,7 +155,7 @@ export function createChat({ id, onBack, onTerminal, onProblem, asks = () => nul
     button.disabled = Boolean(closed);
     // Drawn only when it is another one: an answer half chosen must not be lost to every event of the session.
     if (nextAsk?.id !== ask?.id || !nextAsk) {
-      waiting.replaceChildren(...[asks(session, nextAsk) ?? (session?.state === 'waiting' && el('article', { class: 'ph-ask' },
+      waiting.replaceChildren(...[nextAsk ? asks(nextAsk) : (session?.state === 'waiting' && el('article', { class: 'ph-ask' },
         el('p', {}, session.asks ?? 'It waits for your answer.'),
         !session.external && el('button', { type: 'button', class: 'btn primary', onclick: onTerminal }, 'Answer in the terminal')))].filter(Boolean));
     }
