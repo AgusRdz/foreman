@@ -27,6 +27,7 @@ function fakeManager() {
     async resume(id) { calls.push(['resume', id]); return { id, state: 'starting' }; },
     async kill(id) { calls.push(['kill', id]); },
     finish(id) { calls.push(['finish', id]); },
+    async say(id, text) { calls.push(['say', id, text]); },
     async rename(id, name) { calls.push(['rename', id, name]); if (id === 'ghost') throw Object.assign(new Error('unknown session'), { status: 404 }); },
     hook(event) { calls.push(['hook', event]); return event.session === 'abc'; },
     async launchAction(body) { calls.push(['launchAction', body]); return { id: 'launched', state: 'starting' }; },
@@ -762,5 +763,38 @@ test('an address the server signed answers without the key, and no other one doe
   assert.equal((await s.call('GET', signed.replace('a.log', 'b.log'), none)).status, 401);
   assert.equal((await s.call('GET', `${signed}&x=1`, none)).status, 401);
   assert.equal((await s.call('POST', s.access.sign('/api/quit'), { ...none, body: '{}' })).status, 401);
+  s.stop();
+});
+
+test('the phone page is served, reads conversations and sends messages', async () => {
+  const asked = [];
+  const conversations = { lastLines: async () => ({ abc: { mine: false, text: 'hi' } }), read: async (id, query) => { asked.push([id, query]); return { messages: [] }; } };
+  const s = await start({ conversations });
+  fs.writeFileSync(path.join(publicDir, 'phone.html'), '<h1>phone</h1>');
+  assert.equal(await (await s.call('GET', '/phone')).text(), '<h1>phone</h1>');
+  assert.deepEqual(await (await s.call('GET', '/api/last-lines')).json(), { abc: { mine: false, text: 'hi' } });
+  assert.equal((await s.call('GET', '/api/sessions/abc/conversation?after=10&conversation=c')).status, 200);
+  assert.deepEqual(asked, [['abc', { after: '10', conversation: 'c' }]]);
+  assert.equal((await s.call('POST', '/api/sessions/abc/say', { body: JSON.stringify({ text: 'go on' }) })).status, 200);
+  assert.deepEqual(s.manager.calls, [['say', 'abc', 'go on']]);
+  s.stop();
+});
+
+test('a terminal only watched keeps its size, and is told it and every change of it', async () => {
+  const s = await start();
+  const origin = `http://127.0.0.1:${s.port}`;
+  const [desk, phone] = [await openWs(s.port, origin), await openWs(s.port, origin)];
+  phone.ws.send(JSON.stringify({ type: 'attach', id: 'abc', watch: true }));
+  await until(() => phone.messages.some((m) => m.type === 'scrollback'));
+  assert.deepEqual(phone.messages.filter((m) => m.id).map((m) => m.type), ['size', 'scrollback']);
+  phone.ws.send(JSON.stringify({ type: 'resize', id: 'abc', cols: 40, rows: 20 }));
+  desk.ws.send(JSON.stringify({ type: 'attach', id: 'abc' }));
+  await until(() => desk.messages.some((m) => m.type === 'scrollback'));
+  desk.ws.send(JSON.stringify({ type: 'resize', id: 'abc', cols: 150, rows: 50 }));
+  await until(() => phone.messages.filter((m) => m.type === 'size').length === 2);
+  assert.deepEqual(phone.messages.filter((m) => m.type === 'size'), [{ type: 'size', id: 'abc', cols: 120, rows: 30 }, { type: 'size', id: 'abc', cols: 150, rows: 50 }]);
+  assert.ok(!s.hosts.flatMap((h) => h.sent).some((c) => c[1] === 'abc' && c[2] === 40));
+  assert.ok(!desk.messages.some((m) => m.type === 'size'));
+  for (const { ws } of [desk, phone]) ws.close();
   s.stop();
 });

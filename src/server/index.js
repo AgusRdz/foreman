@@ -15,6 +15,7 @@ import { createChanges } from './changes.js';
 import { createClaudeImages } from './claude-images.js';
 import { isAlive, runningFolders, runningSessions } from './claude-processes.js';
 import { createConfigStore } from './config.js';
+import { createConversations } from './conversation.js';
 import { allHooksFacts, createDoctor } from './doctor.js';
 import { createFavorites } from './favorites.js';
 import { createHostLink } from './host-link.js';
@@ -188,7 +189,7 @@ const closeLeftoverConsoles = createConsoleCleanup({
 });
 const updates = createUpdateWatch({ current: version, binary: isBinary, manager: packageManager, exe: process.execPath, home, enabled: () => currentConfig().updates.check });
 updates.start();
-app = createApp({ access: createAccess({ key: ensurePageKey(home), openBrowser }), manager, changes, search: createSearch({ getSessions: () => manager.list() }), worktrees, worktreeInclude: createWorktreeInclude({ getRepos: () => repos.list(), getSessions: () => manager.list() }), skills: createSkills({ dir: path.join(defaultClaudeDir(), 'skills'), getAccounts: () => currentConfig().accounts }), images: claudeImages, favorites, repositories, timeline, configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks: () => allHooksFacts(settingsFiles(), hookSignature), installHooks: () => installHooksFiles(settingsFiles(), hookCommand(hookEntry)), openHost: link.open, publicDir, vendor, home, updates, onQuit: () => shutdown() });
+app = createApp({ access: createAccess({ key: ensurePageKey(home), openBrowser }), manager, conversations: createConversations({ getSessions: () => manager.list() }), changes, search: createSearch({ getSessions: () => manager.list() }), worktrees, worktreeInclude: createWorktreeInclude({ getRepos: () => repos.list(), getSessions: () => manager.list() }), skills: createSkills({ dir: path.join(defaultClaudeDir(), 'skills'), getAccounts: () => currentConfig().accounts }), images: claudeImages, favorites, repositories, timeline, configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks: () => allHooksFacts(settingsFiles(), hookSignature), installHooks: () => installHooksFiles(settingsFiles(), hookCommand(hookEntry)), openHost: link.open, publicDir, vendor, home, updates, onQuit: () => shutdown() });
 
 // A foreman already on the port is not a failure: autostart restarts a server that fails, and would keep trying.
 app.server.on('error', async (err) => {

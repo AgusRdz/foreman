@@ -17,6 +17,9 @@ const REASON_MAX = 200;
 const EXIT_WAIT_MS = 5000;
 const EXIT_POLL_MS = 100;
 const EXTERNAL_ID = /^[\w-]{1,64}$/;
+const SAY_MAX = 20_000;
+// Between a message and its Enter: enough for a permission that comes up meanwhile to be heard of.
+const ENTER_DELAY_MS = 150;
 
 const fail = (status, message, more) => Object.assign(new Error(message), { status, ...more });
 
@@ -101,7 +104,7 @@ function lastConversation(s) {
 
 const withoutEnd = ({ endedAt, exitCode, waitingSince, parked, background, stopped, killed, cutShort, conversation, inner, leftBy, finishedAt, ...rest }) => rest;
 
-export function createSessionManager({ registry, getHost, getConfig, port, env, resolveClaude, newId, now, onChange, onWaiting = () => {}, running = async () => null, exitWait = EXIT_WAIT_MS, onDismissed = () => {}, onStep = () => {} }) {
+export function createSessionManager({ registry, getHost, getConfig, port, env, resolveClaude, newId, now, onChange, onWaiting = () => {}, running = async () => null, exitWait = EXIT_WAIT_MS, onDismissed = () => {}, onStep = () => {}, isAsking = () => false, enterDelay = ENTER_DELAY_MS }) {
   // Sessions started outside foreman, known only by their hooks and only while they live.
   const outside = new Map();
   const find = (id) => registry.get(id) ?? outside.get(id);
@@ -242,6 +245,16 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
     });
   }
 
+  // What is sent goes to the terminal as if typed there, so it must not land in a dialog, whose Enter would answer it.
+  function listening(id) {
+    const session = find(id);
+    if (!session) throw fail(404, 'unknown session');
+    if (session.external) throw fail(409, 'this session was started outside foreman: write to it in its own terminal');
+    if (!isLive(session)) throw fail(409, 'session has ended');
+    if (session.state === 'starting') throw fail(409, 'the session is still starting');
+    if (session.state === 'waiting' || isAsking(id)) throw fail(409, 'the session waits for an answer: give it first');
+  }
+
   return {
     list: () => [...registry.all(), ...(getConfig().showExternalSessions ? outside.values() : [])].map(view),
 
@@ -315,6 +328,20 @@ export function createSessionManager({ registry, getHost, getConfig, port, env, 
         ...(ai && ai !== session.aiTitle && { aiTitle: ai }),
       };
       if (Object.keys(fields).length) patch(id, fields);
+    },
+
+    // Pasted, so its line breaks do not send it halfway, and then sent with an Enter of its own. A paste does nothing in a
+    // dialog, so one that opened in between keeps the Enter from being pressed.
+    async say(id, text) {
+      if (typeof text !== 'string') throw fail(400, 'a message is required');
+      const message = text.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, '').trim();
+      if (!message || message.length > SAY_MAX) throw fail(400, `a message takes 1 to ${SAY_MAX} characters`);
+      listening(id);
+      const host = await getHost();
+      host.input(id, `\x1b[200~${message}\x1b[201~`);
+      await new Promise((resolve) => { setTimeout(resolve, enterDelay); });
+      listening(id);
+      host.input(id, '\r');
     },
 
     // A kill I asked for ends the session as cleanly as exit does, for Settings to remove it; one for Restart does not,

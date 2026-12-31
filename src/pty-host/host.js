@@ -72,7 +72,7 @@ export function createHost({ spawnPty, token, scrollbackMax = SCROLLBACK_MAX }) 
         return send(socket, { type: 'watching' });
       case 'attach':
         if (!entry) return send(socket, { type: 'error', id: msg.id, message: 'unknown pty' });
-        send(socket, { type: 'scrollback', id: entry.id, data: entry.scrollback });
+        send(socket, { type: 'scrollback', id: entry.id, data: entry.scrollback, cols: entry.proc.cols, rows: entry.proc.rows });
         if (!entry.alive) return send(socket, { type: 'exit', id: entry.id, code: entry.exitCode });
         entry.clients.add(socket);
         attached.add(entry);

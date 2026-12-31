@@ -14,13 +14,16 @@ import { nextRuns } from './schedules.js';
 const PUBLIC_FILES = new Set([
   'index.html', 'favicon.svg', 'manifest.webmanifest', 'sw.js', 'offline.html', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'style.css', 'start.js', 'key.js', 'app.js', 'api.js', 'dom.js', 'form.js', 'icons.js', 'keys.js', 'model.js', 'themes.js', 'toast.js', 'tour.js', 'theme-template.css', 'tokens.js', 'usage.js',
   'sessions-list.js', 'terminal.js', 'file-drop.js', 'desk.js', 'board.js', 'repositories.js', 'timeline.js', 'detail.js', 'changes.js', 'seen.js', 'own-news.js', 'palette.js', 'search.js', 'sounds.js', 'inbox.js', 'new-session.js', 'folder-chooser.js', 'settings.js', 'accounts-settings.js', 'schedules-settings.js', 'auto-review-settings.js', 'health-settings.js', 'worktrees-settings.js', 'image-preview.js', 'images.js', 'comfort.js', 'comfort-settings.js',
+  'phone.html', 'phone.css', 'phone.js', 'phone-model.js', 'phone-chat.js', 'phone-terminal.js',
 ]);
+const PAGES = { '/': 'index.html', '/phone': 'phone.html' };
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml',
   '.png': 'image/png', '.webmanifest': 'application/manifest+json',
 };
 const IMAGE_EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/bmp': 'bmp' };
 const SESSION_PATH = /^\/api\/sessions\/([\w-]+)\/(resume|kill|rename|dismiss|park|unpark|finish)$/;
+const SESSION_CHAT = /^\/api\/sessions\/([\w-]+)\/(conversation|say)$/;
 const SESSION_CHANGES = /^\/api\/sessions\/([\w-]+)\/(changes|diff)$/;
 const SCHEDULE_RUNS = /^\/api\/schedules\/([a-z0-9-]+)\/runs(?:\/([\w.-]+))?$/;
 const OWN_SOUND_PATH = /^\/sounds\/([a-z0-9][a-z0-9-]{0,39})$/;
@@ -35,6 +38,7 @@ const INPUT_MAX = 1024 * 1024;
 const OPEN_PATHS = new Set(['/api/unlock', '/api/open']);
 // The code a WebSocket closes with when its key is wrong; 4000 and up are an application's own.
 const LOCKED = 4401;
+const DEFAULT_SIZE = { cols: 120, rows: 30 };
 
 const fail = (status, message) => Object.assign(new Error(message), { status });
 const isDim = (n) => Number.isInteger(n) && n > 0 && n <= 1000;
@@ -62,7 +66,7 @@ function sendFile(res, file) {
   });
 }
 
-export function createApp({ access, manager, changes, repositories, timeline, search, worktrees, worktreeInclude, skills, images, favorites, configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks, installHooks, openHost, publicDir, vendor, home, onQuit = () => {}, updates = null, fonts = { installed: installedFamilies, install: installFont }, bodyLimit = 64 * 1024, imageLimit = 15 * 1024 * 1024, fileLimit = 20 * 1024 * 1024 }) {
+export function createApp({ access, manager, conversations, changes, repositories, timeline, search, worktrees, worktreeInclude, skills, images, favorites, configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks, installHooks, openHost, publicDir, vendor, home, onQuit = () => {}, updates = null, fonts = { installed: installedFamilies, install: installFont }, bodyLimit = 64 * 1024, imageLimit = 15 * 1024 * 1024, fileLimit = 20 * 1024 * 1024 }) {
   const server = http.createServer();
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4 * INPUT_MAX });
   const themesDir = path.join(home, 'themes');
@@ -151,6 +155,10 @@ export function createApp({ access, manager, changes, repositories, timeline, se
         return sendJson(res, 200, FONTS.map(({ id, family }) => ({ id, family, installed: have.has(id) })));
       }
       if (pathname === '/api/auto-review') return sendJson(res, 200, autoReview.status());
+      if (pathname === '/api/phone') return sendJson(res, 200, { theme: configStore.read().config.theme, themes: readThemes(themesDir).map(({ id, scheme }) => ({ id, scheme })) });
+      if (pathname === '/api/last-lines') return sendJson(res, 200, await conversations.lastLines());
+      const chat = SESSION_CHAT.exec(pathname);
+      if (chat?.[2] === 'conversation') return sendJson(res, 200, await conversations.read(chat[1], Object.fromEntries(url.searchParams)));
       const changed = SESSION_CHANGES.exec(pathname);
       if (changed) return sendJson(res, 200, changed[2] === 'changes' ? await changes.list(changed[1]) : await changes.diff(changed[1], url.searchParams.get('file')));
       const runs = SCHEDULE_RUNS.exec(pathname);
@@ -161,7 +169,7 @@ export function createApp({ access, manager, changes, repositories, timeline, se
         res.writeHead(200, { 'content-type': TYPES['.css'], 'cache-control': 'no-cache' });
         return res.end(readThemes(themesDir).map((t) => t.css ?? '').join(''));
       }
-      const name = pathname === '/' ? 'index.html' : pathname.slice(1);
+      const name = PAGES[pathname] ?? pathname.slice(1);
       if (PUBLIC_FILES.has(name)) return sendFile(res, path.join(publicDir, name));
       if (Object.hasOwn(vendor, pathname)) return sendFile(res, vendor[pathname]);
       throw fail(404, 'not found');
@@ -250,6 +258,11 @@ export function createApp({ access, manager, changes, repositories, timeline, se
       if (!manager.hook(event)) throw fail(404, 'unknown session');
       return sendJson(res, 200, { ok: true });
     }
+    const chat = SESSION_CHAT.exec(pathname);
+    if (chat?.[2] === 'say') {
+      await manager.say(chat[1], (await jsonBody(req)).text);
+      return sendJson(res, 200, { ok: true });
+    }
     const match = SESSION_PATH.exec(pathname);
     if (match) {
       const body = await jsonBody(req);
@@ -303,6 +316,15 @@ export function createApp({ access, manager, changes, repositories, timeline, se
     for (const ws of unlocked) if (ws.readyState === ws.OPEN) ws.send(text);
   }
 
+  // The size each terminal was last given, and who only watches it: the phone page shows it as it is, since fitting it to a
+  // small screen would shrink it on the computer too.
+  const sizes = new Map();
+  const watchers = new Map();
+  function sized(id, cols, rows) {
+    sizes.set(id, { cols, rows });
+    for (const [ws, ids] of watchers) if (ids.has(id) && ws.readyState === ws.OPEN) ws.send(JSON.stringify({ type: 'size', id, cols, rows }));
+  }
+
   // One pty-host connection per page: the host replays scrollback per attach, so a second page needs its own. A page
   // shows several terminals at once, so it attaches each and detaches the ones it stops showing.
   function onSocket(ws) {
@@ -320,7 +342,7 @@ export function createApp({ access, manager, changes, repositories, timeline, se
       return ws.send(autoReviewMessage(autoReview.status()));
     }
 
-    async function attach(id) {
+    async function attach(id, watch) {
       if (!manager.list().some((s) => s.id === id)) return out({ type: 'problem', id, message: 'unknown session' });
       if (!host) {
         try {
@@ -328,17 +350,25 @@ export function createApp({ access, manager, changes, repositories, timeline, se
         } catch (err) {
           return out({ type: 'problem', id, message: `pty-host unavailable: ${err.message}` });
         }
-        for (const type of ['scrollback', 'data']) host.on(type, (m) => attached.has(m.id) && out({ type, ...m }));
+        host.on('scrollback', ({ id: of, data, cols, rows }) => {
+          if (!attached.has(of)) return;
+          // A pty-host started before an update does not say its size.
+          if (watchers.get(ws)?.has(of)) out({ type: 'size', id: of, ...(isDim(cols) && isDim(rows) ? { cols, rows } : sizes.get(of) ?? DEFAULT_SIZE) });
+          out({ type: 'scrollback', id: of, data });
+        });
+        host.on('data', (m) => attached.has(m.id) && out({ type: 'data', ...m }));
         host.on('exit', (m) => attached.has(m.id) && out({ type: 'exit', id: m.id, code: m.code }));
         host.on('problem', (m) => attached.has(m.id) && out({ type: 'problem', ...m }));
       }
       // Attaching again replays the scrollback, which a page asks for when it shows the terminal afresh.
       if (attached.has(id)) host.detach(id);
       attached.add(id);
+      if (watch) watchers.set(ws, new Set([...(watchers.get(ws) ?? []), id]));
       return host.attach(id);
     }
 
     function detach(id) {
+      watchers.get(ws)?.delete(id);
       if (attached.delete(id)) host.detach(id);
     }
 
@@ -351,15 +381,19 @@ export function createApp({ access, manager, changes, repositories, timeline, se
       }
       if (!unlocked.has(ws)) unlock(msg ?? {});
       else if (msg.type === 'page') page(ws, msg);
-      else if (msg.type === 'attach' && typeof msg.id === 'string') attach(msg.id);
+      else if (msg.type === 'attach' && typeof msg.id === 'string') attach(msg.id, msg.watch === true);
       else if (!attached.has(msg.id) || !host) return;
       else if (msg.type === 'detach') detach(msg.id);
       else if (msg.type === 'input' && typeof msg.data === 'string' && msg.data.length <= INPUT_MAX) host.input(msg.id, msg.data);
-      else if (msg.type === 'resize' && isDim(msg.cols) && isDim(msg.rows)) host.resize(msg.id, msg.cols, msg.rows);
+      else if (msg.type === 'resize' && isDim(msg.cols) && isDim(msg.rows) && !watchers.get(ws)?.has(msg.id)) {
+        host.resize(msg.id, msg.cols, msg.rows);
+        sized(msg.id, msg.cols, msg.rows);
+      }
     });
     ws.on('close', () => {
       unlocked.delete(ws);
       pages.delete(ws);
+      watchers.delete(ws);
       host?.close();
     });
   }

@@ -46,8 +46,9 @@ export class HostClient extends EventEmitter {
       case 'watching':
         return this.watching.shift()?.resolve();
       case 'data':
+        return this.emit('data', { id: msg.id, data: msg.data });
       case 'scrollback':
-        return this.emit(msg.type, { id: msg.id, data: msg.data });
+        return this.emit('scrollback', { id: msg.id, data: msg.data, cols: msg.cols, rows: msg.rows });
       case 'exit':
         return this.emit('exit', { id: msg.id, code: msg.code });
       case 'error': {
