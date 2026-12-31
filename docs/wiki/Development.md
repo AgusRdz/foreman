@@ -28,6 +28,48 @@ npm test
 npm start
 ```
 
+## Trying a branch without a release
+
+A second foreman, with its own state and port, runs next to the one you use. On a Mac with Apple silicon, from a worktree
+of the branch:
+
+```sh
+make install && make test && make build-macos
+
+export FOREMAN_HOME=~/.foreman-try FOREMAN_PORT=7431
+mkdir -p "$FOREMAN_HOME/repos/demo" && git init "$FOREMAN_HOME/repos/demo"
+echo "{\"roots\":[\"$FOREMAN_HOME/repos\"]}" > "$FOREMAN_HOME/config.json"
+./dist/foreman-darwin-arm64/foreman start
+```
+
+Then `foreman open` of that same executable, in another terminal with the same two variables, opens its page. On Windows
+set `FOREMAN_PIPE` too, since the pipe does not depend on `FOREMAN_HOME`. Start it from a plain terminal, not from a
+session of Claude or foreman, whose variables its own sessions would get.
+
+- **Do not press Install hooks there**, nor run `install-hooks` without a file: it changes `~/.claude/settings.json`, and
+  every session would use the executable in the worktree. The hooks you have already reach the second foreman from the
+  sessions it starts.
+- **When the branch adds a hook event**, add only that one to `.claude/settings.local.json` of the demo repository, before
+  starting a session in it. For the permissions a [phone](Phone.md) answers:
+
+  ```json
+  {
+    "hooks": {
+      "PermissionRequest": [
+        { "hooks": [{ "type": "command", "command": "\"/path/to/worktree/dist/foreman-darwin-arm64/foreman\" \"hook\"", "timeout": 43200 }] }
+      ]
+    }
+  }
+  ```
+
+- **To try phone access**, follow [On your phone](Phone.md) on the second foreman. Then start a session in `demo` in
+  `manual` mode and ask for `touch test.txt`: the phone shows the command, with buttons to allow or deny it. Check too that
+  a question and a plan can be answered, that opening **Terminal** does not resize the one on the computer, and that it
+  connects over mobile data.
+
+When you are done, press **Turn off** in Phone access, or Tailscale keeps the address. Then run `stop --all` with the same
+executable and variables, which ends the second foreman's sessions as well, and delete its folder and the worktree.
+
 ## The code
 
 - `src/cli.js` and `src/commands/`: the `foreman` commands
