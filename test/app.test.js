@@ -8,6 +8,9 @@ import { EventEmitter } from 'node:events';
 import { WebSocket } from 'ws';
 import { createAccess } from '../src/server/access.js';
 import { createApp } from '../src/server/app.js';
+import { createDevices } from '../src/server/devices.js';
+import { createPermissions } from '../src/server/permissions.js';
+import { createUnread } from '../src/server/unread.js';
 
 const publicDir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'foreman-pub-')));
 fs.writeFileSync(path.join(publicDir, 'index.html'), '<h1>foreman</h1>');
@@ -27,6 +30,9 @@ function fakeManager() {
     async resume(id) { calls.push(['resume', id]); return { id, state: 'starting' }; },
     async kill(id) { calls.push(['kill', id]); },
     finish(id) { calls.push(['finish', id]); },
+    isCurrent: (id, conversation) => id === 'abc' && conversation === 'c1',
+    answered(id) { calls.push(['answered', id]); },
+    async say(id, text) { calls.push(['say', id, text]); },
     async rename(id, name) { calls.push(['rename', id, name]); if (id === 'ghost') throw Object.assign(new Error('unknown session'), { status: 404 }); },
     hook(event) { calls.push(['hook', event]); return event.session === 'abc'; },
     async launchAction(body) { calls.push(['launchAction', body]); return { id: 'launched', state: 'starting' }; },
@@ -762,5 +768,221 @@ test('an address the server signed answers without the key, and no other one doe
   assert.equal((await s.call('GET', signed.replace('a.log', 'b.log'), none)).status, 401);
   assert.equal((await s.call('GET', `${signed}&x=1`, none)).status, 401);
   assert.equal((await s.call('POST', s.access.sign('/api/quit'), { ...none, body: '{}' })).status, 401);
+  s.stop();
+});
+
+test('the phone page is served, reads conversations and sends messages', async () => {
+  const asked = [];
+  const conversations = { lastLines: async () => ({ abc: { mine: false, text: 'hi' } }), read: async (id, query) => { asked.push([id, query]); return { messages: [] }; } };
+  const s = await start({ conversations });
+  fs.writeFileSync(path.join(publicDir, 'phone.html'), '<h1>phone</h1>');
+  assert.equal(await (await s.call('GET', '/phone')).text(), '<h1>phone</h1>');
+  assert.deepEqual(await (await s.call('GET', '/api/last-lines')).json(), { abc: { mine: false, text: 'hi' } });
+  assert.equal((await s.call('GET', '/api/sessions/abc/conversation?after=10&conversation=c')).status, 200);
+  assert.deepEqual(asked, [['abc', { after: '10', conversation: 'c' }]]);
+  assert.equal((await s.call('POST', '/api/sessions/abc/say', { body: JSON.stringify({ text: 'go on' }) })).status, 200);
+  assert.deepEqual(s.manager.calls, [['say', 'abc', 'go on']]);
+  s.stop();
+});
+
+test('a terminal only watched keeps its size, and is told it and every change of it', async () => {
+  const s = await start();
+  const origin = `http://127.0.0.1:${s.port}`;
+  const [desk, phone] = [await openWs(s.port, origin), await openWs(s.port, origin)];
+  phone.ws.send(JSON.stringify({ type: 'attach', id: 'abc', watch: true }));
+  await until(() => phone.messages.some((m) => m.type === 'scrollback'));
+  assert.deepEqual(phone.messages.filter((m) => m.id).map((m) => m.type), ['size', 'scrollback']);
+  phone.ws.send(JSON.stringify({ type: 'resize', id: 'abc', cols: 40, rows: 20 }));
+  desk.ws.send(JSON.stringify({ type: 'attach', id: 'abc' }));
+  await until(() => desk.messages.some((m) => m.type === 'scrollback'));
+  desk.ws.send(JSON.stringify({ type: 'resize', id: 'abc', cols: 150, rows: 50 }));
+  await until(() => phone.messages.filter((m) => m.type === 'size').length === 2);
+  assert.deepEqual(phone.messages.filter((m) => m.type === 'size'), [{ type: 'size', id: 'abc', cols: 120, rows: 30 }, { type: 'size', id: 'abc', cols: 150, rows: 50 }]);
+  assert.ok(!s.hosts.flatMap((h) => h.sent).some((c) => c[1] === 'abc' && c[2] === 40));
+  assert.ok(!desk.messages.some((m) => m.type === 'size'));
+  for (const { ws } of [desk, phone]) ws.close();
+  s.stop();
+});
+
+const ADDRESS = 'mac.tail1.ts.net';
+// What Tailscale passes on: the Host as the phone asked for it, and the headers it adds.
+const PROXIED = { host: ADDRESS, 'x-forwarded-host': ADDRESS, 'x-forwarded-proto': 'https' };
+
+async function startWithPhone(extra = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'foreman-remote-'));
+  let on = true;
+  const access = { isOn: () => on, hasTablet: () => false, address: () => (on ? ADDRESS : null), status: () => ({ on }), check: async () => {}, turnOff: async () => { on = false; }, turnOn: async () => { on = true; } };
+  const phone = { access, permissions: createPermissions({ onChange: () => s.app.broadcastPermissions() }), devices: createDevices({ file: path.join(dir, 'devices.json') }), unread: createUnread(path.join(dir, 'read.json'), () => 0) };
+  const paired = [];
+  const s = await start({ phone, onPaired: (d) => paired.push(d.name), conversations: { read: async () => ({ messages: [] }), lastLines: async () => ({}) }, ...extra });
+  const remote = (method, url, { key, body, headers = {} } = {}) => new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port: s.port, path: url, method, headers: { ...PROXIED, 'content-type': 'application/json', ...(key && { 'x-foreman-key': key }), ...headers } }, async (res) => {
+      let text = '';
+      for await (const chunk of res) text += chunk;
+      resolve({ status: res.statusCode, text });
+    });
+    req.on('error', reject);
+    req.end(body && JSON.stringify(body));
+  });
+  const pair = async () => {
+    const { code, url } = await (await s.call('POST', '/api/phone-access/pair', { body: JSON.stringify({ kind: 'phone' }) })).json();
+    assert.equal(url, `https://${ADDRESS}/#pair=${code}`);
+    return JSON.parse((await remote('POST', '/api/pair', { body: { code, name: 'iPhone' } })).text).key;
+  };
+  const socket = (key, headers = { ...PROXIED, origin: `https://${ADDRESS}` }) => new Promise((resolve, reject) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${s.port}/ws`, { headers });
+    const messages = [];
+    let closed = null;
+    ws.on('message', (d) => messages.push(JSON.parse(d)));
+    ws.on('close', (code) => { closed = code; });
+    ws.on('open', () => { ws.send(JSON.stringify({ type: 'key', key })); resolve({ ws, messages, closed: () => closed }); });
+    ws.on('unexpected-response', (_req, res) => reject(Object.assign(new Error('refused'), { status: res.statusCode })));
+    ws.on('error', reject);
+  });
+  return { ...s, phone, remote, pair, socket, paired };
+}
+
+test('at the phone\'s address there is the phone page, and with a key of its own only what that page needs', async () => {
+  const s = await startWithPhone();
+  fs.writeFileSync(path.join(publicDir, 'phone.html'), '<h1>phone</h1>');
+  fs.writeFileSync(path.join(publicDir, 'phone.js'), '');
+  assert.equal((await s.remote('GET', '/')).text, '<h1>phone</h1>');
+  assert.equal((await s.remote('GET', '/phone.js')).status, 200);
+  for (const file of ['/app.js', '/index.html', '/secret.txt']) assert.notEqual((await s.remote('GET', file)).status, 200, file);
+  for (const key of [undefined, KEY]) assert.equal((await s.remote('GET', '/api/sessions', { key })).status, 401);
+  assert.equal((await s.remote('GET', new URL(s.access.sign('/api/config'), 'http://x').pathname + '?' + s.access.sign('/api/config').split('?')[1])).status, 401);
+  assert.equal((await s.remote('POST', '/api/pair', { body: { code: 'WRONG' } })).status, 403);
+  const key = await s.pair();
+  assert.deepEqual(s.paired, ['iPhone']);
+  assert.equal((await s.remote('GET', '/api/sessions', { key })).status, 200);
+  assert.equal(JSON.parse((await s.remote('GET', '/api/phone', { key })).text).device.name, 'iPhone');
+  assert.equal((await s.remote('POST', '/api/sessions/abc/say', { key, body: { text: 'hi' } })).status, 200);
+  for (const [method, url] of [['GET', '/api/config'], ['PUT', '/api/config'], ['GET', '/api/phone-access'], ['POST', '/api/phone-access/pair'], ['POST', '/api/open'], ['POST', '/api/unlock'], ['POST', '/api/code'], ['POST', '/api/sessions'], ['POST', '/api/sessions/abc/kill'], ['POST', '/api/hook'], ['POST', '/api/quit'], ['GET', '/api/folders']]) {
+    assert.equal((await s.remote(method, url, { key, ...(method !== 'GET' && { body: {} }) })).status, 404, url);
+  }
+  assert.equal((await s.call('GET', '/api/sessions', { headers: { 'x-foreman-key': key } })).status, 401);
+  assert.deepEqual(s.opened, []);
+  s.stop();
+});
+
+test('what comes from the internet, under a local name or from another page is refused, and with phone access off all of it', async () => {
+  const s = await startWithPhone();
+  const key = await s.pair();
+  const status = async (headers) => (await s.remote('POST', '/api/sessions/abc/read', { key, headers })).status;
+  assert.equal(await status({ origin: `https://${ADDRESS}` }), 200);
+  assert.equal(await status({ 'tailscale-funnel-request': '?1' }), 403);
+  assert.equal(await status({ host: `127.0.0.1:${s.port}` }), 403);
+  for (const origin of ['https://evil.example', `http://${ADDRESS}`, `http://127.0.0.1:${s.port}`]) assert.equal(await status({ origin }), 403, origin);
+  await assert.rejects(s.socket(key, PROXIED), { status: 403 });
+  assert.equal((await s.call('POST', '/api/phone-access', { body: JSON.stringify({ on: false }) })).status, 200);
+  assert.equal(await status({}), 403);
+  await assert.rejects(s.socket(key), { status: 403 });
+  s.stop();
+});
+
+test('a phone hears of its sessions only, never resizes a terminal nor takes the computer\'s notifications, and is cut off when removed', async () => {
+  const s = await startWithPhone();
+  const key = await s.pair();
+  const phone = await s.socket(key);
+  await until(() => phone.messages.some((m) => m.type === 'sessions'));
+  phone.ws.send(JSON.stringify({ type: 'page', canNotify: true, active: true }));
+  phone.ws.send(JSON.stringify({ type: 'attach', id: 'abc' }));
+  await until(() => phone.messages.some((m) => m.type === 'scrollback'));
+  phone.ws.send(JSON.stringify({ type: 'resize', id: 'abc', cols: 40, rows: 20 }));
+  phone.ws.send(JSON.stringify({ type: 'input', id: 'abc', data: 'y' }));
+  await until(() => s.hosts[0].sent.some((c) => c[0] === 'input'));
+  assert.ok(!s.hosts[0].sent.some((c) => c[0] === 'resize'));
+  assert.equal(s.app.notifyInPage({ id: 'abc', title: 't' }), false);
+  s.app.broadcastInbox();
+  s.app.broadcastToast({ title: 'x' });
+  s.app.broadcastSessions();
+  await until(() => phone.messages.filter((m) => m.type === 'sessions').length === 2);
+  assert.deepEqual([...new Set(phone.messages.map((m) => m.type))].sort(), ['hello', 'permissions', 'scrollback', 'sessions', 'size']);
+  for (const wrong of [KEY, 'x']) {
+    const other = await s.socket(wrong);
+    await until(() => other.closed() === 4401);
+  }
+  const [{ id }] = s.phone.devices.list();
+  assert.equal((await s.call('POST', '/api/phone-access/remove', { body: JSON.stringify({ id }) })).status, 200);
+  await until(() => phone.closed() === 4401);
+  assert.equal((await s.remote('GET', '/api/sessions', { key })).status, 401);
+  s.stop();
+});
+
+test('a turn read on the phone is read on the computer', async () => {
+  const s = await startWithPhone();
+  Object.assign(s.manager.list()[0], { lastAnsweredAt: '2026-12-27T10:00:00.000Z' });
+  const key = await s.pair();
+  const desk = await openWs(s.port, `http://127.0.0.1:${s.port}`);
+  await until(() => desk.messages.some((m) => m.type === 'sessions'));
+  assert.equal(desk.messages.find((m) => m.type === 'sessions').sessions[0].unread, true);
+  await s.remote('POST', '/api/sessions/abc/read', { key });
+  await until(() => desk.messages.filter((m) => m.type === 'sessions').length === 2);
+  assert.equal(desk.messages.filter((m) => m.type === 'sessions')[1].sessions[0].unread, false);
+  desk.ws.close();
+  s.stop();
+});
+
+const hookEvent = (event, conversation = 'c1') => ({ body: JSON.stringify({ session: 'abc', conversation, event }) });
+
+test('a permission waits for the phone, is answered once, and only when a device is paired is it asked for at all', async () => {
+  const s = await startWithPhone();
+  const tell = async (conversation) => (await s.call('POST', '/api/hook', hookEvent('PermissionRequest', conversation))).json();
+  const ask = (more) => s.call('POST', '/api/permission', { body: JSON.stringify({ session: 'abc', conversation: 'c1', tool: 'Bash', input: { command: 'ls' }, ...more }) }).then((r) => r.json());
+  assert.deepEqual(await tell(), { ok: true });
+  assert.deepEqual(await ask(), {});
+  const key = await s.pair();
+  assert.deepEqual([await tell(), await tell('inner')], [{ ok: true, asks: true }, { ok: true }]);
+  assert.deepEqual(await ask({ conversation: 'inner' }), {});
+  const phone = await s.socket(key);
+  const asks = () => phone.messages.filter((m) => m.type === 'permissions').at(-1)?.asks;
+  const reply = (id, body) => s.remote('POST', `/api/permissions/${id}`, { key, body });
+
+  const bash = ask();
+  await until(() => asks()?.length === 1);
+  const [{ id, tool, input, session }] = asks();
+  assert.deepEqual([tool, input, session], ['Bash', { command: 'ls' }, 'abc']);
+  assert.equal((await s.remote('POST', `/api/permissions/${id}`, { body: { behavior: 'allow' } })).status, 401);
+  assert.equal((await reply(id, { behavior: 'maybe' })).status, 400);
+  assert.equal((await reply(id, { behavior: 'allow' })).status, 200);
+  assert.deepEqual(await bash, { behavior: 'allow' });
+  assert.equal((await reply(id, { behavior: 'allow' })).status, 409);
+  assert.deepEqual(s.manager.calls.filter(([c]) => c === 'answered'), [['answered', 'abc']]);
+
+  const question = ask({ tool: 'AskUserQuestion', input: { questions: [{ question: 'A?' }, { question: 'B?' }] } });
+  await until(() => asks()[0]?.tool === 'AskUserQuestion');
+  assert.equal((await reply(asks()[0].id, { behavior: 'allow', answers: { 'A?': 'x' } })).status, 400);
+  assert.equal((await reply(asks()[0].id, { behavior: 'allow', answers: { 'A?': 'x', 'B?': 'y', other: 'z' } })).status, 200);
+  assert.deepEqual(await question, { behavior: 'allow', answers: { 'A?': 'x', 'B?': 'y' } });
+
+  const long = ask({ cut: true });
+  await until(() => asks()[0]?.cut);
+  assert.equal((await reply(asks()[0].id, { behavior: 'allow' })).status, 409);
+  assert.equal((await reply(asks()[0].id, { behavior: 'deny' })).status, 200);
+  assert.deepEqual(await long, { behavior: 'deny' });
+  phone.ws.close();
+  s.stop();
+});
+
+test('a permission answered in the terminal, of a turn that ended or of a phone that is gone waits no more', async () => {
+  const s = await startWithPhone();
+  await s.pair();
+  const open = () => s.phone.permissions.list().length;
+  const body = JSON.stringify({ session: 'abc', conversation: 'c1', tool: 'Bash', input: {} });
+  const ask = (signal) => fetch(`http://127.0.0.1:${s.port}/api/permission`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-foreman-key': KEY }, body, signal });
+  const stopped = new AbortController();
+  const killed = ask(stopped.signal).catch(() => 'killed');
+  await until(() => open() === 1);
+  stopped.abort();
+  assert.equal(await killed, 'killed');
+  await until(() => open() === 0);
+  for (const end of [() => s.call('POST', '/api/hook', hookEvent('Stop')), () => s.call('POST', '/api/phone-access/remove', { body: JSON.stringify({ id: s.phone.devices.list()[0].id }) })]) {
+    const waiting = ask();
+    await until(() => open() === 1);
+    await s.call('POST', '/api/hook', hookEvent('Stop', 'inner'));
+    assert.equal(open(), 1);
+    await end();
+    assert.deepEqual(await (await waiting).json(), {});
+  }
   s.stop();
 });

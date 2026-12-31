@@ -75,6 +75,9 @@ Everything is under `~/.foreman`, or `FOREMAN_HOME`:
 | `timeline/` | what each session did, a file a day, for the days in `timelineDays`; delete it to clear the [timeline](Sessions.md#the-timeline) |
 | `auto-review.json` | pull request heads already reviewed |
 | `own-prs.json` | what was already told about your own open pull requests |
+| `phone-access.json` | whether [phone access](Phone.md) is on, and its address |
+| `devices.json` | the paired phone and tablet, with a hash of the key of each |
+| `phone-read.json` | which finished turns you have read, while phone access is on |
 | `themes/` | your own themes |
 | `sounds/` | your own sounds |
 | `pastes/` | copies of the images pasted into a terminal and the files dropped on one; the next paste or drop deletes those older than a day |

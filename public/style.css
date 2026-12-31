@@ -449,7 +449,7 @@ button.repo-line-row:hover, a.repo-line-row:hover { background: var(--selected);
 
 /* ---- settings ---- */
 .settings { overflow-y: auto; }
-.subtabs { display: flex; gap: 2px; padding: 0 20px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); z-index: 1; }
+.subtabs { display: flex; flex-wrap: wrap; gap: 2px; padding: 0 20px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); z-index: 1; }
 .subtabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 10px 12px; color: var(--muted); }
 .subtabs button[aria-selected="true"] { border-bottom-color: var(--accent); color: var(--text); font-weight: 600; }
 .page { padding: 16px 20px; }
@@ -631,3 +631,16 @@ dialog.image-view footer .muted { flex: 1; font-size: 12px; }
 .batch { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; padding: 8px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; font-size: 13px; }
 .item .key { display: flex; align-items: center; gap: 6px; }
 .item .pick { margin: 0; }
+
+/* Settings, Phone access */
+.phone-facts { padding-left: 20px; color: var(--muted); }
+.phone-facts li { margin: 4px 0; }
+.phone-device { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
+.phone-device > div { flex: 1; min-width: 0; }
+.phone-pair { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin: 12px 0; padding: 14px; border: 1px solid var(--line); border-radius: 8px; }
+.phone-pair ol { flex: 1 1 280px; margin: 0; padding-left: 20px; }
+.phone-pair li { margin: 4px 0; }
+.phone-code { font-size: 16px; letter-spacing: 2px; }
+/* Dark on light in every theme: many cameras do not read it the other way round. */
+.qr { width: 220px; height: 220px; background: white; border-radius: 6px; }
+.qr path { fill: black; }

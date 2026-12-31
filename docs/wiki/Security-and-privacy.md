@@ -2,7 +2,8 @@
 
 ## Local only
 
-The server listens on `127.0.0.1` only. foreman runs `claude`, `gh` and `glab` under your own logins and uploads nothing.
+The server listens on `127.0.0.1` only, and nothing else reaches it unless you turn on [phone access](#phone-access).
+foreman runs `claude`, `gh` and `glab` under your own logins and uploads nothing.
 It reaches the internet itself for three things only: GitHub's latest release, to tell you when there is a newer one
 (at start and every 12 hours; Settings, Integrations turns it off); a release, when you update; and Google Fonts'
 repository at a pinned commit, when you install a [font](Themes-and-fonts.md#terminal-fonts). None of them sends
@@ -26,15 +27,29 @@ listed, on this computer and only when you search. foreman keeps no copy or inde
 
 `foreman doctor` never prints account names or tokens.
 
+## Phone access
+
+[Phone access](Phone.md) is off until you turn it on. Then Tailscale answers at the address your computer has in your
+private network, with a certificate of its own, and passes requests on to foreman, which still listens on `127.0.0.1`
+only.
+
+- The conversations go from your computer to your phone, encrypted between the two. foreman sends them nowhere else.
+- Being in your network is not enough: only a device you paired gets in, with a key of its own. foreman keeps a hash of
+  it, and `page.key` never leaves the computer and does not work from outside it.
+- A paired device can read the sessions, write to them and use their terminals, which is as good as running commands as
+  you. It cannot reach Settings, start sessions, pair another device or do anything else.
+- What comes from the internet through Tailscale Funnel is refused, and so is what does not come from foreman's own page.
+- The name of the computer in Tailscale ends up in the public certificate logs, as every certificate does.
+
 ## The hooks
 
-`foreman install-hooks` adds one foreman entry for each of ten events (session start and end, prompt submit, tool use,
-notification, and a turn that stops, fails or is interrupted) to `~/.claude/settings.json`, and to the `settings.json` of each account you added in Settings. It leaves every other hook and setting as it was, keeps a `.bak` copy,
+`foreman install-hooks` adds one foreman entry for each of eleven events (session start and end, prompt submit, tool use,
+permission request, notification, and a turn that stops, fails or is interrupted) to `~/.claude/settings.json`, and to the `settings.json` of each account you added in Settings. It leaves every other hook and setting as it was, keeps a `.bak` copy,
 and running it again, from a moved checkout or from a release after a checkout, replaces only foreman's own entries.
 Tool-use hooks run in the background, so they never slow a tool call.
 
-The hook runs for every `claude` on the computer. It exits 0 and prints nothing whatever happens, and a stopped server is
-the normal case. It talks only to `127.0.0.1`, shows the server foreman's key, and sends:
+The hook runs for every `claude` on the computer. It exits 0 whatever happens, and a stopped server is the normal case. It
+prints nothing, except the answer you give to a permission on your phone. It talks only to `127.0.0.1`, shows the server foreman's key, and sends:
 
 - the session id, Claude's own id of the conversation, the event name, the notification type and the tool name
 - when a conversation starts or ends, why, such as `startup` or `clear`
@@ -45,6 +60,10 @@ the normal case. It talks only to `127.0.0.1`, shows the server foreman's key, a
 - when a turn ends, how many subagents and shells still run, or the kind of API error that ended it, never its text
 - after a tool, the path of an edited file, the name of a skill, or that a command was a commit or a test run and whether
   it passed: never a command's text, a file's content or any other tool input
+
+Only while [phone access](#phone-access) is on with a device paired, it also sends what a session asks leave for: the whole
+command, change, question or plan, so that you can read it on the phone before you answer. The server keeps it in memory
+until it is answered, and writes it nowhere.
 
 With `FOREMAN_IGNORE` set in its environment, it does nothing. Sessions started outside foreman are kept in memory only,
 and not at all when they are turned off.

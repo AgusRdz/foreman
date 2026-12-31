@@ -4,7 +4,7 @@ foreman is a local workspace for running and supervising parallel Claude Code se
 repositories or from the pull and merge requests waiting on you, watch every terminal in one place, see how full each
 session's context is, run sessions on a schedule, and let it review pull requests by itself.
 
-It runs on your own machine, on `127.0.0.1`, under your own `claude`, `gh` and `glab` logins. Nothing is uploaded.
+It runs on your own machine, on `127.0.0.1`, under your own `claude`, `gh` and `glab` logins. Nothing is uploaded, and only a phone you pair can reach it from elsewhere.
 
 ![A session open in foreman, with the session list grouped by repository](../images/session.png)
 
@@ -24,6 +24,7 @@ It runs on your own machine, on `127.0.0.1`, under your own `claude`, `gh` and `
 - [Actions](Actions.md), [Schedules](Schedules.md) and [Auto-review](Auto-review.md)
 - [Shortcuts and palette](Shortcuts-and-palette.md)
 - [The app](The-app.md): foreman in a window of its own, its icon badge, when the server is not running, quitting
+- [On your phone](Phone.md): your sessions as chats, over your own private network
 
 **Make it yours**
 

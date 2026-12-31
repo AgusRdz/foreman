@@ -1,6 +1,5 @@
 import fs from 'node:fs';
-import { isMyPrompt } from './activity.js';
-import { transcriptOf } from './state.js';
+import { currentTranscript, said } from './transcript.js';
 
 const QUERY_MIN = 2;
 const QUERY_MAX = 200;
@@ -14,37 +13,6 @@ const oneLine = (text) => text.replace(/\s+/g, ' ').trim();
 // Without case or accents, so "sesion" finds "Sesión". The sigma that ends a Greek word is the same letter: alone it folds
 // to the other one, and a match would not be found again in its text.
 const fold = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replaceAll('\u03c2', '\u03c3');
-
-const REMINDER = /<system-reminder>[\s\S]*?<\/system-reminder>/g;
-const tagged = (text, tag) => new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`).exec(text)?.[1] ?? '';
-
-// What I typed, with a slash command as I wrote it and one run with ! without its tags; '' for what Claude Code writes in
-// my name.
-function typed(raw) {
-  const text = raw.replace(REMINDER, '');
-  if (/^\s*<command-/.test(text)) return `${tagged(text, 'command-name')} ${tagged(text, 'command-args')}`;
-  if (/^\s*<bash-input>/.test(text)) return tagged(text, 'bash-input');
-  return isMyPrompt(text) && !/^\s*(?:<bash-std|\[Request interrupted by user)/.test(text) ? text : '';
-}
-
-// The text of a transcript line I or Claude wrote; null for tools, their output, thinking and what subagents said. What I
-// type while Claude works is kept as an attachment.
-function said(line) {
-  if (!/"type":\s*"(?:user|assistant|queued_command)"/.test(line) || /"type":\s*"tool_result"/.test(line)) return null;
-  let entry;
-  try {
-    entry = JSON.parse(line);
-  } catch {
-    return null;
-  }
-  const queued = entry?.attachment?.type === 'queued_command' && entry.attachment.commandMode === 'prompt' ? entry.attachment : null;
-  const mine = entry?.type === 'user' || Boolean(queued);
-  if ((!mine && entry?.type !== 'assistant') || entry.isMeta || entry.isSidechain || entry.isCompactSummary) return null;
-  const content = queued ? queued.prompt : entry.message?.content;
-  const text = typeof content === 'string' ? content
-    : Array.isArray(content) ? content.filter((b) => b?.type === 'text' && typeof b.text === 'string').map((b) => (mine ? typed(b.text) : b.text)).join('\n') : '';
-  return { mine, at: typeof entry.timestamp === 'string' ? entry.timestamp : '', text: oneLine(mine && typeof content === 'string' ? typed(text) : text) };
-}
 
 // Where the part of a text that has the first match begins, so a long one is not folded letter by letter. The parts
 // overlap by more than the longest query takes.
@@ -98,16 +66,14 @@ export function createSearch({ getSessions }) {
     let count = 0;
     for await (const line of linesOf(file)) {
       const message = said(line);
-      if (!message || !fold(message.text).includes(needle)) continue;
+      const text = message && oneLine(message.text);
+      if (!text || !fold(text).includes(needle)) continue;
       count += 1;
-      matches.push({ at: message.at, mine: message.mine, text: message.text });
+      matches.push({ at: message.at, mine: message.mine, text });
       if (matches.length > PER_SESSION) matches.shift();
     }
     return { count, matches: matches.reverse().map(({ text, ...m }) => ({ ...m, ...excerpt(text, needle) })) };
   }
-
-  // After a /clear nothing is written until the next prompt, and Resume goes back to the conversation it was started with.
-  const fileOf = (s) => (fs.existsSync(s.transcript) ? s.transcript : transcriptOf(s, s.id));
 
   return {
     async find(query) {
@@ -119,7 +85,7 @@ export function createSearch({ getSessions }) {
       // One after the other: a long conversation takes tens of megabytes.
       for (const s of getSessions().filter((x) => typeof x.transcript === 'string')) {
         try {
-          const { count, matches } = await matchesIn(fileOf(s), needle);
+          const { count, matches } = await matchesIn(currentTranscript(s), needle);
           if (count) found.push({ session: s.id, count, matches });
         } catch {
           // no transcript any more, or not readable: it is not among the results

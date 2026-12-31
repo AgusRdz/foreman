@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <title>foreman</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta name="theme-color" content="#1b1f24">
+  <link rel="stylesheet" href="/vendor/xterm.css">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/themes.css">
+  <link rel="stylesheet" href="/phone.css">
+</head>
+<body class="phone">
+  <div id="lost" class="ph-banner" role="alert" hidden>No answer from the computer. It may be asleep, or foreman stopped.</div>
+  <div id="problem" class="ph-banner bad" role="alert" hidden></div>
+  <a id="news" class="ph-banner news" role="status" hidden></a>
+  <main id="screen"></main>
+  <script src="/vendor/xterm.js"></script>
+  <script src="/vendor/addon-unicode11.js"></script>
+  <script type="module" src="/phone.js"></script>
+</body>
+</html>

@@ -15,6 +15,8 @@ import { createChanges } from './changes.js';
 import { createClaudeImages } from './claude-images.js';
 import { isAlive, runningFolders, runningSessions } from './claude-processes.js';
 import { createConfigStore } from './config.js';
+import { createConversations } from './conversation.js';
+import { createDevices } from './devices.js';
 import { allHooksFacts, createDoctor } from './doctor.js';
 import { createFavorites } from './favorites.js';
 import { createHostLink } from './host-link.js';
@@ -27,6 +29,8 @@ import { createSnoozed } from './inbox/snoozed.js';
 import { createMacNotifier } from './mac-notifier.js';
 import { createOwnNews } from './own-news.js';
 import { createNotifier } from './notify.js';
+import { createPermissions } from './permissions.js';
+import { createPhoneAccess } from './phone-access.js';
 import { createRegistry } from './registry.js';
 import { createRepositories } from './repositories.js';
 import { createRepoIndex } from './repos.js';
@@ -39,8 +43,10 @@ import { screenLocked } from './screen.js';
 import { createSessionManager } from './sessions.js';
 import { createSearch } from './search.js';
 import { createSkills } from './skills.js';
+import { createTailscale } from './tailscale.js';
 import { createTimeline } from './timeline.js';
 import { createTokenMeter } from './tokens.js';
+import { createUnread } from './unread.js';
 import { createUsageReader } from './usage.js';
 import { createWorktreeCleanup } from './worktree-cleanup.js';
 import { createWorktreeInclude } from './worktree-include.js';
@@ -107,6 +113,7 @@ configStore.subscribe(timeline.beat);
 // Not before the port is this server's: a second foreman start ends there, and must write nothing.
 const BEAT_MS = 60_000;
 const claudeProcesses = () => processDirs({ accounts: currentConfig().accounts, sessions: manager.list() });
+const permissions = createPermissions({ onChange: () => app?.broadcastPermissions() });
 const manager = createSessionManager({
   registry: createRegistry(path.join(home, 'sessions.json')),
   getHost: () => link.get(),
@@ -124,6 +131,7 @@ const manager = createSessionManager({
   },
   running: () => runningSessions(claudeProcesses()),
   onStep: timeline.record,
+  isAsking: permissions.isAsking,
   onDismissed: (conversation) => { if (currentConfig().cleanup.sessionTemp) claudeImages.removeConversation(conversation); },
 });
 const claudeImages = createClaudeImages({ getSessions: () => manager.list() });
@@ -188,7 +196,14 @@ const closeLeftoverConsoles = createConsoleCleanup({
 });
 const updates = createUpdateWatch({ current: version, binary: isBinary, manager: packageManager, exe: process.execPath, home, enabled: () => currentConfig().updates.check });
 updates.start();
-app = createApp({ access: createAccess({ key: ensurePageKey(home), openBrowser }), manager, changes, search: createSearch({ getSessions: () => manager.list() }), worktrees, worktreeInclude: createWorktreeInclude({ getRepos: () => repos.list(), getSessions: () => manager.list() }), skills: createSkills({ dir: path.join(defaultClaudeDir(), 'skills'), getAccounts: () => currentConfig().accounts }), images: claudeImages, favorites, repositories, timeline, configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks: () => allHooksFacts(settingsFiles(), hookSignature), installHooks: () => installHooksFiles(settingsFiles(), hookCommand(hookEntry)), openHost: link.open, publicDir, vendor, home, updates, onQuit: () => shutdown() });
+const phone = {
+  permissions,
+  access: createPhoneAccess({ file: path.join(home, 'phone-access.json'), port, tailscale: createTailscale(), onChange: () => app?.broadcastPhoneAccess() }),
+  devices: createDevices({ file: path.join(home, 'devices.json') }),
+  unread: createUnread(path.join(home, 'phone-read.json')),
+};
+const onPaired = ({ kind, name }) => tellNotice({ title: `A ${kind} was paired with foreman`, body: `${name} can now use your sessions. If it is not yours, remove it in Settings, Phone access.` });
+app = createApp({ access: createAccess({ key: ensurePageKey(home), openBrowser }), manager, conversations: createConversations({ getSessions: () => manager.list() }), changes, search: createSearch({ getSessions: () => manager.list() }), worktrees, worktreeInclude: createWorktreeInclude({ getRepos: () => repos.list(), getSessions: () => manager.list() }), skills: createSkills({ dir: path.join(defaultClaudeDir(), 'skills'), getAccounts: () => currentConfig().accounts }), images: claudeImages, favorites, repositories, timeline, configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks: () => allHooksFacts(settingsFiles(), hookSignature), installHooks: () => installHooksFiles(settingsFiles(), hookCommand(hookEntry)), openHost: link.open, publicDir, vendor, home, updates, phone, onPaired, onQuit: () => shutdown() });
 
 // A foreman already on the port is not a failure: autostart restarts a server that fails, and would keep trying.
 app.server.on('error', async (err) => {
@@ -208,6 +223,7 @@ app.server.listen(port, '127.0.0.1', () => {
   setInterval(timeline.beat, BEAT_MS).unref();
   inbox.start().catch(report('inbox'));
   scheduler.start();
+  phone.access.start();
   setInterval(() => { manager.pruneOutside(); manager.sweepEnded(); manager.closeFinished().catch(report('closing finished reviews')); }, PRUNE_MS).unref();
   const keepLogsSmall = () => { if (currentConfig().cleanup.serverLogs) rotateLogs(home); };
   keepLogsSmall();

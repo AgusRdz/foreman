@@ -15,16 +15,19 @@ function contentTypeOf(headers) {
 // A page on another origin can only send a "simple" request, and a simple request cannot carry application/json, an
 // image type or application/octet-stream: those need a preflight, which this server never answers. Host stops DNS
 // rebinding onto 127.0.0.1.
-export function checkRequest({ method, headers, port, upgrade = false, bodyType = 'json' }) {
+export function checkRequest({ method, headers, port, upgrade = false, bodyType = 'json', phoneAddress = null }) {
   const hosts = [`127.0.0.1:${port}`, `localhost:${port}`];
-  if (!hosts.includes(headers.host)) return denied(403, 'bad host');
+  const remote = phoneAddress !== null && headers.host === phoneAddress;
+  if (!remote && !hosts.includes(headers.host)) return denied(403, 'bad host');
+  if (phoneAddress !== null && (headers['tailscale-funnel-request'] !== undefined || (!remote && headers['x-forwarded-host'] !== undefined))) return denied(403, 'bad proxy');
+  const origins = remote ? [`https://${phoneAddress}`] : hosts.map((h) => `http://${h}`);
   const origin = headers.origin;
-  if (origin !== undefined ? !hosts.some((h) => origin === `http://${h}`) : upgrade) return denied(403, 'bad origin');
+  if (origin !== undefined ? !origins.includes(origin) : upgrade) return denied(403, 'bad origin');
   if (MUTATING.has(method)) {
     const { takes, name } = BODY[bodyType];
     if (!takes(contentTypeOf(headers))) return denied(415, `expected ${name} body`);
   }
-  return { ok: true };
+  return { ok: true, remote };
 }
 
 export async function readBody(req, limit) {

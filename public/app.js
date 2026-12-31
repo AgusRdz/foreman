@@ -671,8 +671,17 @@ function dropEmptyFilters() {
   if (kind !== 'all' && !ofAccount().some((s) => kindOf(s) === kind)) kind = 'all';
 }
 
+// With a phone, what I read here is read there too. unread comes only while phone access is on.
+function readHere() {
+  const session = sessions.find((s) => s.id === viewingId());
+  if (!session?.unread || !document.hasFocus()) return;
+  session.unread = false;
+  api('POST', `/api/sessions/${session.id}/read`).catch(() => {});
+}
+
 function renderAll() {
   dropEmptyFilters();
+  readHere();
   seen.look(viewingId(), sessions);
   renderPills();
   renderFocus();
@@ -889,7 +898,7 @@ function paletteItems() {
     ...keyOnlyActions(config.actions).map((a) => ({ group: 'Launch', label: a.label || a.id, run: () => openNew(a) })),
     ...[
       ['New session', 'Alt+N', () => openNew()], ['Open the inbox', 'Alt+I', showInbox], ['Open the board', null, showBoard], ['Open the repositories', null, showRepositories], ...(timelineOn() ? [['Open the timeline', null, showTimeline]] : []), ['Open the desktop', 'Alt+M', showDesk], ['Go to the next session waiting or done', 'Alt+J', () => goToWaiting()],
-      ['Search the conversations', null, () => searchConversations('')], ['Open settings', 'Alt+,', () => showView('settings')], ['Show the tour', null, showTour], ...(installed() ? [] : [['Install foreman as an app', null, installApp]]), ['Check for updates', null, () => api('POST', '/api/update/check').then((next) => { update = next; renderPills(); settings.setUpdate(update); if (update.available) offerUpdate(); else if (update.problem) showError(update.problem); else toaster.show({ title: `foreman ${update.current} is the latest version` }); })], ...(WHOLE.has(view) ? [] : [['Collapse or expand the sidebar', 'Alt+S', () => $('sidebar-toggle').click()]]),
+      ['Search the conversations', null, () => searchConversations('')], ['Open the phone page in a window', null, () => window.open('/phone', 'foreman-phone', 'popup,width=420,height=800')], ['Open settings', 'Alt+,', () => showView('settings')], ['Show the tour', null, showTour], ...(installed() ? [] : [['Install foreman as an app', null, installApp]]), ['Check for updates', null, () => api('POST', '/api/update/check').then((next) => { update = next; renderPills(); settings.setUpdate(update); if (update.available) offerUpdate(); else if (update.problem) showError(update.problem); else toaster.show({ title: `foreman ${update.current} is the latest version` }); })], ...(WHOLE.has(view) ? [] : [['Collapse or expand the sidebar', 'Alt+S', () => $('sidebar-toggle').click()]]),
       ...(canFocus() ? [[inFocus() ? 'Leave focus' : 'Focus: hide the header and the sidebar', 'Alt+Shift+S', () => setFocus(!focusOn)]] : []),
       ['Quit foreman (sessions keep running)', null, () => quitForeman(false)], ['Quit foreman and end every session', null, () => quitForeman(true)],
     ].map(([label, hint, run]) => ({ group: 'Command', label, hint, run })),
@@ -1009,7 +1018,7 @@ function noticeHere({ title, body, url, prs }) {
   };
   return undefined;
 }
-addEventListener('focus', () => reportPage(true));
+addEventListener('focus', () => { reportPage(true); readHere(); });
 
 // The server this page loaded from. One with another id is a newer start, after an update or a crash: its page is loaded
 // again, unless Settings holds changes not saved yet. While no server answers, the page says so.
@@ -1064,6 +1073,8 @@ function connect() {
       renderAll();
     } else if (msg.type === 'schedules') {
       settings.refreshSchedules().catch((err) => showError(err.message));
+    } else if (msg.type === 'phone-access') {
+      settings.refreshPhone();
     } else if (msg.type === 'toast') {
       showMessage(msg);
     } else if (msg.id && view === 'desk') {

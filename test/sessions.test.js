@@ -14,12 +14,13 @@ const ACTIONS = [
 ];
 const ITEM = { key: '42', url: 'https://example.com/octo/widgets/pull/42', repo: 'octo/widgets', title: 'T' };
 
-function setup({ onWaiting, running, showExternalSessions = true, claude = '/bin/claude', ptys = [], actions = ACTIONS, dismissEnded = null, closeFinished = null, exitWait, onDismissed, accounts, onStep, env = { PATH: 'x' } } = {}) {
+function setup({ onWaiting, running, showExternalSessions = true, claude = '/bin/claude', ptys = [], actions = ACTIONS, dismissEnded = null, closeFinished = null, exitWait, onDismissed, accounts, onStep, isAsking, env = { PATH: 'x' } } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'foreman-sess-'));
   const calls = [];
   const host = {
     async spawn(spec) { calls.push(['spawn', spec]); if (host.failSpawn) throw new Error('boom'); return { pid: 1 }; },
     kill(id) { calls.push(['kill', id]); },
+    input(id, data) { calls.push(['input', id, data]); },
     async list() { return ptys; },
   };
   let n = 0;
@@ -40,6 +41,8 @@ function setup({ onWaiting, running, showExternalSessions = true, claude = '/bin
     exitWait,
     onDismissed,
     onStep,
+    isAsking,
+    enterDelay: 5,
   });
   return { dir, calls, host, manager, changes, tick: (ms) => { now += ms; } };
 }
@@ -1079,4 +1082,47 @@ test('each change of a session of foreman is told with what it was, and none of 
   host.failSpawn = true;
   await assert.rejects(manager.create({ cwd: dir }));
   assert.equal(told.length, 4, 'one that did not start did nothing');
+});
+
+test('a message is pasted whole, without the characters a terminal obeys, and sent with an Enter of its own', async () => {
+  const { dir, calls, manager } = setup();
+  const { id } = await manager.create({ cwd: dir });
+  await assert.rejects(manager.say(id, 'too soon'), { status: 409 });
+  manager.hook({ session: id, event: 'SessionStart' });
+  await manager.say(id, ' one\r\ntwo\x1b[201~\r\x03 ');
+  assert.deepEqual(calls.slice(1), [['input', id, '\x1b[200~one\ntwo[201~\x1b[201~'], ['input', id, '\r']]);
+  for (const text of [undefined, ' \x1b ', 'x'.repeat(20_001)]) await assert.rejects(manager.say(id, text), { status: 400 });
+  await assert.rejects(manager.say('ghost', 'hi'), { status: 404 });
+});
+
+test('a message is refused while the session waits, and its Enter is not sent when a dialog opens after the paste', async () => {
+  let asking = false;
+  const { dir, calls, manager } = setup({ isAsking: () => asking });
+  const { id } = await manager.create({ cwd: dir });
+  manager.hook({ session: id, event: 'SessionStart' });
+  const saying = manager.say(id, 'go on');
+  asking = true;
+  await assert.rejects(saying, { status: 409 });
+  assert.deepEqual(calls.slice(1), [['input', id, '\x1b[200~go on\x1b[201~']]);
+  await assert.rejects(manager.say(id, 'again'), { status: 409 });
+  asking = false;
+  manager.hook({ session: id, event: 'Notification', notificationType: 'permission_prompt' });
+  await assert.rejects(manager.say(id, 'again'), { status: 409 });
+  manager.hook({ session: 'out', external: true, cwd: dir, event: 'SessionStart' });
+  await assert.rejects(manager.say('out', 'hi'), { status: 409 });
+  assert.equal(calls.length, 2);
+});
+
+test('only the conversation a session is in counts as its own, and an answer from a phone ends its wait', async () => {
+  const { dir, manager } = setup();
+  const { id } = await manager.create({ cwd: dir });
+  manager.hook({ session: id, event: 'SessionStart', conversation: id });
+  assert.deepEqual([manager.isCurrent(id, id), manager.isCurrent(id, 'inner'), manager.isCurrent(id, undefined), manager.isCurrent('ghost', 'ghost')], [true, false, false, false]);
+  manager.answered(id);
+  assert.equal(manager.list()[0].state, 'idle');
+  manager.hook({ session: id, event: 'Notification', conversation: id, notificationType: 'permission_prompt' });
+  manager.answered(id);
+  assert.deepEqual([manager.list()[0].state, manager.list()[0].waitingSince], ['working', null]);
+  moveTo(manager, id, 'next');
+  assert.deepEqual([manager.isCurrent(id, id), manager.isCurrent(id, 'next')], [false, true]);
 });
