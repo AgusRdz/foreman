@@ -1,12 +1,24 @@
+import net from 'node:net';
 import { readState, writeState } from './state-file.js';
 
-// Tried in this order; one that already serves something else is left alone.
+// Tried in this order; one that already serves something else, or that another program holds, is left alone.
 const PORTS = [443, 8443, 10000];
 const RETRY_MS = 60_000;
+const PROBE_MS = 1000;
+
+// Tailscale serves a port that another program holds, such as a proxy in Docker, without a word, and then that program may
+// answer in its place.
+const answersHere = (port) => new Promise((resolve) => {
+  const socket = net.connect({ host: '127.0.0.1', port });
+  const done = (held) => { socket.destroy(); resolve(held); };
+  socket.setTimeout(PROBE_MS, () => done(false));
+  socket.once('connect', () => done(true));
+  socket.once('error', () => done(false));
+});
 
 // Whether a phone may reach foreman, at the address this computer has in my Tailscale network. foreman itself stays on
 // 127.0.0.1: Tailscale answers there, with its own certificate, and passes it on. It stays on until I turn it off.
-export function createPhoneAccess({ file, port, tailscale, onChange = () => {} }) {
+export function createPhoneAccess({ file, port, tailscale, isHeld = answersHere, onChange = () => {} }) {
   const target = `http://127.0.0.1:${port}`;
   let state = { on: false, tablet: false, name: null, port: null, ...readState(file) };
   let problem = null;
@@ -34,8 +46,9 @@ export function createPhoneAccess({ file, port, tailscale, onChange = () => {} }
     const config = await tailscale.serving();
     const ours = PORTS.find((p) => isOurs(config, name, p));
     if (ours) return { name, port: ours };
-    const free = PORTS.find((p) => isFree(config, p));
-    if (!free) throw new Error(`Tailscale already serves something else on ports ${PORTS.join(', ')} of this computer. Free one of them, and try again.`);
+    let free;
+    for (const p of PORTS) if (!free && isFree(config, p) && !await isHeld(p)) free = p;
+    if (!free) throw new Error(`Something else already uses ports ${PORTS.join(', ')} of this computer. Free one of them, and try again.`);
     await tailscale.serve(free, target);
     return { name, port: free };
   }

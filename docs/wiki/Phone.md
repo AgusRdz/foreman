@@ -8,7 +8,9 @@ it on, and with it off foreman answers on this computer only, as always.
 The phone reaches the computer through [Tailscale](https://tailscale.com), a private network between your own devices.
 Its free plan is enough. foreman opens nothing to the internet and has no servers of its own.
 
-1. Install Tailscale on the computer and on the phone, and sign in to the same network on both.
+1. Install Tailscale on the computer and on the phone, and sign in to the same network on both. `tailscale status` on the
+   computer lists the two once they are connected. With Homebrew it is `brew install --cask tailscale-app`, in a terminal
+   that can ask for your password.
 2. On the computer, open Settings, **Phone access**, and press **Turn on**. It says what is missing, if anything:
    Tailscale off, or MagicDNS, HTTPS certificates or Serve to be allowed in your network, with a link to each.
 3. Press **Pair a phone** and point the phone's camera at the QR code.
@@ -70,6 +72,8 @@ You can see the page on the computer too, without phone access: `Alt+K`, **Open 
   it again.
 - **Settings, Phone access shows a problem**: foreman tries again every minute while it is on, so once Tailscale is back
   there is nothing to press.
-- **Tailscale already serves something else**: foreman uses port 443 of the computer's address, or else 8443 or 10000,
-  and leaves what you already serve there alone.
+- **Port 443 is taken**: foreman uses port 443 of the computer's address, or else 8443 or 10000, and leaves alone what
+  Tailscale already serves there and what another program holds, such as Traefik or nginx in Docker.
+- **The page does not load or warns about its certificate**: a program that took the port after you turned phone access on
+  may answer in its place. Press **Turn off** and **Turn on**, and pair the phone again if the address changed.
 - **On Linux, Tailscale does not let your user change this**: run `sudo tailscale set --operator=$USER` once.

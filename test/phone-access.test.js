@@ -65,7 +65,7 @@ const TARGET = 'http://127.0.0.1:7430';
 const webOf = (port, proxy) => ({ TCP: { [port]: { HTTPS: true } }, Web: { [`${NAME}:${port}`]: { Handlers: { '/': { Proxy: proxy } } } } });
 
 // A tailscale that keeps what it is told to serve.
-function setup({ status = RUNNING, config = {}, serve, file = fileIn('phone-access.json') } = {}) {
+function setup({ status = RUNNING, config = {}, serve, held = [], file = fileIn('phone-access.json') } = {}) {
   const world = { status, config, serve, runs: [] };
   const exec = async (_file, args) => {
     world.runs.push(args.join(' '));
@@ -77,7 +77,7 @@ function setup({ status = RUNNING, config = {}, serve, file = fileIn('phone-acce
     return { ok: true, stdout: '', stderr: '' };
   };
   const changes = [];
-  return { world, file, changes, access: createPhoneAccess({ file, port: 7430, tailscale: createTailscale({ find: () => '/bin/tailscale', exec }), onChange: () => changes.push(1) }) };
+  return { world, file, changes, access: createPhoneAccess({ file, port: 7430, tailscale: createTailscale({ find: () => '/bin/tailscale', exec }), isHeld: async (p) => held.includes(p), onChange: () => changes.push(1) }) };
 }
 
 test('turned on, foreman is served at the address of this computer, and still is after a restart; turned off, it is not', async () => {
@@ -106,7 +106,20 @@ test('a port that serves something else is left alone, one open to the internet 
   assert.ok(!other.world.runs.some((r) => r.endsWith('off')));
   const full = setup({ config: { TCP: { 443: {}, 8443: {} }, Foreground: { x: { TCP: { 10000: {} } } } } });
   await full.access.turnOn();
-  assert.match(full.access.status().problem.message, /already serves/);
+  assert.match(full.access.status().problem.message, /already uses ports/);
+});
+
+test('a port another program holds is passed over, but an address foreman already has is kept', async () => {
+  const taken = setup({ held: [443] });
+  await taken.access.turnOn();
+  assert.equal(taken.access.address(), `${NAME}:8443`);
+  const ours = setup({ held: [443], config: webOf(443, TARGET) });
+  await ours.access.turnOn();
+  assert.equal(ours.access.address(), NAME);
+  const full = setup({ held: [443, 8443, 10000] });
+  await full.access.turnOn();
+  assert.match(full.access.status().problem.message, /already uses ports/);
+  assert.equal(full.access.isOn(), false);
 });
 
 test('what is missing is said, and it stays off', async () => {
