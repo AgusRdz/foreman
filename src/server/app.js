@@ -14,7 +14,7 @@ import { nextRuns } from './schedules.js';
 const PUBLIC_FILES = new Set([
   'index.html', 'favicon.svg', 'manifest.webmanifest', 'sw.js', 'offline.html', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'style.css', 'start.js', 'key.js', 'app.js', 'api.js', 'dom.js', 'form.js', 'icons.js', 'keys.js', 'model.js', 'themes.js', 'toast.js', 'tour.js', 'theme-template.css', 'tokens.js', 'usage.js',
   'sessions-list.js', 'terminal.js', 'file-drop.js', 'desk.js', 'board.js', 'repositories.js', 'timeline.js', 'detail.js', 'changes.js', 'seen.js', 'own-news.js', 'palette.js', 'search.js', 'sounds.js', 'inbox.js', 'new-session.js', 'folder-chooser.js', 'settings.js', 'accounts-settings.js', 'schedules-settings.js', 'auto-review-settings.js', 'health-settings.js', 'worktrees-settings.js', 'image-preview.js', 'images.js', 'comfort.js', 'comfort-settings.js',
-  'phone.html', 'phone.css', 'phone.js', 'phone-model.js', 'phone-chat.js', 'phone-terminal.js',
+  'phone.html', 'phone.css', 'phone.js', 'phone-model.js', 'phone-chat.js', 'phone-terminal.js', 'phone-settings.js', 'qr.js',
 ]);
 const PAGES = { '/': 'index.html', '/phone': 'phone.html' };
 const TYPES = {
@@ -23,7 +23,13 @@ const TYPES = {
 };
 const IMAGE_EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/bmp': 'bmp' };
 const SESSION_PATH = /^\/api\/sessions\/([\w-]+)\/(resume|kill|rename|dismiss|park|unpark|finish)$/;
-const SESSION_CHAT = /^\/api\/sessions\/([\w-]+)\/(conversation|say)$/;
+const SESSION_CHAT = /^\/api\/sessions\/([\w-]+)\/(conversation|say|read)$/;
+// What a phone may ask for with its key, and the files of its page, which need none.
+const PHONE_ROUTES = /^(?:GET \/api\/(?:phone|sessions|last-lines|sessions\/[\w-]+\/conversation)|POST \/api\/sessions\/[\w-]+\/(?:say|read))$/;
+const PHONE_FILES = new Set([
+  '/', '/themes.css', '/favicon.svg', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png', '/apple-touch-icon.png', '/style.css', '/phone.css',
+  '/phone.js', '/phone-model.js', '/phone-chat.js', '/phone-terminal.js', '/api.js', '/dom.js', '/icons.js', '/key.js', '/keys.js', '/model.js', '/themes.js',
+]);
 const SESSION_CHANGES = /^\/api\/sessions\/([\w-]+)\/(changes|diff)$/;
 const SCHEDULE_RUNS = /^\/api\/schedules\/([a-z0-9-]+)\/runs(?:\/([\w.-]+))?$/;
 const OWN_SOUND_PATH = /^\/sounds\/([a-z0-9][a-z0-9-]{0,39})$/;
@@ -66,7 +72,7 @@ function sendFile(res, file) {
   });
 }
 
-export function createApp({ access, manager, conversations, changes, repositories, timeline, search, worktrees, worktreeInclude, skills, images, favorites, configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks, installHooks, openHost, publicDir, vendor, home, onQuit = () => {}, updates = null, fonts = { installed: installedFamilies, install: installFont }, bodyLimit = 64 * 1024, imageLimit = 15 * 1024 * 1024, fileLimit = 20 * 1024 * 1024 }) {
+export function createApp({ access, manager, conversations, changes, repositories, timeline, search, worktrees, worktreeInclude, skills, images, favorites, configStore, repos, inbox, scheduler, autoReview, usage, tokens, doctor, hooks, installHooks, openHost, publicDir, vendor, home, onQuit = () => {}, updates = null, phone = null, onPaired = () => {}, fonts = { installed: installedFamilies, install: installFont }, bodyLimit = 64 * 1024, imageLimit = 15 * 1024 * 1024, fileLimit = 20 * 1024 * 1024 }) {
   const server = http.createServer();
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4 * INPUT_MAX });
   const themesDir = path.join(home, 'themes');
@@ -98,6 +104,42 @@ export function createApp({ access, manager, conversations, changes, repositorie
     sendJson(res, 200, { path: saveDrop(home, name, bytes) });
   }
 
+  const sessionList = () => (phone?.access.isOn() ? phone.unread.mark(manager.list()) : manager.list());
+  const phoneStatus = () => ({ ...phone.access.status(), devices: phone.devices.list() });
+
+  async function changePhoneAccess({ on, tablet }) {
+    if (typeof tablet === 'boolean') {
+      if (!tablet && phone.devices.list().some((d) => d.kind === 'tablet')) throw fail(409, 'remove the tablet first');
+      phone.access.setTablet(tablet);
+    }
+    if (on === true) {
+      await phone.access.turnOn();
+      if (phone.access.isOn()) phone.unread.start();
+    } else if (on === false) {
+      const off = phone.access.turnOff();
+      phone.devices.dropCode();
+      closePhones();
+      await off;
+    }
+    sendAll(sessionsMessage());
+    return phoneStatus();
+  }
+
+  function newPairing(kind) {
+    if (!phone.access.address()) throw fail(409, 'turn phone access on first');
+    if (kind === 'tablet' && !phone.access.hasTablet()) throw fail(409, 'turn the tablet on first');
+    const pairing = phone.devices.newCode(kind);
+    return { ...pairing, url: `https://${phone.access.address()}/#pair=${pairing.code}` };
+  }
+
+  function pair({ code, name }) {
+    const { key, device, replaced } = phone.devices.redeem(code, name);
+    if (replaced) closePhones(replaced);
+    tellPhoneAccess();
+    onPaired(device);
+    return { key };
+  }
+
   const configView = ({ config, version, problem }) => ({ ...config, version, ...(problem && { problem }) });
 
   async function repoList(refresh) {
@@ -121,11 +163,11 @@ export function createApp({ access, manager, conversations, changes, repositorie
     return usage.read({ claudeDir: session.claudeDir });
   }
 
-  async function route(req, res) {
+  async function route(req, res, device) {
     const url = new URL(req.url, 'http://x');
     const { pathname } = url;
     if (req.method === 'GET') {
-      if (pathname === '/api/sessions') return sendJson(res, 200, manager.list());
+      if (pathname === '/api/sessions') return sendJson(res, 200, sessionList());
       if (pathname === '/api/config') return sendJson(res, 200, configView(configStore.read()));
       if (pathname === '/api/repos') return sendJson(res, 200, await repoList(url.searchParams.has('refresh')));
       if (pathname === '/api/repositories') return sendJson(res, 200, await repositories.list());
@@ -155,7 +197,11 @@ export function createApp({ access, manager, conversations, changes, repositorie
         return sendJson(res, 200, FONTS.map(({ id, family }) => ({ id, family, installed: have.has(id) })));
       }
       if (pathname === '/api/auto-review') return sendJson(res, 200, autoReview.status());
-      if (pathname === '/api/phone') return sendJson(res, 200, { theme: configStore.read().config.theme, themes: readThemes(themesDir).map(({ id, scheme }) => ({ id, scheme })) });
+      if (pathname === '/api/phone') return sendJson(res, 200, { device, theme: configStore.read().config.theme, themes: readThemes(themesDir).map(({ id, scheme }) => ({ id, scheme })) });
+      if (pathname === '/api/phone-access') {
+        await phone.access.check();
+        return sendJson(res, 200, phoneStatus());
+      }
       if (pathname === '/api/last-lines') return sendJson(res, 200, await conversations.lastLines());
       const chat = SESSION_CHAT.exec(pathname);
       if (chat?.[2] === 'conversation') return sendJson(res, 200, await conversations.read(chat[1], Object.fromEntries(url.searchParams)));
@@ -252,6 +298,14 @@ export function createApp({ access, manager, conversations, changes, repositorie
       scheduler.runNow(runNow[1]);
       return sendJson(res, 202, { started: true });
     }
+    if (pathname === '/api/phone-access') return sendJson(res, 200, await changePhoneAccess(await jsonBody(req)));
+    if (pathname === '/api/phone-access/pair') return sendJson(res, 200, newPairing((await jsonBody(req)).kind));
+    if (pathname === '/api/phone-access/remove') {
+      const { id } = await jsonBody(req);
+      phone.devices.remove(id);
+      closePhones(id);
+      return sendJson(res, 200, phoneStatus());
+    }
     if (pathname === '/api/hook') {
       const event = await jsonBody(req);
       if (typeof event.session !== 'string' || typeof event.event !== 'string') throw fail(400, 'session and event are required');
@@ -261,6 +315,10 @@ export function createApp({ access, manager, conversations, changes, repositorie
     const chat = SESSION_CHAT.exec(pathname);
     if (chat?.[2] === 'say') {
       await manager.say(chat[1], (await jsonBody(req)).text);
+      return sendJson(res, 200, { ok: true });
+    }
+    if (chat?.[2] === 'read') {
+      if (phone?.unread.read(chat[1], manager.list())) sendAll(sessionsMessage());
       return sendJson(res, 200, { ok: true });
     }
     const match = SESSION_PATH.exec(pathname);
@@ -280,16 +338,31 @@ export function createApp({ access, manager, conversations, changes, repositorie
   const isAllowed = (req, pathname) => !pathname.startsWith('/api/') || OPEN_PATHS.has(pathname)
     || access.isKey(req.headers['x-foreman-key']) || (req.method === 'GET' && access.isSigned(req.url));
 
+  // A phone gets its own page and little else: the key of this computer's page does nothing there, nor its key here.
+  async function routePhone(req, res, pathname) {
+    if (req.method === 'GET' && (PHONE_FILES.has(pathname) || Object.hasOwn(vendor, pathname))) {
+      if (pathname === '/') return sendFile(res, path.join(publicDir, 'phone.html'));
+      return route(req, res);
+    }
+    if (req.method === 'POST' && pathname === '/api/pair') return sendJson(res, 200, pair(await jsonBody(req)));
+    const device = phone.devices.find(req.headers['x-foreman-key']);
+    if (!device) return sendJson(res, 401, { error: 'this device is not paired with foreman' });
+    if (!PHONE_ROUTES.test(`${req.method} ${pathname}`)) throw fail(404, 'not found');
+    return route(req, res, device);
+  }
+
+  const phoneAddress = () => phone?.access.address() ?? null;
+
   server.on('request', async (req, res) => {
     // Shown inside another site's page, foreman could be clicked by someone who thinks they click that page.
     res.setHeader('x-frame-options', 'DENY');
     res.setHeader('content-security-policy', "frame-ancestors 'none'");
     const { pathname } = new URL(req.url, 'http://x');
-    const verdict = checkRequest({ method: req.method, headers: req.headers, port: portOf(), bodyType: BODY_TYPES[pathname] });
+    const verdict = checkRequest({ method: req.method, headers: req.headers, port: portOf(), bodyType: BODY_TYPES[pathname], phoneAddress: phoneAddress() });
     if (!verdict.ok) return sendJson(res, verdict.status, { error: verdict.reason });
-    if (!isAllowed(req, pathname)) return sendJson(res, 401, { error: 'this browser is not connected to foreman; run foreman open' });
+    if (!verdict.remote && !isAllowed(req, pathname)) return sendJson(res, 401, { error: 'this browser is not connected to foreman; run foreman open' });
     try {
-      return await route(req, res);
+      return await (verdict.remote ? routePhone(req, res, pathname) : route(req, res));
     } catch (err) {
       if (!err.status) console.error(err);
       return sendJson(res, err.status ?? 500, { error: err.status ? err.message : 'internal error', session: err.session, worktree: err.worktree });
@@ -297,23 +370,36 @@ export function createApp({ access, manager, conversations, changes, repositorie
   });
 
   server.on('upgrade', (req, socket, head) => {
-    const verdict = checkRequest({ method: 'GET', headers: req.headers, port: portOf(), upgrade: true });
+    const verdict = checkRequest({ method: 'GET', headers: req.headers, port: portOf(), upgrade: true, phoneAddress: phoneAddress() });
     if (!verdict.ok || new URL(req.url, 'http://x').pathname !== '/ws') {
       socket.write(`HTTP/1.1 ${verdict.ok ? 404 : verdict.status} Refused\r\nConnection: close\r\n\r\n`);
       return socket.destroy();
     }
-    return wss.handleUpgrade(req, socket, head, (ws) => onSocket(ws));
+    return wss.handleUpgrade(req, socket, head, (ws) => onSocket(ws, verdict.remote));
   });
 
-  const sessionsMessage = () => JSON.stringify({ type: 'sessions', sessions: manager.list() });
+  const sessionsMessage = () => JSON.stringify({ type: 'sessions', sessions: sessionList() });
   const inboxMessage = () => JSON.stringify({ type: 'inbox', ...inbox.snapshot() });
   const autoReviewMessage = (status) => JSON.stringify({ type: 'auto-review', ...status });
 
-  // The pages that showed the key.
-  const unlocked = new Set();
+  // The pages that showed the key, each with the device it is on, or null for this computer.
+  const unlocked = new Map();
 
-  function sendAll(text) {
-    for (const ws of unlocked) if (ws.readyState === ws.OPEN) ws.send(text);
+  function sendTo(text, wants) {
+    for (const [ws, device] of unlocked) if (wants(device) && ws.readyState === ws.OPEN) ws.send(text);
+  }
+  const sendAll = (text) => sendTo(text, () => true);
+  // A phone is told of its sessions only.
+  const sendHere = (text) => sendTo(text, (device) => device === null);
+  const tellPhoneAccess = () => sendHere(JSON.stringify({ type: 'phone-access' }));
+
+  // Those of one device, or all of them. What one still sends while it closes is not taken.
+  function closePhones(id = null) {
+    for (const [ws, device] of unlocked) {
+      if (!device || (id !== null && device !== id)) continue;
+      unlocked.delete(ws);
+      ws.close(LOCKED, 'locked');
+    }
   }
 
   // The size each terminal was last given, and who only watches it: the phone page shows it as it is, since fitting it to a
@@ -327,7 +413,7 @@ export function createApp({ access, manager, conversations, changes, repositorie
 
   // One pty-host connection per page: the host replays scrollback per attach, so a second page needs its own. A page
   // shows several terminals at once, so it attaches each and detaches the ones it stops showing.
-  function onSocket(ws) {
+  function onSocket(ws, remote) {
     let host;
     const attached = new Set();
     const out = (msg) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(msg));
@@ -335,9 +421,11 @@ export function createApp({ access, manager, conversations, changes, repositorie
 
     // A browser cannot put the key in a WebSocket's request, so it comes first, and until then only hello was said.
     function unlock({ type, key }) {
-      if (type !== 'key' || !access.isKey(key)) return ws.close(LOCKED, 'locked');
-      unlocked.add(ws);
+      const device = remote ? phone.access.isOn() && phone.devices.find(key)?.id : null;
+      if (type !== 'key' || (remote ? !device : !access.isKey(key))) return ws.close(LOCKED, 'locked');
+      unlocked.set(ws, device);
       ws.send(sessionsMessage());
+      if (remote) return undefined;
       ws.send(inboxMessage());
       return ws.send(autoReviewMessage(autoReview.status()));
     }
@@ -380,8 +468,11 @@ export function createApp({ access, manager, conversations, changes, repositorie
         return;
       }
       if (!unlocked.has(ws)) unlock(msg ?? {});
-      else if (msg.type === 'page') page(ws, msg);
-      else if (msg.type === 'attach' && typeof msg.id === 'string') attach(msg.id, msg.watch === true);
+      else if (msg.type === 'page') {
+        // One on a phone must not take the notifications of this computer.
+        if (!remote) page(ws, msg);
+      }
+      else if (msg.type === 'attach' && typeof msg.id === 'string') attach(msg.id, remote || msg.watch === true);
       else if (!attached.has(msg.id) || !host) return;
       else if (msg.type === 'detach') detach(msg.id);
       else if (msg.type === 'input' && typeof msg.data === 'string' && msg.data.length <= INPUT_MAX) host.input(msg.id, msg.data);
@@ -416,10 +507,11 @@ export function createApp({ access, manager, conversations, changes, repositorie
   return {
     server,
     broadcastSessions: () => sendAll(sessionsMessage()),
-    broadcastInbox: () => sendAll(inboxMessage()),
-    broadcastAutoReview: (status) => sendAll(autoReviewMessage(status)),
-    broadcastSchedules: () => sendAll(JSON.stringify({ type: 'schedules' })),
-    broadcastToast: ({ title, body, url, prs }) => sendAll(JSON.stringify({ type: 'toast', title, body, url, prs })),
+    broadcastInbox: () => sendHere(inboxMessage()),
+    broadcastAutoReview: (status) => sendHere(autoReviewMessage(status)),
+    broadcastPhoneAccess: tellPhoneAccess,
+    broadcastSchedules: () => sendHere(JSON.stringify({ type: 'schedules' })),
+    broadcastToast: ({ title, body, url, prs }) => sendHere(JSON.stringify({ type: 'toast', title, body, url, prs })),
     // A session that waits is told by one page, the one used last among those that can, so it shows as foreman and a
     // click opens it. False when no page can: then the system tells it, once.
     notifyInPage: ({ id, title, asks }) => tellPage({ type: 'notify', id, title, asks: asks ?? null }),

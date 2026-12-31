@@ -23,6 +23,8 @@ The system's own notifications:
 
 Turn notifications off in Settings, Notifications.
 
+A [phone](Phone.md) gets none: its page tells you what is new only while it is open.
+
 ### Your own pull requests
 
 After each refresh of the [Inbox](Inbox.md), foreman tells what is new about your own open pull requests and merge

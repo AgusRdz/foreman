@@ -23,6 +23,16 @@ function lineOf(s, ask, line, rank) {
   return line ? `${line.mine ? 'You: ' : ''}${inlineParts(line.text).map((p) => p.text).join('')}` : 'Nothing said yet';
 }
 
+// What happened while I look at something else: sessions that began to wait, and those with a new answer.
+export function newsOf(before, after, shownId) {
+  return after.filter((s) => s.id !== shownId && !s.parked).flatMap((s) => {
+    const was = before.find((b) => b.id === s.id);
+    if (!was) return [];
+    if (s.state === 'waiting' && was.state !== 'waiting') return [{ id: s.id, text: `${s.title} waits for your answer` }];
+    return s.unread && !(was.unread && was.lastAnsweredAt === s.lastAnsweredAt) ? [{ id: s.id, text: `${s.title} finished its turn` }] : [];
+  });
+}
+
 export const askTitle = ({ tool }) => (tool === 'AskUserQuestion' ? 'Asks you a question' : tool === 'ExitPlanMode' ? 'Has a plan for you to approve' : `Wants to use ${tool}`);
 
 export function timeOf(at, now = new Date()) {

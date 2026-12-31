@@ -14,6 +14,7 @@
 - [Auto-review](Auto-review)
 - [Shortcuts and palette](Shortcuts-and-palette)
 - [The app](The-app)
+- [On your phone](Phone)
 
 **Make it yours**
 - [Notifications and sounds](Notifications-and-sounds)

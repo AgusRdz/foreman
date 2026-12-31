@@ -4,6 +4,7 @@
 .ph-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .ph-banner { flex: none; padding: max(8px, env(safe-area-inset-top)) 14px 8px; background: var(--waiting); color: var(--on-pill); font-size: 14px; }
 .ph-banner.bad { background: var(--bad); }
+.ph-banner.news { background: var(--accent); text-decoration: none; }
 .ph-top { flex: none; display: flex; align-items: center; gap: 8px; min-height: 56px; padding: max(6px, env(safe-area-inset-top)) 12px 6px; background: var(--panel); border-bottom: 1px solid var(--line); }
 .ph-top .btn.sm, .ph-keys .btn { min-height: 40px; }
 .ph-top .brand { font-size: 18px; color: var(--text); }
@@ -56,3 +57,6 @@
 
 .ph-locked { width: min(100%, 420px); margin: auto; padding: 24px; }
 .ph-locked h1 { font-size: 20px; }
+.ph-locked p { overflow-wrap: anywhere; }
+.ph-locked input { width: 100%; min-height: 48px; margin: 8px 0 12px; font-size: 20px; letter-spacing: 3px; text-align: center; text-transform: uppercase; }
+.ph-locked .btn { width: 100%; min-height: 48px; }

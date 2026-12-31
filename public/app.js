@@ -671,8 +671,17 @@ function dropEmptyFilters() {
   if (kind !== 'all' && !ofAccount().some((s) => kindOf(s) === kind)) kind = 'all';
 }
 
+// With a phone, what I read here is read there too. unread comes only while phone access is on.
+function readHere() {
+  const session = sessions.find((s) => s.id === viewingId());
+  if (!session?.unread || !document.hasFocus()) return;
+  session.unread = false;
+  api('POST', `/api/sessions/${session.id}/read`).catch(() => {});
+}
+
 function renderAll() {
   dropEmptyFilters();
+  readHere();
   seen.look(viewingId(), sessions);
   renderPills();
   renderFocus();
@@ -1009,7 +1018,7 @@ function noticeHere({ title, body, url, prs }) {
   };
   return undefined;
 }
-addEventListener('focus', () => reportPage(true));
+addEventListener('focus', () => { reportPage(true); readHere(); });
 
 // The server this page loaded from. One with another id is a newer start, after an update or a crash: its page is loaded
 // again, unless Settings holds changes not saved yet. While no server answers, the page says so.
@@ -1064,6 +1073,8 @@ function connect() {
       renderAll();
     } else if (msg.type === 'schedules') {
       settings.refreshSchedules().catch((err) => showError(err.message));
+    } else if (msg.type === 'phone-access') {
+      settings.refreshPhone();
     } else if (msg.type === 'toast') {
       showMessage(msg);
     } else if (msg.id && view === 'desk') {

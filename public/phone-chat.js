@@ -21,7 +21,7 @@ const bubble = (m) => el('article', { class: `ph-bubble ${m.mine ? 'mine' : ''}`
   el('time', {}, m.at ? timeOf(m.at) : 'Sent'));
 
 // One session as a chat. asks draws what it waits for, when foreman can answer it from here.
-export function createChat({ id, onBack, onTerminal, onProblem, asks = () => null, draft = '', onDraft }) {
+export function createChat({ id, onBack, onTerminal, onProblem, asks = () => null, onShown, draft = '', onDraft }) {
   let page = null;
   let messages = [];
   let sent = [];
@@ -90,6 +90,7 @@ export function createChat({ id, onBack, onTerminal, onProblem, asks = () => nul
         draw();
         if (first) toEnd();
       }
+      onShown();
     } catch (err) {
       if (!gone && err.status) onProblem(err.message);
     } finally {
@@ -167,7 +168,6 @@ export function createChat({ id, onBack, onTerminal, onProblem, asks = () => nul
   refresh();
   return {
     node, update, refresh,
-    get reading() { return document.visibilityState === 'visible' && page !== null; },
     dispose() { gone = true; clearInterval(timer); },
   };
 }

@@ -2,7 +2,8 @@
 
 ## Local only
 
-The server listens on `127.0.0.1` only. foreman runs `claude`, `gh` and `glab` under your own logins and uploads nothing.
+The server listens on `127.0.0.1` only, and nothing else reaches it unless you turn on [phone access](#phone-access).
+foreman runs `claude`, `gh` and `glab` under your own logins and uploads nothing.
 It reaches the internet itself for three things only: GitHub's latest release, to tell you when there is a newer one
 (at start and every 12 hours; Settings, Integrations turns it off); a release, when you update; and Google Fonts'
 repository at a pinned commit, when you install a [font](Themes-and-fonts.md#terminal-fonts). None of them sends
@@ -25,6 +26,20 @@ larger than 30 MB; a link that leads anywhere else is refused.
 listed, on this computer and only when you search. foreman keeps no copy or index of them.
 
 `foreman doctor` never prints account names or tokens.
+
+## Phone access
+
+[Phone access](Phone.md) is off until you turn it on. Then Tailscale answers at the address your computer has in your
+private network, with a certificate of its own, and passes requests on to foreman, which still listens on `127.0.0.1`
+only.
+
+- The conversations go from your computer to your phone, encrypted between the two. foreman sends them nowhere else.
+- Being in your network is not enough: only a device you paired gets in, with a key of its own. foreman keeps a hash of
+  it, and `page.key` never leaves the computer and does not work from outside it.
+- A paired device can read the sessions, write to them and use their terminals, which is as good as running commands as
+  you. It cannot reach Settings, start sessions, pair another device or do anything else.
+- What comes from the internet through Tailscale Funnel is refused, and so is what does not come from foreman's own page.
+- The name of the computer in Tailscale ends up in the public certificate logs, as every certificate does.
 
 ## The hooks
 

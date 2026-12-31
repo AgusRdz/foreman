@@ -6,6 +6,7 @@ import { el } from './dom.js';
 import { openFolderChooser } from './folder-chooser.js';
 import { activeHours, check, field, launchOptionFields, number, panel, select, text } from './form.js';
 import { createHealthSection } from './health-settings.js';
+import { createPhoneSection } from './phone-settings.js';
 import { icon } from './icons.js';
 import { accountFor, clonesUnder } from './model.js';
 import { createSchedulesSection } from './schedules-settings.js';
@@ -14,7 +15,7 @@ import { DARK, LIGHT } from './themes.js';
 import { isMac } from './keys.js';
 import { createWorktreesSection } from './worktrees-settings.js';
 
-const TABS = [['repositories', 'Repositories'], ['actions', 'Actions'], ['schedules', 'Schedules'], ['auto-review', 'Auto-review'], ['sessions', 'Sessions'], ['appearance', 'Appearance'], ['notifications', 'Notifications'], ['integrations', 'Integrations']];
+const TABS = [['repositories', 'Repositories'], ['actions', 'Actions'], ['schedules', 'Schedules'], ['auto-review', 'Auto-review'], ['sessions', 'Sessions'], ['appearance', 'Appearance'], ['notifications', 'Notifications'], ['integrations', 'Integrations'], ['phone', 'Phone access']];
 const KINDS = [
   ['github-review', 'GitHub: review requested or assigned'], ['github-mine', 'GitHub: mine'], ['github-issue', 'GitHub: assigned issues'],
   ['gitlab-review', 'GitLab: review requested or assigned'], ['gitlab-mine', 'GitLab: mine'], ['gitlab-issue', 'GitLab: assigned issues'],
@@ -132,6 +133,7 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
     render();
     schedules.refresh().catch((err) => say(err.message, 'error'));
     health.refresh();
+    phone.refresh();
     worktrees.refresh();
     refreshRepos().catch((err) => say(err.message, 'error'));
     readThemes().catch((err) => say(err.message, 'error'));
@@ -160,6 +162,7 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
 
   const schedules = createSchedulesSection({ say, hasSession, onSession });
   const health = createHealthSection({ onHooks });
+  const phone = createPhoneSection();
   const worktrees = createWorktreesSection({ deletesBranches: () => draft?.cleanup?.worktreeBranches === true });
 
   function addRoot(path) {
@@ -424,6 +427,7 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
   const body = {
     repositories: repositoriesTab, actions: actionsTab, schedules: () => schedules.render(draft, render),
     'auto-review': () => autoReviewSection(draft, render), sessions: sessionsTab, appearance: appearanceTab, notifications: notificationsTab, integrations: integrationsTab,
+    phone: () => phone.node,
   };
 
   function render() {
@@ -457,5 +461,5 @@ export function createSettings(root, { folderDialog, hasSession, onSaved, onSess
   // The page reads what the server found about updates, and passes it on.
   const setUpdate = (next) => { update = next; if (tab === 'integrations') render(); };
 
-  return { load, isDirty, discard, showTab(id) { tab = id; render(); }, refreshSchedules: schedules.refresh, setUpdate };
+  return { load, isDirty, discard, showTab(id) { tab = id; render(); }, refreshSchedules: schedules.refresh, refreshPhone: phone.refresh, setUpdate };
 }

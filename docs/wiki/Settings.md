@@ -14,6 +14,7 @@ elsewhere, by hand or from another tab, asks you to reload first.
 | Sessions | the system's writing and dictation tools in the terminal (off by default); screen reader support in the terminal (off by default); whether sessions started outside foreman are listed; whether a session that ends cleanly is kept, removed at once or removed some minutes later; how many days the [timeline](Sessions.md#the-timeline) keeps, or that it is off; Keyboard, on a Mac: foreman's shortcuts on Control+Option so Option types characters such as `ñ`; Cleanup, each off until turned on: Claude's temp files of a dismissed session, a removed worktree's branch, the server's logs kept under 5 MB; how many sessions a [desktop](Desktops.md) holds; [Quit](The-app.md#quitting) |
 | [Notifications](Notifications-and-sounds.md) | notifications, sounds, your own sounds |
 | Integrations | GitHub and GitLab for the [Inbox](Inbox.md), how often and when to poll; other [Claude accounts](Launching-sessions.md#another-claude-account); the health checklist (`foreman doctor` and autostart), with **Install hooks** when they are missing; checking for updates; the server port, which takes effect after a restart |
+| [Phone access](Phone.md) | turning it on and off, and the phone and tablet paired. It does not wait for **Save**. |
 
 A warning in the header says when Claude Code's hooks are missing or belong to another copy of foreman.
 

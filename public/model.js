@@ -153,7 +153,7 @@ const URGENCY = ['waiting', 'done', 'working', 'starting', 'idle'];
 // The state a folded group shows: the one most in need of me.
 // A session that finished a turn after I last looked at it, and that I am not looking at: done until I do. An idle one I
 // saw finish, or one whose turn was cut short, is plain idle.
-export const isDone = (s, seen, viewing) => s.state === 'idle' && !s.stopped && Boolean(s.lastAnsweredAt) && s.id !== viewing && (!seen || seen.at < s.lastAnsweredAt);
+export const isDone = (s, seen, viewing) => s.state === 'idle' && !s.stopped && Boolean(s.lastAnsweredAt) && s.id !== viewing && s.unread !== false && (!seen || seen.at < s.lastAnsweredAt);
 
 // The state a session is shown in: its own, or done.
 export const shownState = (s) => (s.done ? 'done' : s.state);
